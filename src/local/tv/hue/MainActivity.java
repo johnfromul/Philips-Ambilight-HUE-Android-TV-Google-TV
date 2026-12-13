@@ -61,7 +61,7 @@ public class MainActivity extends Activity {
   onButton=on;on.setEnabled(false);
   on.setOnClickListener(v -> sync(true));
   Button off=button(topRow,Strings.get(this,"off"));
-  offButton=off;
+  offButton=off;off.setEnabled(false);
   off.setOnClickListener(v -> sync(false));
   Button setup=setupButton=button(bottomRow,SetupStrings.get(this,"setup"));
   setup.setEnabled(!UiStatus.paired(this));
@@ -88,9 +88,9 @@ public class MainActivity extends Activity {
  private void openNativeWizard(){
   if(directBusy()){status.setText(DirectText.get(this,"busy"));return;}
   if(busy)return;busy=true;for(Button b:buttons)b.setEnabled(false);
-  apiWorker.execute(()->{try{String power=new TvApiClient(this).getPower();if(!"On".equals(power)&&!"Off".equals(power))throw new java.io.IOException("Unknown synchronization state");runOnUiThread(()->{if(isFinishing()||isDestroyed())return;wizardPriorPower=power;busy=false;for(Button b:buttons)b.setEnabled(true);try{startActivityForResult(new Intent().setComponent(new ComponentName("org.droidtv.alhuewizard","org.droidtv.alhuewizard.ALHueWizardActivity")),WIZARD_REQUEST);}catch(RuntimeException e){wizardPriorPower="";status.setText(Strings.get(this,"wizard_missing"));}});}catch(Exception e){String id=Diagnostics.id();Diagnostics.error(id,"wizard.capture.error",e);runOnUiThread(()->{if(isDestroyed())return;busy=false;for(Button b:buttons)b.setEnabled(true);status.setText(Strings.get(this,"request_failed",e.getClass().getSimpleName(),id));});}});
+  apiWorker.execute(()->{try{String power=new TvApiClient(this).getPower();if(!"On".equals(power)&&!"Off".equals(power))throw new java.io.IOException("Unknown synchronization state");runOnUiThread(()->{if(isFinishing()||isDestroyed())return;wizardPriorPower=power;busy=false;buttons.get(3).setEnabled(true);refreshStatus();try{startActivityForResult(new Intent().setComponent(new ComponentName("org.droidtv.alhuewizard","org.droidtv.alhuewizard.ALHueWizardActivity")),WIZARD_REQUEST);}catch(RuntimeException e){wizardPriorPower="";status.setText(Strings.get(this,"wizard_missing"));}});}catch(Exception e){String id=Diagnostics.id();Diagnostics.error(id,"wizard.capture.error",e);runOnUiThread(()->{if(isDestroyed())return;busy=false;buttons.get(3).setEnabled(true);refreshStatus();status.setText(Strings.get(this,"request_failed",e.getClass().getSimpleName(),id));});}});
  }
- @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request!=WIZARD_REQUEST||wizardPriorPower.isEmpty())return;String prior=wizardPriorPower;wizardPriorPower="";long token=generation.incrementAndGet();busy=true;for(Button b:buttons)b.setEnabled(false);apiWorker.execute(()->{try{restoreWizardPower(prior,token);for(int seconds:new int[]{3,7,12,20})observer.schedule(()->{if(generation.get()!=token)return;try{restoreWizardPower(prior,token);}catch(Exception e){Diagnostics.error("wizard","wizard.recheck.error",e);}},seconds,java.util.concurrent.TimeUnit.SECONDS);}catch(Exception e){String id=Diagnostics.id();Diagnostics.error(id,"wizard.restore.error",e);runOnUiThread(()->status.setText(Strings.get(this,"request_failed",e.getClass().getSimpleName(),id)));}finally{runOnUiThread(()->{if(isDestroyed())return;busy=false;for(Button b:buttons)b.setEnabled(true);refreshStatus();if(getIntent().getBooleanExtra(OPEN_WIZARD,false))finish();});}});}
+ @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request!=WIZARD_REQUEST||wizardPriorPower.isEmpty())return;String prior=wizardPriorPower;wizardPriorPower="";long token=generation.incrementAndGet();busy=true;for(Button b:buttons)b.setEnabled(false);apiWorker.execute(()->{try{restoreWizardPower(prior,token);for(int seconds:new int[]{3,7,12,20})observer.schedule(()->{if(generation.get()!=token)return;try{restoreWizardPower(prior,token);}catch(Exception e){Diagnostics.error("wizard","wizard.recheck.error",e);}},seconds,java.util.concurrent.TimeUnit.SECONDS);}catch(Exception e){String id=Diagnostics.id();Diagnostics.error(id,"wizard.restore.error",e);runOnUiThread(()->status.setText(Strings.get(this,"request_failed",e.getClass().getSimpleName(),id)));}finally{runOnUiThread(()->{if(isDestroyed())return;busy=false;buttons.get(3).setEnabled(true);refreshStatus();if(getIntent().getBooleanExtra(OPEN_WIZARD,false))finish();});}});}
  private void restoreWizardPower(String prior,long token)throws Exception{if(generation.get()!=token)return;TvApiClient api=new TvApiClient(this);String current=api.getPower();if(!prior.equals(current)&&generation.get()==token){String id=Diagnostics.id();Diagnostics.event(id,"wizard.restore.begin","desired="+prior+" observed="+current);api.setPower("On".equals(prior),()->notifyNative("On".equals(prior),id));Diagnostics.event(id,"wizard.restore.complete","desired="+prior);}}
 
  private String directSummary(){String s=RootSyncService.state();if("starting".equals(s))return "\n"+DirectText.get(this,"starting");if("waiting".equals(s))return "\n"+DirectText.get(this,"resume_waiting");if("running".equals(s))return "\n"+DirectText.get(this,"running");if("recovery".equals(s))return "\n"+DirectText.get(this,"recovery");return "";}
@@ -99,7 +99,15 @@ public class MainActivity extends Activity {
  boolean setupAllowed=recoveryPending||((!UiStatus.paired(this)||"Off".equals(value))&&!"true".equals(nativeState));
  setupButton.setEnabled(setupAllowed);
  setupHint.setVisibility(!recoveryPending&&("On".equals(value)||"true".equals(nativeState))?android.view.View.VISIBLE:android.view.View.GONE);
- onButton.setEnabled(!directBusy()&&!targetMac.isEmpty()&&!UiStatus.pro(targetModel));onButton.setText(UiColors.marks(("On".equals(value)?"✓ ":"")+(targetLabel.isEmpty()?Strings.get(this,"on"):String.format(SetupStrings.get(this,"native_start"),targetLabel))));offButton.setText(UiColors.marks(("Off".equals(value)?"✓ ":"")+Strings.get(this,"off")));onButton.setTextColor("On".equals(value)?UiColors.GREEN:Color.WHITE);offButton.setTextColor("Off".equals(value)?UiColors.RED:Color.WHITE);});});}
+ boolean requested="On".equals(value);
+ boolean active="true".equals(nativeState);
+ boolean stopping="Off".equals(value)&&active;
+ boolean blocked=directBusy();
+ onButton.setText(targetLabel.isEmpty()?Strings.get(this,"on"):String.format(SetupStrings.get(this,"native_start"),targetLabel));
+ offButton.setText(stopping?DirectText.get(this,"stopping"):Strings.get(this,"off"));
+ onButton.setEnabled(!blocked&&"Off".equals(value)&&!active&&!targetMac.isEmpty()&&!UiStatus.pro(targetModel));
+ offButton.setEnabled(!blocked&&!stopping&&(requested||active));
+});});}
  @Override protected void onResume(){super.onResume();footer.refreshDeviceDetails();if(!initialLanguage.equals(getSharedPreferences("app_language",0).getString("language",""))){recreate();return;}if(RootRecovery.pending(this)&&!RootSessionGate.busy()){startActivity(new Intent(this,RootRecoveryActivity.class));return;}restoreMenuFocus();refreshStatus();refreshHandler.removeCallbacks(refreshTick);refreshHandler.postDelayed(refreshTick,5000);}
  @Override protected void onPause(){refreshHandler.removeCallbacks(refreshTick);super.onPause();}
  private void restoreMenuFocus(){final int target=focusedButton;getWindow().getDecorView().post(()->{if(!busy&&target>=0&&target<buttons.size()){buttons.get(target).requestFocus();}});}
@@ -142,7 +150,7 @@ public class MainActivity extends Activity {
     String nativeMac=on?UiStatus.nativeMac(this):"";
     if(on&&(nativeMac.isEmpty()||UiStatus.pro(UiStatus.bridgeModel(this,nativeMac)))){
      String reason=nativeMac.isEmpty()?FeatureStrings.get(this,"not_ready"):SetupStrings.get(this,"pro_direct");
-     runOnUiThread(()->{if(!isDestroyed()){status.setText(reason);busy=false;for(Button b:buttons)b.setEnabled(b!=onButton);refreshStatus();}});
+     runOnUiThread(()->{if(!isDestroyed()){status.setText(reason);busy=false;buttons.get(3).setEnabled(true);refreshStatus();}});
      return;
     }
     new TvApiClient(this,id).setPower(on,() -> notifyNative(on,id));
@@ -151,7 +159,7 @@ public class MainActivity extends Activity {
    } catch(Exception e) {Diagnostics.error(id,"request.error",e);message=Strings.get(this,"request_failed",e.getClass().getSimpleName(),id);observe(id,on,token);}
    Diagnostics.event(id,"request.end","duration_ms="+(android.os.SystemClock.elapsedRealtime()-began));
    final String result=message;
-   runOnUiThread(() -> {if(!isFinishing()&&!isDestroyed()){status.setText(result);for(Button b:buttons)b.setEnabled(b!=setupButton);busy=false;restoreMenuFocus();refreshStatus();}});
+   runOnUiThread(() -> {if(!isFinishing()&&!isDestroyed()){status.setText(result);buttons.get(3).setEnabled(true);busy=false;restoreMenuFocus();refreshStatus();}});
   });
  }
  private void notifyNative(boolean on,String id){

@@ -24,10 +24,10 @@ public final class RootSyncService extends Service {
  static final String AIR_ACTIVATION="local.tv.hue.root.AIR_ACTIVATION";
  private static volatile String state="off";
  static final class SessionInfo{
-  final String id,bridge,area,subsetName;
+  final String id,bridge,area,areaName;
   final java.util.List<RootSyncCore.Lamp> lamps;
-  SessionInfo(String id,String bridge,String area,String subsetName,java.util.List<RootSyncCore.Lamp> lamps){
-   this.id=id;this.bridge=DirectBridgeProfiles.mac(bridge);this.area=area;this.subsetName=subsetName;
+  SessionInfo(String id,String bridge,String area,String areaName,java.util.List<RootSyncCore.Lamp> lamps){
+   this.id=id;this.bridge=DirectBridgeProfiles.mac(bridge);this.area=area;this.areaName=areaName;
    this.lamps=java.util.Collections.unmodifiableList(new java.util.ArrayList<>(lamps));
   }
  }
@@ -58,7 +58,7 @@ public final class RootSyncService extends Service {
   AirStatusMonitor monitor=airStatus;
   return "running".equals(state)&&monitor!=null&&monitor.confirmed();
  }
- static String subsetAreaName(){SessionInfo session=activeSession;return session==null?"":session.subsetName;}
+ static String activeAreaName(){SessionInfo session=activeSession;return session==null?"":session.areaName;}
  static String failureKey(){return failureKey;}
  @Override public IBinder onBind(Intent intent){return null;}
  @Override public int onStartCommand(Intent intent,int flags,int id){
@@ -299,7 +299,7 @@ public final class RootSyncService extends Service {
     rememberResume(true);
     Diagnostics.event(diagnosticId,"direct.session.started","lights="+lamps.size());
     runningSince=SystemClock.elapsedRealtime();
-    activeSession=new SessionInfo(diagnosticId,bridge,area,area.equals(configuredArea)?"":areaName,lamps);
+    activeSession=new SessionInfo(diagnosticId,bridge,area,areaName.isEmpty()?area:areaName,lamps);
     state="running";
     if(source instanceof AmbilightAirSource){
      AirStatusMonitor statusMonitor=new AirStatusMonitor(api,area,(AmbilightAirSource)source);
@@ -339,7 +339,8 @@ public final class RootSyncService extends Service {
        ?AIR_FRAME_LOST:"error_at_"+stage;
    android.util.Log.w("RootSync","Failed at "+stage+" ("+e.getClass().getSimpleName()+")");
    Diagnostics.error("root","root."+stage+".error",e);
-   if(e instanceof BrightnessCheck.Mismatch)failureKey="brightness_mismatch";
+   if(e instanceof HueV2RestorePlan.DynamicScene)failureKey="dynamic_scene";
+   else if(e instanceof BrightnessCheck.Mismatch)failureKey="brightness_mismatch";
    else if(e instanceof HueEntertainmentApi.SelectionUnavailable)failureKey="subset_unavailable";
    else if(e instanceof AmbilightAirSource.Unavailable)failureKey="air_unavailable";
    else if("zones".equals(stage))failureKey="zones_failed";

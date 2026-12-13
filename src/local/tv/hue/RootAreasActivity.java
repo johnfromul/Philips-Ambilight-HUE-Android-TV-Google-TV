@@ -71,7 +71,7 @@ public final class RootAreasActivity extends Activity {
    stateHandler.postDelayed(this,5000);
   }
  };
- private final Runnable stateRefresh=new Runnable(){public void run(){String s=RootSyncService.state();boolean session=RootSyncService.sessionActive();updateDirectStart();updateAdvancedOptions();stop.setEnabled(session);refreshBridgePicker();refreshIndicators(s);if("starting".equals(s))status.setText(DirectText.get(RootAreasActivity.this,"starting"));else if("running".equals(s)&&!"running".equals(lastSyncState)){String name=RootSyncService.subsetAreaName();status.setText(name.isEmpty()?"":DirectText.get(RootAreasActivity.this,"subset_area")+" "+name);}else if("waiting".equals(s))status.setText(DirectText.get(RootAreasActivity.this,"resume_waiting"));else if("recovery".equals(s))status.setText(DirectText.get(RootAreasActivity.this,"recovery"));else if("error".equals(s))status.setText(DirectText.get(RootAreasActivity.this,RootSyncService.failureKey()));else if("off".equals(s)&&!"off".equals(lastSyncState))status.setText("");syncFocus();lastSyncState=s;stateHandler.postDelayed(this,1000);}};
+ private final Runnable stateRefresh=new Runnable(){public void run(){String s=RootSyncService.state();boolean session=RootSyncService.sessionActive();updateDirectStart();updateAdvancedOptions();stop.setEnabled(session);refreshBridgePicker();refreshIndicators(s);if("starting".equals(s))status.setText(DirectText.get(RootAreasActivity.this,"starting"));else if("running".equals(s)&&!"running".equals(lastSyncState))status.setText("");else if("waiting".equals(s))status.setText(DirectText.get(RootAreasActivity.this,"resume_waiting"));else if("recovery".equals(s))status.setText(DirectText.get(RootAreasActivity.this,"recovery"));else if("error".equals(s))status.setText(DirectText.get(RootAreasActivity.this,RootSyncService.failureKey()));else if("off".equals(s)&&!"off".equals(lastSyncState))status.setText("");syncFocus();lastSyncState=s;stateHandler.postDelayed(this,1000);}};
 
  @Override public void onCreate(Bundle state){
   super.onCreate(state);
@@ -248,7 +248,7 @@ public final class RootAreasActivity extends Activity {
      .setOnDismissListener(dialog->load.requestFocus()).show();
    return true;
   });
-  load.setOnClickListener(v->loadAreas(true));
+  load.setOnClickListener(v->{if(!loadingAreas)loadAreas(true);});
   start.setOnClickListener(v->startSession());
   save.setOnClickListener(v->{if(saveSelection()){smoothingNotice.setVisibility(android.view.View.INVISIBLE);showLights(false);status.setText(DirectText.get(this,"saved"));}});
   stop.setOnClickListener(v->{if(!RootSyncService.sessionActive()){status.setText(DirectText.get(this,"direct_stopped"));return;}acceptAirActivation=false;startService(new android.content.Intent(this,RootSyncService.class).setAction(RootSyncService.STOP));status.setText(DirectText.get(this,"stopping"));});
@@ -547,7 +547,10 @@ public final class RootAreasActivity extends Activity {
   String airState=!airAvailable?DirectText.get(this,"air_not_supported_short"):RootSyncService.airEnabledInferred()?"✓ "+DirectText.get(this,"air_inferred_enabled")
       :DirectText.get(this,"air_switch_unknown");
   String zoneLabel=airAvailable||"zones_ready".equals(zoneState)?"JointSpace / "+JointSpace.resolved(this):"JointSpace";
-  setupStatus.setText(UiColors.marks((useAir?DirectText.get(this,"air_status")+": "+airState:zoneLabel+(airAvailable?"":" · "+SetupStrings.get(this,zoneState)))+"\n"+DirectText.get(this,"direct_status")+": "+(running?"✓ "+DirectText.get(this,"direct_running"):"✕ "+DirectText.get(this,"direct_stopped"))));
+  String summary=(useAir?DirectText.get(this,"air_status")+": "+airState:zoneLabel+(airAvailable?"":" · "+SetupStrings.get(this,zoneState)))+"\n"+DirectText.get(this,"direct_status")+": "+(running?"✓ "+DirectText.get(this,"direct_running"):"✕ "+DirectText.get(this,"direct_stopped"));
+  String areaName=RootSyncService.activeAreaName();
+  if(running&&!areaName.isEmpty())summary+="\n"+DirectText.get(this,"subset_area")+" "+areaName;
+  setupStatus.setText(UiColors.marks(summary));
  }
  private void showLights(boolean show){
   if(!show)selectAllForEditing=false;
@@ -645,6 +648,9 @@ public final class RootAreasActivity extends Activity {
   int index=areas.getSelectedItemPosition();
   if(index<0||index>=areaIds.size())return;
   String area=areaIds.get(index);
+  if(lightsPanel.getParent()==screen&&!selectedEditorArea.isEmpty()&&!area.equals(selectedEditorArea))
+   selectAllForEditing=true;
+  selectedEditorArea=area;
   int request=lightRequest;
   SharedPreferences prefs=DirectBridgeProfiles.current(this);
   String host=prefs.getString("host",""),key=prefs.getString("token","");
@@ -722,18 +728,21 @@ public final class RootAreasActivity extends Activity {
  }
  private void show(String text){runOnUiThread(()->{if(!isDestroyed())status.setText(text);});}
  private boolean selectAllForEditing;
+ private boolean loadingAreas;
+ private String selectedEditorArea="";
  private int areasGeneration;
  private void loadAreas(){loadAreas(false);}
  private void loadAreas(boolean explicitReload){
   if(switchingBridge)return;
   int generation=++areasGeneration;
   selectAllForEditing=explicitReload;
-  load.setEnabled(false);
+  selectedEditorArea="";
+  loadingAreas=true;
   clearLights();areaIds.clear();areas.setAdapter(null);
   SharedPreferences prefs=DirectBridgeProfiles.current(this);
   String host=prefs.getString("host",""),key=prefs.getString("token",""),mac=prefs.getString("mac","");
   if(host.isEmpty()||key.isEmpty()||mac.isEmpty()){
-   load.setEnabled(true);
+   loadingAreas=false;
    if(status.getText().length()==0)status.setText(DirectText.get(this,"bridge_manage"));
    return;
   }
@@ -759,9 +768,12 @@ public final class RootAreasActivity extends Activity {
      if(!mac.equals(DirectBridgeProfiles.current(this).getString("mac","")))return;
      if(labelChanged&&!directBusy())refreshProfiles();
      areaIds.clear();areaIds.addAll(ids);
+     int index=0;
+     try{index=Math.max(0,ids.indexOf(new RootSyncPreferences(this,mac).loadArea()));}catch(Exception ignored){}
+     selectedEditorArea=ids.isEmpty()?"":ids.get(index);
      areas.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,names));
-     try{String saved=new RootSyncPreferences(this,prefs.getString("mac","")).loadArea();int index=ids.indexOf(saved);if(index>=0)areas.setSelection(index);}catch(Exception ignored){}
-     load.setEnabled(true);
+     if(!ids.isEmpty())areas.setSelection(index);
+     loadingAreas=false;
      status.setText(names.isEmpty()?DirectText.get(this,"no_areas"):"");
     });
    }catch(Exception e){
@@ -770,7 +782,7 @@ public final class RootAreasActivity extends Activity {
     runOnUiThread(()->{
      if(generation!=areasGeneration||isDestroyed()||!mac.equals(DirectBridgeProfiles.current(this).getString("mac","")))return;
      status.setText(SetupStrings.get(this,failure));
-     load.setEnabled(true);
+     loadingAreas=false;
     });
    }
   });

@@ -8,10 +8,14 @@ import java.util.Map;
 
 /** Conservative Hue CLIP v2 restoration commands, without network side effects. */
 final class HueV2RestorePlan {
+ static final class DynamicScene extends IllegalArgumentException {
+  DynamicScene(){super("A selected light is playing a dynamic Hue scene");}
+ }
  static final class Snapshot {
   final boolean on; final double brightness, x, y; final int mirek; final String mode;
   Snapshot(boolean reachable, boolean on, double brightness, String mode, double x, double y, int mirek,
            String effect, String dynamics, boolean gradient) {
+   if("dynamic_palette".equals(dynamics))throw new DynamicScene();
    if(!reachable || gradient || !"no_effect".equals(effect) || !"none".equals(dynamics))
     throw new IllegalArgumentException("Unsupported or unreachable light state");
    if(!Double.isFinite(brightness) || brightness<=0 || brightness>100)throw new IllegalArgumentException("Unrestorable brightness");

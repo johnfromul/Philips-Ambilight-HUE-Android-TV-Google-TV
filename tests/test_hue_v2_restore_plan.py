@@ -25,6 +25,10 @@ public class V2RestoreHarness {
    if(i==3)s(false,"xy",35,true,"no_effect",true);
    throw new AssertionError("unsupported state accepted");
   } catch(IllegalArgumentException expected){}
+  try {
+   new HueV2RestorePlan.Snapshot(true,true,80,"xy",.4,.3,0,"no_effect","dynamic_palette",false);
+   throw new AssertionError("dynamic scene accepted");
+  } catch(HueV2RestorePlan.DynamicScene expected){}
   System.out.println("ok");
  }
 }

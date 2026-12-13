@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15-test30 (development preview)
+
+Updated native controls, Entertainment area selection and focus, and guidance for dynamic Hue scenes. See the [release notes](docs/RELEASE-1.15-test30.md).
+
 ## 1.15-test29 (development preview)
 
 Native bridge and activity feedback, explicit area reload and subset guidance, revised slider labels and update permission handling. See the [changes and upgrade instructions](docs/RELEASE-1.15-test29.md).

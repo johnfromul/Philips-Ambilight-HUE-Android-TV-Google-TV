@@ -508,7 +508,7 @@ public class LightsActivity extends Activity {
  private void save() {
   if(!directBridgeSetup()&&UiStatus.pro(loadedModel)){
    String message=SetupStrings.get(this,"pro_direct");status.setText(message);
-   new AlertDialog.Builder(this).setMessage(message).setPositiveButton(android.R.string.ok,null).show();
+   new AlertDialog.Builder(this).setMessage(message).setPositiveButton(android.R.string.ok,(dialog,which)->finish()).show();
    return;
   }
   persistDraft();
