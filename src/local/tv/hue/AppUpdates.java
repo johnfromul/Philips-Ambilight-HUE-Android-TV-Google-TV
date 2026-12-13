@@ -18,16 +18,12 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 final class AppUpdates {
     private static final String REPO = "johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV";
     private static final String API = "https://api.github.com/repos/" + REPO;
     private static final String DOWNLOAD = "https://github.com/" + REPO + "/releases/download/";
     private static final int LIMIT = 64 * 1024 * 1024;
-    private static final Pattern VERSION = Pattern.compile(
-            "^v?(\\d+(?:\\.\\d+)*)([a-z]?)(?:_.*)?$", Pattern.CASE_INSENSITIVE);
     private static boolean busy;
 
     static String label(Context activity, String key) {
@@ -38,8 +34,8 @@ final class AppUpdates {
             case "available": values = new String[]{"Je dostupná verze %s. Chcete ji stáhnout a nainstalovat? Vaše nastavení zůstane uložené.", "Version %s is available. Download and install it? Your settings will be preserved.", "Version %s ist verfügbar. Möchten Sie sie herunterladen und installieren? Ihre Einstellungen bleiben erhalten.", "La version %s est disponible. Voulez-vous la télécharger et l’installer ? Vos réglages seront conservés.", "La versión %s está disponible. ¿Quieres descargarla e instalarla? Se conservarán tus ajustes.", "Dostępna jest wersja %s. Pobrać i zainstalować? Twoje ustawienia zostaną zachowane."}; break;
             case "install": values = new String[]{"Stáhnout a aktualizovat", "Download and update", "Herunterladen und aktualisieren", "Télécharger et mettre à jour", "Descargar y actualizar", "Pobierz i zaktualizuj"}; break;
             case "permission": values = new String[]{"Povolte této aplikaci instalaci z neznámého zdroje a potom znovu zkontrolujte aktualizace.", "Allow this app to install from this source, then check for updates again.", "Erlauben Sie Installationen aus dieser Quelle und suchen Sie erneut nach Updates.", "Autorisez l’installation depuis cette source, puis recherchez à nouveau les mises à jour.", "Permite instalar desde esta fuente y vuelve a buscar actualizaciones.", "Zezwól na instalowanie z tego źródła i ponownie sprawdź aktualizacje."}; break;
-            case "checking": values = new String[]{"Kontroluji vydání na GitHubu…", "Checking GitHub releases…", "GitHub-Veröffentlichungen werden geprüft…", "Recherche de versions sur GitHub…", "Consultando las versiones en GitHub…", "Sprawdzanie wersji w GitHub…"}; break;
-            case "downloading": values = new String[]{"Stahuji a ověřuji aktualizaci…", "Downloading and verifying the update…", "Das Update wird heruntergeladen und geprüft…", "Téléchargement et vérification de la mise à jour…", "Descargando y verificando la actualización…", "Pobieranie i weryfikowanie aktualizacji…"}; break;
+            case "checking": values = new String[]{"Kontroluji vydání na GitHubu…", "Checking GitHub releases…", "GitHub-Veröffentlichungen werden geprüft …", "Recherche de versions sur GitHub…", "Consultando las versiones en GitHub…", "Sprawdzanie wersji w GitHub…"}; break;
+            case "downloading": values = new String[]{"Stahuji a ověřuji aktualizaci…", "Downloading and verifying the update…", "Das Update wird heruntergeladen und geprüft …", "Téléchargement et vérification de la mise à jour…", "Descargando y verificando la actualización…", "Pobieranie i weryfikowanie aktualizacji…"}; break;
             default: values = new String[]{"Aktualizaci se nepodařilo ověřit nebo zahájit.", "Could not verify or start the update.", "Das Update konnte nicht geprüft oder gestartet werden.", "Impossible de vérifier ou de lancer la mise à jour.", "No se pudo verificar o iniciar la actualización.", "Nie udało się zweryfikować ani rozpocząć aktualizacji."};
         }
         switch (activity.getResources().getConfiguration().getLocales().get(0).getLanguage()) {
@@ -55,19 +51,27 @@ final class AppUpdates {
     static void check(Activity activity) {
         run(activity, "checking", () -> {
             PackageInfo installed = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0);
-            JSONObject release = json(API + "/releases/latest");
-            String tag = release.getString("tag_name");
-            if (!release.getBoolean("draft") && !release.getBoolean("prerelease")
-                    && compare(tag, installed.versionName) > 0) {
-                String status = json(API + "/compare/" + Uri.encode(tag) + "...main").getString("status");
-                if ("identical".equals(status) || "ahead".equals(status)) {
-                    String asset = apkAsset(release.getJSONArray("assets"));
-                    return () -> new AlertDialog.Builder(activity)
-                            .setMessage(String.format(label(activity, "available"), tag))
-                            .setNegativeButton(Strings.get(activity, "cancel"), null)
-                            .setPositiveButton(label(activity, "install"), (d, w) -> install(activity, asset))
-                            .show();
-                }
+            boolean previews = UpdateVersion.preview(installed.versionName);
+            JSONArray releases = previews ? new JSONArray(text(API + "/releases?per_page=100"))
+                    : new JSONArray().put(new JSONObject(text(API + "/releases/latest")));
+            JSONObject best = null;
+            for (int i = 0; i < releases.length(); i++) {
+                JSONObject release = releases.getJSONObject(i);
+                String tag = release.getString("tag_name");
+                if (release.getBoolean("draft") || !UpdateVersion.eligible(tag, release.getBoolean("prerelease"), previews)
+                        || UpdateVersion.compare(tag, installed.versionName) <= 0
+                        || best != null && UpdateVersion.compare(tag, best.getString("tag_name")) <= 0) continue;
+                String branch = release.getBoolean("prerelease") ? "development" : "main";
+                String status = new JSONObject(text(API + "/compare/" + Uri.encode(tag) + "..." + branch)).getString("status");
+                if ("identical".equals(status) || "ahead".equals(status)) best = release;
+            }
+            if (best != null) {
+                String tag = best.getString("tag_name");
+                String asset = apkAsset(best.getJSONArray("assets"));
+                return () -> new AlertDialog.Builder(activity)
+                        .setMessage(String.format(label(activity, "available"), tag)+"\n\n"+SetupStrings.get(activity,"reopen"))
+                        .setPositiveButton(label(activity,"install"),(dialog, which)->install(activity,asset,tag))
+                        .setNegativeButton(Strings.get(activity,"cancel"),null).show();
             }
             return () -> message(activity, "current");
         });
@@ -83,19 +87,7 @@ final class AppUpdates {
         throw new IOException("Release contains no app APK");
     }
 
-    static int compare(String first, String second) throws IOException {
-        Matcher left = VERSION.matcher(first), right = VERSION.matcher(second);
-        if (!left.matches() || !right.matches()) throw new IOException("Unsupported release version");
-        String[] a = left.group(1).split("\\."), b = right.group(1).split("\\.");
-        for (int i = 0; i < Math.max(a.length, b.length); i++) {
-            int result = Integer.compare(i < a.length ? Integer.parseInt(a[i]) : 0,
-                    i < b.length ? Integer.parseInt(b[i]) : 0);
-            if (result != 0) return result;
-        }
-        return left.group(2).compareToIgnoreCase(right.group(2));
-    }
-
-    private static void install(Activity activity, String asset) {
+    private static void install(Activity activity, String asset, String tag) {
         PackageManager manager = activity.getPackageManager();
         if (!manager.canRequestPackageInstalls()) {
             new AlertDialog.Builder(activity).setMessage(label(activity, "permission"))
@@ -114,14 +106,14 @@ final class AppUpdates {
             File apk = File.createTempFile("hue-update-", ".apk", activity.getCacheDir());
             try {
                 try (OutputStream output = new FileOutputStream(apk)) { fetch(asset, output, LIMIT); }
-                int flags = PackageManager.GET_SIGNING_CERTIFICATES;
+                boolean modern = android.os.Build.VERSION.SDK_INT >= 28;
+                int flags = modern ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
                 PackageInfo installed = manager.getPackageInfo(activity.getPackageName(), flags);
                 PackageInfo candidate = manager.getPackageArchiveInfo(apk.getPath(), flags);
                 if (candidate == null || !installed.packageName.equals(candidate.packageName)
-                        || candidate.getLongVersionCode() < installed.getLongVersionCode()
-                        || compare(candidate.versionName, installed.versionName) <= 0
-                        || !Arrays.equals(candidate.signingInfo.getApkContentsSigners(),
-                                installed.signingInfo.getApkContentsSigners())) {
+                        || code(candidate) <= code(installed)
+                        || !tag.equals("v"+candidate.versionName)
+                        || !sameSigner(installed, candidate, modern)) {
                     throw new IOException("APK identity, signature or version mismatch");
                 }
                 submit(activity, apk);
@@ -130,6 +122,17 @@ final class AppUpdates {
             }
             return () -> {};
         });
+    }
+
+    private static boolean sameSigner(PackageInfo installed, PackageInfo candidate, boolean modern) {
+        if (modern && (installed.signingInfo == null || candidate.signingInfo == null)) return false;
+        android.content.pm.Signature[] expected = modern ? installed.signingInfo.getApkContentsSigners() : installed.signatures;
+        android.content.pm.Signature[] found = modern ? candidate.signingInfo.getApkContentsSigners() : candidate.signatures;
+        return expected != null && expected.length > 0 && Arrays.equals(expected, found);
+    }
+
+    private static long code(PackageInfo info) {
+        return android.os.Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
     }
 
     private static void submit(Activity activity, File apk) throws IOException {
@@ -157,10 +160,10 @@ final class AppUpdates {
         }
     }
 
-    private static JSONObject json(String url) throws Exception {
+    private static String text(String url) throws Exception {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         fetch(url, output, 2 * 1024 * 1024);
-        return new JSONObject(new String(output.toByteArray(), StandardCharsets.UTF_8));
+        return new String(output.toByteArray(), StandardCharsets.UTF_8);
     }
 
     private static void fetch(String address, OutputStream output, long limit) throws IOException {

@@ -36,22 +36,25 @@ final class HueEntertainmentApi implements EntertainmentLease.Bridge {
   } finally {c.disconnect();}
  }
  JSONArray areas() throws Exception {return request("GET",BASE,null).getJSONArray("data");}
- void verifyBridge(String bridgeId)throws Exception{
+ JSONObject verifyBridge(String bridgeId)throws Exception{
   String expected=bridgeId==null?"":bridgeId.replace(":","").toLowerCase(Locale.ROOT);
   if(!expected.matches("[0-9a-f]{12}|[0-9a-f]{16}"))throw new IOException("Invalid stored Bridge identity");
   JSONObject config=request("GET","/api/config",null);
   String mac=config.optString("mac").replace(":","").toLowerCase(Locale.ROOT);
   String id=config.optString("bridgeid").replace(":","").toLowerCase(Locale.ROOT);
   if(!expected.equals(mac)&&!expected.equals(id))throw new IOException("Recovery belongs to a different Bridge");
+  return config;
  }
- void verifyMapping(String areaId,List<RootSyncCore.Lamp> lamps,EntertainmentMapping.Entry[] mapping)throws Exception {
-  JSONArray areaData=request("GET",BASE+"/"+areaId(areaId),null).getJSONArray("data");
-  if(areaData.length()!=1)throw new IOException("Entertainment area unavailable");
-  JSONArray channels=areaData.getJSONObject(0).getJSONArray("channels");
-  verifyResources(channels,lightResources(),request("GET","/clip/v2/resource/entertainment",null).getJSONArray("data"),lamps,mapping);
+ EntertainmentAreaSelection verifyMapping(String areaId,List<RootSyncCore.Lamp> lamps,EntertainmentMapping.Entry[] mapping)throws Exception {
+  JSONObject area=areaDetails(areaId);
+  JSONArray lights=lightResources(),channels=area.getJSONArray("channels");
+  verifyResources(channels,lights,request("GET","/clip/v2/resource/entertainment",null).getJSONArray("data"),lamps,mapping);
+  EntertainmentAreaSelection selection=new EntertainmentAreaSelection(area,lights,mapping,lamps);
+  if(!selection.matches(area))throw new SelectionUnavailable();
+  return selection;
  }
  static void verifyResources(JSONArray channels,JSONArray lights,JSONArray services,List<RootSyncCore.Lamp> lamps,EntertainmentMapping.Entry[] mapping)throws Exception {
-  if(channels.length()!=mapping.length||channels.length()!=lamps.size())throw new IOException("Each Entertainment channel must map to one selected light");
+  if(mapping.length==0||mapping.length!=lamps.size()||mapping.length>channels.length())throw new IOException("Incomplete selected light mapping");
   Map<Integer,Integer> channelToLamp=channelLights(channels,lights,services);
   HashSet<Integer> matched=new HashSet<>();
   for(EntertainmentMapping.Entry entry:mapping){
@@ -100,25 +103,42 @@ final class HueEntertainmentApi implements EntertainmentLease.Bridge {
   try{return request("GET","/api/"+applicationKey+"/lights",null);}
   catch(Exception e){throw new IOException("Light list unavailable");}
  }
- EntertainmentMapping.Entry[] mapping(String areaId,List<RootSyncCore.Lamp> lamps)throws Exception {
-  JSONArray areas=request("GET",BASE+"/"+areaId(areaId),null).getJSONArray("data");
-  if(areas.length()!=1)throw new IOException("Entertainment area unavailable");
-  JSONArray channels=areas.getJSONObject(0).getJSONArray("channels");
+ static final class SelectionUnavailable extends IOException {
+  SelectionUnavailable(){super("A separate Entertainment area is required for these lights");}
+  SelectionUnavailable(Exception cause){super("Could not prepare an Entertainment area for these lights",cause);}
+ }
+ static final class SessionArea {
+  final JSONObject area;
+  final EntertainmentMapping.Entry[] mapping;
+  SessionArea(JSONObject area,EntertainmentMapping.Entry[] mapping){this.area=area;this.mapping=mapping;}
+ }
+ SessionArea sessionArea(String configuredArea,List<RootSyncCore.Lamp> lamps)throws Exception {
+  JSONObject source=areaDetails(configuredArea);
   JSONArray lights=lightResources();
   JSONArray services=request("GET","/clip/v2/resource/entertainment",null).getJSONArray("data");
-  return resolveMapping(channels,lights,services,lamps);
+  EntertainmentMapping.Entry[] mapping=resolveMapping(source.getJSONArray("channels"),lights,services,lamps);
+  EntertainmentAreaSelection selection=new EntertainmentAreaSelection(source,lights,mapping,lamps);
+  if(selection.matches(source))return new SessionArea(source,mapping);
+  try {
+   JSONObject area=selection.find(areas());
+   if(area==null){
+    JSONObject payload=selection.createRequest(source);
+    JSONArray created=request("POST",BASE,payload.toString()).getJSONArray("data");
+    if(created.length()!=1||!"entertainment_configuration".equals(created.getJSONObject(0).optString("rtype")))
+     throw new IOException("Bridge did not acknowledge the new area");
+    area=areaDetails(created.getJSONObject(0).getString("rid"));
+    if(!selection.matches(area))throw new IOException("Created area does not match the selected lights");
+   }
+   return new SessionArea(area,resolveMapping(area.getJSONArray("channels"),lights,services,lamps));
+  }catch(Exception e){throw new SelectionUnavailable(e);}
  }
  static EntertainmentMapping.Entry[] resolveMapping(JSONArray channels,JSONArray lights,JSONArray services,List<RootSyncCore.Lamp> lamps)throws Exception {
   Map<Integer,Integer> channelToLamp=channelLights(channels,lights,services);
-  EntertainmentMapping.Entry[] result=new EntertainmentMapping.Entry[channels.length()];
-  for(int i=0;i<channels.length();i++){
-   JSONObject channel=channels.getJSONObject(i);
-   Integer lamp=channelToLamp.get(channel.getInt("channel_id"));int pixel=-1;
-   for(int j=0;j<lamps.size();j++)if(lamp!=null&&lamps.get(j).id==lamp)pixel=j;
-   if(pixel<0)throw new IOException("Channel has no selected lamp");
-   result[i]=new EntertainmentMapping.Entry(channel.getInt("channel_id"),pixel+1,lamps.get(pixel).brightness);
-  }
+  int[] ids=new int[lamps.size()],levels=new int[lamps.size()];
+  for(int i=0;i<ids.length;i++){ids[i]=lamps.get(i).id;levels[i]=lamps.get(i).brightness;}
+  EntertainmentMapping.Entry[] result=EntertainmentMapping.selected(channelToLamp,ids,levels);
   verifyResources(channels,lights,services,lamps,result);
+  Diagnostics.event("direct","direct.mapping","selected="+result.length+" total="+channels.length());
   return result;
  }
  JSONObject lightResource(String id) throws Exception {
@@ -163,7 +183,7 @@ final class HueEntertainmentApi implements EntertainmentLease.Bridge {
   try {
    c.setRequestMethod(method);
    if(body!=null){c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");byte[] bytes=body.getBytes(StandardCharsets.UTF_8);c.setFixedLengthStreamingMode(bytes.length);try(OutputStream out=c.getOutputStream()){out.write(bytes);}}
-   int status=c.getResponseCode();if(status!=200)throw new IOException("Bridge request failed (HTTP "+status+")");
+   int status=c.getResponseCode();if(status!=200&&!("POST".equals(method)&&status==201))throw new IOException("Bridge request failed (HTTP "+status+")");
    JSONObject response=new JSONObject(new String(readLimited(c.getInputStream()),StandardCharsets.UTF_8));
    JSONArray errors=response.optJSONArray("errors");if(path.startsWith("/clip/")&&(errors==null||errors.length()!=0))throw new IOException("Bridge request rejected");return response;
   } finally {c.disconnect();}

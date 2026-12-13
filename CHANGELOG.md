@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15-test27 (development preview)
+
+JointSpace Direct Sync for older TVs, isolation of selected bulbs on stop, Bridge Pro guidance and prerelease updates. See the [changes and upgrade instructions](docs/RELEASE-1.15-test27.md).
+
 ## 1.15-test2 (development preview)
 
 - Require HTTPS for Direct Sync and make HTTPS the default in the Bridge pairing dialog.

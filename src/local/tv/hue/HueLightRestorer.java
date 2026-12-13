@@ -25,6 +25,9 @@ final class HueLightRestorer {
 
  String capture(int id)throws Exception {
   if(id<=0)throw new IllegalArgumentException("Invalid light ID");
+  return BrightnessCheck.retry(attempt->captureOnce(id,attempt),Thread::sleep);
+ }
+ private String captureOnce(int id,int attempt)throws Exception{
   JSONArray resources=api.lights();JSONObject found=null;
   for(int i=0;i<resources.length();i++){
    JSONObject v=resources.getJSONObject(i);
@@ -46,16 +49,19 @@ final class HueLightRestorer {
   int mirek=temperature==null?0:temperature.optInt("mirek",0);
   if("xy".equals(mode)&&xy==null || "ct".equals(mode)&&(temperature==null||!temperature.optBoolean("mirek_valid",false)))throw new IOException("Active color state unavailable");
   double brightness=found.getJSONObject("dimming").getDouble("brightness");
-  if(!legacy.has("bri")||Math.abs(legacy.getInt("bri")*100.0/254.0-brightness)>.8)throw new IOException("Light brightness changed while capturing");
+  BrightnessCheck.verify(id,attempt,legacy.optInt("bri",-1),brightness);
   if("xy".equals(mode)){
    JSONArray old=legacy.getJSONArray("xy");
    if(old.length()!=2||Math.abs(old.getDouble(0)-x)>.003||Math.abs(old.getDouble(1)-y)>.003)throw new IOException("Light color changed while capturing");
   } else if("ct".equals(mode)&&legacy.getInt("ct")!=mirek)throw new IOException("Light temperature changed while capturing");
+  Diagnostics.event("direct","direct.light.snapshot.checked","light="+id+" on="+on+" brightness="+brightness
+      +" mode="+safeState(mode)+" effect="+safeState(effect)+" dynamics="+safeState(dynamic)+" gradient="+found.has("gradient"));
   HueV2RestorePlan.Snapshot checked=new HueV2RestorePlan.Snapshot(true,on,brightness,mode,x,y,mirek,effect,dynamic,found.has("gradient"));
   String uuid=uuid(found.getString("id"));
   return new JSONObject().put("version",1).put("id",id).put("uuid",uuid).put("on",checked.on)
    .put("brightness",checked.brightness).put("mode",checked.mode).put("x",checked.x).put("y",checked.y).put("mirek",checked.mirek).toString();
  }
+ private static String safeState(String value){return value!=null&&value.matches("[A-Za-z0-9_-]{1,48}")?value:"other";}
  void restore(int id,String raw)throws Exception {
   JSONObject saved=new JSONObject(raw);
   if(saved.getInt("version")!=1||saved.getInt("id")!=id)throw new IOException("Snapshot does not match light");

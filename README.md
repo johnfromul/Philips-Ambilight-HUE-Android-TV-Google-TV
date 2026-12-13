@@ -2,7 +2,7 @@
 
 Ambilight + Hue setup and control for compatible **Philips TPM231WW TVs running Android TV / Google TV**, with native Philips integration and experimental Direct Sync. **Titan OS is not supported.** The platform name and model year alone do not establish compatibility.
 
-[Download version 1.12](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/releases/tag/v1.12) · [Development preview 1.15-test2](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/releases/tag/v1.15-test2) · [Installation and pairing](docs/INSTALL.md) · [Technical notes](docs/TECHNICAL.md) · [Build from source](docs/BUILD.md)
+[Download version 1.12](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/releases/tag/v1.12) · [Development preview 1.15-test27](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/releases/tag/v1.15-test27) · [Installation and pairing](docs/INSTALL.md) · [Technical notes](docs/TECHNICAL.md) · [Build from source](docs/BUILD.md)
 
 ![Ambilight + Hue artwork](artwork/ambilight-hue-approved.png)
 
@@ -11,11 +11,11 @@ Ambilight + Hue setup and control for compatible **Philips TPM231WW TVs running 
 - **johnfromul** — project author
 - **Toengel** — co-author · [Toengel’s Philips blog](https://toengel.net/philipsblog) · [Support Toengel via PayPal](https://www.paypal.me/PhilipsToengel)
 
-## Development preview 1.15-test2
+## Development preview 1.15-test27
 
-[Download the prerelease](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/releases/tag/v1.15-test2) · [Release notes and test results](docs/RELEASE-1.15-test2.md) · [Air setup](docs/AIR-SETUP.md) · [Direct Sync](docs/DIRECT-SYNC.md)
+[Download test27](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/releases/tag/v1.15-test27) · [Changes and upgrade instructions](docs/RELEASE-1.15-test27.md)
 
-This preview requires HTTPS for Direct Sync, exposes TV pairing in the Direct Sync screen, and restores either synchronization mode after a full reboot when it was left on. **Wipe** can optionally open the Philips settings for a separate Ambilight Air reset. Version 1.12 remains the stable release. The stable setup instructions below apply to 1.12.
+This preview brings JointSpace Direct Sync for older TVs, selected-light Entertainment areas and Bridge Pro guidance into the development build. The stable setup instructions below apply to version 1.12.
 
 > **Live TV channel scrolling with Accessibility enabled**
 >

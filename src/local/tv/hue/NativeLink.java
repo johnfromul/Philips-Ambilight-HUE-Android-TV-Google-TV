@@ -14,6 +14,7 @@ final class NativeLink implements AutoCloseable {
  final Context context; final CompletableFuture<IBinder> ready=new CompletableFuture<>(); boolean bound;
  final ServiceConnection connection=new ServiceConnection(){public void onServiceConnected(ComponentName n,IBinder b){ready.complete(b);}public void onServiceDisconnected(ComponentName n){}};
  NativeLink(Context c)throws Exception{
+  if(JointSpace.privateOnly(c))throw new IOException("Unsupported Philips native settings schema");
   context=c.getApplicationContext();new Handler(Looper.getMainLooper()).post(()->{try{bound=context.bindService(new Intent().setComponent(new ComponentName("org.droidtv.ambihuecommon","org.droidtv.ambihue.LinkService")),connection,Context.BIND_AUTO_CREATE);if(!bound)ready.completeExceptionally(new IOException("Native link unavailable"));}catch(Exception e){ready.completeExceptionally(e);}});
   try{IBinder binder=ready.get(8,TimeUnit.SECONDS);if(!"org.droidtv.ambihue.LinkServiceAccess".equals(binder.getInterfaceDescriptor()))throw new IOException("Unexpected native interface");}catch(Exception e){close();throw e;}
  }
@@ -41,5 +42,24 @@ final class NativeLink implements AutoCloseable {
   if(!rows("HueLampsInfo").toString().equals(s.getJSONArray("lamps").toString()))throw new IOException("Restoration verification failed");
   for(int code:new int[]{4,7,10}){String key=code==4?"user":code==7?"key":"ip";if(!java.util.Objects.equals(s.isNull(key)?null:s.getString(key),call(code)))throw new IOException("Restored credential verification failed");}
  }
+ void verifyTrialRestore(JSONObject snapshot)throws Exception{
+  if(!sameRows(rows("HueBridgeInfo"),snapshot.getJSONArray("bridge"))
+      ||!sameRows(rows("HueGroupInfo"),snapshot.getJSONArray("groups")))
+   throw new IOException("Restored bridge or group rows do not match backup");
+ }
+
+ private static boolean sameRows(JSONArray left,JSONArray right)throws JSONException{
+  if(left.length()!=right.length())return false;
+  java.util.List<String> leftRows=new java.util.ArrayList<>();
+  java.util.List<String> rightRows=new java.util.ArrayList<>();
+  for(int i=0;i<left.length();i++){
+   leftRows.add(left.getJSONObject(i).toString());
+   rightRows.add(right.getJSONObject(i).toString());
+  }
+  java.util.Collections.sort(leftRows);
+  java.util.Collections.sort(rightRows);
+  return leftRows.equals(rightRows);
+ }
+
  public void close(){new Handler(Looper.getMainLooper()).post(()->{if(bound){context.unbindService(connection);bound=false;}});}
 }

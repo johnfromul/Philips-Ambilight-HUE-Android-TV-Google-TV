@@ -12,6 +12,7 @@ import java.util.List;
 final class HueEntertainmentSession implements Closeable {
  private static final long MIN_FRAME_INTERVAL_NS=40000000L;
  private final String host,area;private final HueEntertainmentApi api;private final HueDtlsClient dtls;
+ private EntertainmentAreaSelection verifiedSelection;
  private final EntertainmentLease lease;private byte[] key;private boolean started,closed;private int sequence;private long lastFrameNs;
 
  HueEntertainmentSession(Context activity,String host,String appKey,String clientKeyHex,String bridgeId,String areaId){
@@ -24,11 +25,13 @@ final class HueEntertainmentSession implements Closeable {
   };
   lease=new EntertainmentLease(bridgeId,areaId,new EntertainmentJournal(activity),api,transport);
  }
- synchronized void verifyMapping(List<RootSyncCore.Lamp> lamps,EntertainmentMapping.Entry[] mapping)throws Exception{api.verifyMapping(area,lamps,mapping);}
+ synchronized void verifyMapping(List<RootSyncCore.Lamp> lamps,EntertainmentMapping.Entry[] mapping)throws Exception{verifiedSelection=api.verifyMapping(area,lamps,mapping);}
  synchronized void start()throws Exception{
   if(closed||started||key==null)throw new IllegalStateException("Invalid session state");
   try {
    api.applicationId(); // Confirm credentials before recording/claiming an area.
+   // Source setup may wait for the user. Recheck Bridge membership before claiming the area.
+   if(verifiedSelection==null||!verifiedSelection.matches(api.areaDetails(area)))throw new HueEntertainmentApi.SelectionUnavailable();
    lease.start();started=true;lastFrameNs=0;sequence=0;
   } catch(Exception failure){try{close();}catch(Exception recovery){failure.addSuppressed(recovery);}throw failure;}
  }

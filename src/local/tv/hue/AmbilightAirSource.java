@@ -29,7 +29,6 @@ final class AmbilightAirSource implements RootSyncCore.Source {
  private volatile Frame latest;
  private volatile IOException receiveError;
  private DirectColorSmoother smoother;
- private boolean configurationRecorded;
  private static final class Frame {
   final int[][] zones;
   final long time=SystemClock.elapsedRealtime();
@@ -44,7 +43,7 @@ final class AmbilightAirSource implements RootSyncCore.Source {
  public String capture(){return MARKER;}
  public void start(List<RootSyncCore.Lamp> selection)throws Exception{
   lamps=selection;
-  smoother=new DirectColorSmoother(DirectSmoothing.seconds(context));
+  smoother=DirectSmoothing.create(context);
   WifiManager wifi=context.getSystemService(WifiManager.class);
   if(wifi!=null){lock=wifi.createMulticastLock("AmbilightHueAir");lock.acquire();}
   socket=new MulticastSocket(null);
@@ -115,10 +114,6 @@ final class AmbilightAirSource implements RootSyncCore.Source {
     if(!local.contains(packet.getAddress()))continue;
     int[][] zones=AirFrame.decode(data,packet.getLength());
     if(zones==null)continue;
-    if(!configurationRecorded){
-     context.getSharedPreferences("air_setup_state",0).edit().putBoolean("configured",true).apply();
-     configurationRecorded=true;
-    }
     latest=new Frame(zones);
     firstFrame.countDown();
     frames++;
