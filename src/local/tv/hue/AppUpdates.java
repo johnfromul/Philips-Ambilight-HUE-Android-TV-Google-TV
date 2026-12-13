@@ -25,7 +25,7 @@ final class AppUpdates {
         switch (key) {
             case "beta": values = new String[]{"Zahrnout také beta verze", "Include beta versions", "Auch Betaversionen berücksichtigen", "Inclure les versions bêta", "Incluir versiones beta", "Uwzględnij wersje beta"}; break;
             case "installed": values = new String[]{"Nainstalovaná verze", "Installed version", "Installierte Version", "Version installée", "Versión instalada", "Zainstalowana wersja"}; break;
-            case "only": values = new String[]{"Pouze aktualizace aplikace Legacy", "Legacy updates only", "Nur Updates für Legacy", "Mises à jour Legacy uniquement", "Solo actualizaciones de Legacy", "Tylko aktualizacje Legacy"}; break;
+            case "only": values = new String[]{"Volitelný přechod na vývojovou verzi test27", "Optional switch to development build test27", "Optionaler Wechsel zur Entwicklungsversion test27", "Passage facultatif à la version de développement test27", "Cambio opcional a la versión de desarrollo test27", "Opcjonalne przejście na wersję rozwojową test27"}; break;
             case "current": values = new String[]{"Pro zvolený typ aktualizací není dostupná novější verze Legacy.", "No newer Legacy version is available with these settings.", "Mit dieser Auswahl ist keine neuere Legacy-Version verfügbar.", "Aucune version Legacy plus récente avec ces réglages.", "No hay una versión Legacy más reciente con esta selección.", "Brak nowszej wersji Legacy dla tych ustawień."}; break;
             case "checking": values = new String[]{"Kontroluji aktualizace Legacy na GitHubu…", "Checking GitHub for Legacy updates…", "Suche auf GitHub nach Legacy-Updates …", "Recherche de mises à jour Legacy sur GitHub…", "Buscando actualizaciones de Legacy en GitHub…", "Sprawdzanie aktualizacji Legacy w GitHub…"}; break;
             case "check": values = new String[]{"Zkontrolovat aktualizace", "Check for updates", "Nach Updates suchen", "Rechercher des mises à jour", "Buscar actualizaciones", "Sprawdź aktualizacje"}; break;
@@ -79,7 +79,7 @@ final class AppUpdates {
         run(activity, "checking", () -> {
             PackageInfo installed = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0);
             ByteArrayOutputStream index = new ByteArrayOutputStream();
-            fetch(LegacyUpdates.BASE+"updates.properties", index, 16384);
+            fetch(LegacyUpdates.BASE+"transition-test27.properties", index, 16384);
             LegacyUpdates item = LegacyUpdates.select(new ByteArrayInputStream(index.toByteArray()),beta,code(installed));
             Diagnostics.event("update","update.checked","installed="+code(installed)+" beta="+beta
                     +" candidate="+(item==null?"none":item.code));

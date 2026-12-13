@@ -71,7 +71,7 @@ public final class RootAreasActivity extends Activity {
    stateHandler.postDelayed(this,5000);
   }
  };
- private final Runnable stateRefresh=new Runnable(){public void run(){String s=RootSyncService.state();boolean session=RootSyncService.sessionActive();updateDirectStart();updateAdvancedOptions();stop.setEnabled(session);refreshBridgePicker();refreshIndicators(s);if("starting".equals(s))status.setText(DirectText.get(RootAreasActivity.this,"starting"));else if("running".equals(s)&&!"running".equals(lastSyncState))status.setText("");else if("waiting".equals(s))status.setText(DirectText.get(RootAreasActivity.this,"resume_waiting"));else if("recovery".equals(s))status.setText(DirectText.get(RootAreasActivity.this,"recovery"));else if("error".equals(s))status.setText(DirectText.get(RootAreasActivity.this,RootSyncService.failureKey()));else if("off".equals(s)&&!"off".equals(lastSyncState))status.setText("");syncFocus();lastSyncState=s;stateHandler.postDelayed(this,1000);}};
+ private final Runnable stateRefresh=new Runnable(){public void run(){String s=RootSyncService.state();boolean session=RootSyncService.sessionActive();updateDirectStart();updateAdvancedOptions();stop.setEnabled(session);refreshBridgePicker();refreshIndicators(s);if("starting".equals(s))status.setText(DirectText.get(RootAreasActivity.this,"starting"));else if("running".equals(s)&&!"running".equals(lastSyncState)){String name=RootSyncService.subsetAreaName();status.setText(name.isEmpty()?"":DirectText.get(RootAreasActivity.this,"subset_area")+" "+name);}else if("waiting".equals(s))status.setText(DirectText.get(RootAreasActivity.this,"resume_waiting"));else if("recovery".equals(s))status.setText(DirectText.get(RootAreasActivity.this,"recovery"));else if("error".equals(s))status.setText(DirectText.get(RootAreasActivity.this,RootSyncService.failureKey()));else if("off".equals(s)&&!"off".equals(lastSyncState))status.setText("");syncFocus();lastSyncState=s;stateHandler.postDelayed(this,1000);}};
 
  @Override public void onCreate(Bundle state){
   super.onCreate(state);
@@ -347,8 +347,23 @@ public final class RootAreasActivity extends Activity {
   advancedOptions.notifyDataSetChanged();
  }
 
+ private boolean selectedBridgePro(){
+  DirectBridgeProfiles.Profile profile=DirectBridgeProfiles.currentProfile(this);
+  if(profile==null)return false;
+  try{
+   JSONObject observed=new JSONObject(getSharedPreferences("hue_bridge",0).getString("identity_"+profile.mac,"{}"));
+   JSONObject paired=new JSONObject(getSharedPreferences("bridge_profiles",0).getString(profile.mac,"{}"));
+   String model=observed.optString("model",paired.optString("model"));
+   return "BSB003".equalsIgnoreCase(model)||"BSB004".equalsIgnoreCase(model);
+  }catch(org.json.JSONException unknown){return false;}
+ }
  private void openNative(boolean wizard){
   if(directBusy())return;
+  if(!nativeSyncOn && selectedBridgePro()){
+   new android.app.AlertDialog.Builder(this).setMessage(SetupStrings.get(this,"pro_direct"))
+       .setPositiveButton(android.R.string.ok,null).show();
+   return;
+  }
   if(!JointSpace.privateOnly(this)){
    startActivity(new Intent(this,MainActivity.class).putExtra(MainActivity.OPEN_WIZARD,wizard));return;
   }

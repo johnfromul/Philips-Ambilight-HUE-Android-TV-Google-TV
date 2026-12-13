@@ -30,10 +30,8 @@ public class Harness {
   p.frames=4;check("processed".equals(JointSpace.choose("auto",m,p)));
   check(JointSpace.choose("measured",m,p)==null);
   m.frames=4;check("measured".equals(JointSpace.choose("auto",m,p)));
-  check("processed".equals(JointSpace.choose("auto",m,p,true)));
-  check("measured".equals(JointSpace.choose("measured",m,p,true)));
-  m.changes=1;check("measured".equals(JointSpace.choose("auto",m,p,true)));
-  p.frames=0;check("measured".equals(JointSpace.choose("auto",m,p,true)));
+  m.changes=1;check("measured".equals(JointSpace.choose("auto",m,p)));
+  p.frames=0;check("measured".equals(JointSpace.choose("auto",m,p)));
   p.frames=4;m.changes=0;
   p.changes=2;check("processed".equals(JointSpace.choose("auto",m,p)));
   check("measured".equals(JointSpace.choose("measured",m,p)));

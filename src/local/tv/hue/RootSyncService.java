@@ -24,10 +24,10 @@ public final class RootSyncService extends Service {
  static final String AIR_ACTIVATION="local.tv.hue.root.AIR_ACTIVATION";
  private static volatile String state="off";
  static final class SessionInfo{
-  final String id,bridge,area;
+  final String id,bridge,area,subsetName;
   final java.util.List<RootSyncCore.Lamp> lamps;
-  SessionInfo(String id,String bridge,String area,java.util.List<RootSyncCore.Lamp> lamps){
-   this.id=id;this.bridge=DirectBridgeProfiles.mac(bridge);this.area=area;
+  SessionInfo(String id,String bridge,String area,String subsetName,java.util.List<RootSyncCore.Lamp> lamps){
+   this.id=id;this.bridge=DirectBridgeProfiles.mac(bridge);this.area=area;this.subsetName=subsetName;
    this.lamps=java.util.Collections.unmodifiableList(new java.util.ArrayList<>(lamps));
   }
  }
@@ -58,6 +58,7 @@ public final class RootSyncService extends Service {
   AirStatusMonitor monitor=airStatus;
   return "running".equals(state)&&monitor!=null&&monitor.confirmed();
  }
+ static String subsetAreaName(){SessionInfo session=activeSession;return session==null?"":session.subsetName;}
  static String failureKey(){return failureKey;}
  @Override public IBinder onBind(Intent intent){return null;}
  @Override public int onStartCommand(Intent intent,int flags,int id){
@@ -273,17 +274,19 @@ public final class RootSyncService extends Service {
    stage="lights_configuration";
    List<RootSyncCore.Lamp> lamps=saved.loadConfiguration();
    stage="area_configuration";
-   String area=saved.loadArea();
+   String configuredArea=saved.loadArea();
    stage="bridge_identity";
    HueEntertainmentApi api=new HueEntertainmentApi(this,host,key);
    api.verifyBridge(bridge);
    stage="area_mapping";
-   EntertainmentMapping.Entry[] mapping=api.mapping(area,lamps);
-   org.json.JSONObject metadata=api.areaDetails(area).optJSONObject("metadata");
+   HueEntertainmentApi.SessionArea target=api.sessionArea(configuredArea,lamps);
+   String area=target.area.getString("id");
+   EntertainmentMapping.Entry[] mapping=target.mapping;
+   org.json.JSONObject metadata=target.area.optJSONObject("metadata");
    String areaName=metadata==null?"":metadata.optString("name");
    java.util.List<Integer> lightIds=new java.util.ArrayList<>();
    for(RootSyncCore.Lamp lamp:lamps)lightIds.add(lamp.id);
-   Diagnostics.event(diagnosticId,"direct.area.selected","area="+area+" name="+areaName+" light_ids="+lightIds);
+   Diagnostics.event(diagnosticId,"direct.area.selected","configured_area="+configuredArea+" area="+area+" name="+areaName+" light_ids="+lightIds);
    boolean air=JointSpace.useAir(this);
    if(!air&&!AirCapability.available(this)){stage="zones";JointSpace.probe(this); }
    usingAir=air;
@@ -296,7 +299,7 @@ public final class RootSyncService extends Service {
     rememberResume(true);
     Diagnostics.event(diagnosticId,"direct.session.started","lights="+lamps.size());
     runningSince=SystemClock.elapsedRealtime();
-    activeSession=new SessionInfo(diagnosticId,bridge,area,lamps);
+    activeSession=new SessionInfo(diagnosticId,bridge,area,area.equals(configuredArea)?"":areaName,lamps);
     state="running";
     if(source instanceof AmbilightAirSource){
      AirStatusMonitor statusMonitor=new AirStatusMonitor(api,area,(AmbilightAirSource)source);
@@ -337,6 +340,7 @@ public final class RootSyncService extends Service {
    android.util.Log.w("RootSync","Failed at "+stage+" ("+e.getClass().getSimpleName()+")");
    Diagnostics.error("root","root."+stage+".error",e);
    if(e instanceof BrightnessCheck.Mismatch)failureKey="brightness_mismatch";
+   else if(e instanceof HueEntertainmentApi.SelectionUnavailable)failureKey="subset_unavailable";
    else if(e instanceof AmbilightAirSource.Unavailable)failureKey="air_unavailable";
    else if("zones".equals(stage))failureKey="zones_failed";
    else if("air_setup".equals(stage))failureKey="finish_air_setup";
