@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15-test28 (development preview)
+
+Prefer measured colours on QM161E, name new selected-light areas and supply a 16:9 banner on Android TV 8. See the [changes and upgrade instructions](docs/RELEASE-1.15-test28.md).
+
 ## 1.15-test27 (development preview)
 
 JointSpace Direct Sync for older TVs, isolation of selected bulbs on stop, Bridge Pro guidance and prerelease updates. See the [changes and upgrade instructions](docs/RELEASE-1.15-test27.md).

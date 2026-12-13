@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.TreeSet;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -13,7 +12,7 @@ import org.json.JSONObject;
 final class EntertainmentAreaSelection {
  private final Set<String> services = new HashSet<>();
  private final Set<String> lights = new HashSet<>();
- final String name;
+ private static final String APP_NAME = "Ambilight+Hue TV-App";
 
  EntertainmentAreaSelection(JSONObject source, JSONArray lightResources, EntertainmentMapping.Entry[] mapping,
                             List<RootSyncCore.Lamp> lamps) throws Exception {
@@ -24,7 +23,7 @@ final class EntertainmentAreaSelection {
    JSONObject channel = channels.getJSONObject(i);
    if (channelIds.contains(channel.getInt("channel_id"))) services.add(channelService(channel));
   }
-  TreeSet<Integer> lampIds = new TreeSet<>();
+  Set<Integer> lampIds = new HashSet<>();
   for (RootSyncCore.Lamp lamp : lamps) lampIds.add(lamp.id);
   for (int i = 0; i < lightResources.length(); i++) {
    JSONObject light = lightResources.getJSONObject(i);
@@ -35,9 +34,7 @@ final class EntertainmentAreaSelection {
   }
   if (services.isEmpty() || services.size() != lamps.size() || lights.size() != lamps.size())
    throw new IOException("Incomplete selection of Entertainment services");
-  StringBuilder label = new StringBuilder("Ambilight TV");
-  for (int id : lampIds) label.append(' ').append(id);
-  name = label.substring(0, Math.min(32, label.length()));
+
  }
 
  private static String reference(JSONObject ref, String type) throws JSONException {
@@ -74,27 +71,32 @@ final class EntertainmentAreaSelection {
 
  JSONObject find(JSONArray areas) throws JSONException {
   JSONObject best = null;
-  boolean nameTaken = false;
   for (int i = 0; i < areas.length(); i++) {
    JSONObject candidate = areas.getJSONObject(i);
-   if (!matches(candidate)) {
-    JSONObject label = candidate.optJSONObject("metadata");
-    if (label != null && name.equals(label.optString("name"))) nameTaken = true;
-    continue;
-   }
+   if (!matches(candidate)) continue;
    if (best == null || compare(candidate, best) < 0) best = candidate;
   }
-  if (best == null && nameTaken) throw new JSONException("Existing subset area has different members");
   return best;
  }
  private int compare(JSONObject a, JSONObject b) throws JSONException {
-  boolean preferredA = name.equals(a.getJSONObject("metadata").optString("name"));
-  boolean preferredB = name.equals(b.getJSONObject("metadata").optString("name"));
+  boolean preferredA = APP_NAME.equals(a.getJSONObject("metadata").optString("name"));
+  boolean preferredB = APP_NAME.equals(b.getJSONObject("metadata").optString("name"));
   if (preferredA != preferredB) return preferredA ? -1 : 1;
   return a.getString("id").compareTo(b.getString("id"));
  }
 
- JSONObject createRequest(JSONObject source) throws Exception {
+ private static String availableName(JSONArray areas) throws JSONException {
+  Set<String> used = new HashSet<>();
+  for (int i = 0; i < areas.length(); i++) {
+   JSONObject metadata = areas.getJSONObject(i).optJSONObject("metadata");
+   if (metadata != null) used.add(metadata.optString("name"));
+  }
+  String candidate = APP_NAME;
+  for (int n = 2; used.contains(candidate); n++) candidate = APP_NAME + " " + n;
+  return candidate;
+ }
+
+ JSONObject createRequest(JSONObject source, JSONArray areas) throws Exception {
   JSONArray locations = source.getJSONObject("locations").getJSONArray("service_locations");
   JSONArray selected = new JSONArray();
   Set<String> found = new HashSet<>();
@@ -109,7 +111,7 @@ final class EntertainmentAreaSelection {
    selected.put(new JSONObject().put("service", service).put("positions", positions));
   }
   if (!found.equals(services)) throw new IOException("Selected light location missing");
-  return new JSONObject().put("metadata", new JSONObject().put("name", name))
+  return new JSONObject().put("metadata", new JSONObject().put("name", availableName(areas)))
       .put("configuration_type", source.getString("configuration_type"))
       .put("locations", new JSONObject().put("service_locations", selected));
  }

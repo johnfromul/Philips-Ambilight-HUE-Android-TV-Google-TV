@@ -74,6 +74,7 @@ final class JointSpace {
  static String choose(String mode,Sample measured,Sample processed){
   if("processed".equals(mode))return processed.usable()?"processed":null;
   if("measured".equals(mode))return measured.usable()?"measured":null;
+  if(MainMenuFooter.qm161() && measured.usable()) return "measured";
   // A static image or a black scene is valid. Prefer changing samples when available.
   if(processed.usable()&&(!measured.usable()||measured.changes==0&&processed.changes>0
       ||measured.lit==0&&processed.lit>0))return "processed";

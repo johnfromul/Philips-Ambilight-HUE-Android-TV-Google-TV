@@ -120,9 +120,10 @@ final class HueEntertainmentApi implements EntertainmentLease.Bridge {
   EntertainmentAreaSelection selection=new EntertainmentAreaSelection(source,lights,mapping,lamps);
   if(selection.matches(source))return new SessionArea(source,mapping);
   try {
-   JSONObject area=selection.find(areas());
+   JSONArray available=areas();
+   JSONObject area=selection.find(available);
    if(area==null){
-    JSONObject payload=selection.createRequest(source);
+    JSONObject payload=selection.createRequest(source,available);
     JSONArray created=request("POST",BASE,payload.toString()).getJSONArray("data");
     if(created.length()!=1||!"entertainment_configuration".equals(created.getJSONObject(0).optString("rtype")))
      throw new IOException("Bridge did not acknowledge the new area");

@@ -102,6 +102,7 @@ class BridgeTransport {
   HueEntertainmentApi.SessionArea first=api.sessionArea(PARENT,two);
   String area=first.area.getString("id");
   check(area.equals(SUB)&&creates==1&&first.mapping[0].channelId==1&&first.mapping[1].channelId==0);
+  check("Ambilight+Hue TV-App".equals(first.area.getJSONObject("metadata").getString("name")));
   api.verifyMapping(area,two,first.mapping);
   api.start(area);
   on.put(4,true);on.put(5,false);  // Changes from the Hue Dimmer during the stream.
@@ -109,6 +110,10 @@ class BridgeTransport {
   check(on.get(4)&&!on.get(5)&&!on.get(6)&&!on.get(20));
   subset.getJSONObject("metadata").put("name","My two lights");
   check(api.sessionArea(PARENT,selected(20,6)).area.getString("id").equals(SUB)&&creates==1);
+  subset=null;
+  original.getJSONObject("metadata").put("name","Ambilight+Hue TV-App");
+  check("Ambilight+Hue TV-App 2".equals(api.sessionArea(PARENT,two).area.getJSONObject("metadata").getString("name")));
+  original=new JSONObject(unchanged);
   // A concurrent edit can add a physical lamp even when the channel list looks unchanged.
   subset.getJSONArray("light_services").put(ref("l4","light"));
   try{api.verifyMapping(area,two,first.mapping);throw new AssertionError();}catch(HueEntertainmentApi.SelectionUnavailable expected){}

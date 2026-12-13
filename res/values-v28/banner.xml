@@ -1,0 +1,3 @@
+<resources>
+    <item type="drawable" name="tv_home_banner">@drawable/hue_banner</item>
+</resources>

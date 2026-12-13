@@ -13,7 +13,7 @@ class LegacySources(unittest.TestCase):
             'Harness.java': '''package local.tv.hue;
 import android.content.Context;
 import org.json.JSONObject;
-class MainMenuFooter {static boolean qm161(){return false;}}
+class MainMenuFooter {static boolean legacy; static boolean qm161(){return legacy;}}
 class AirCapability {static boolean available(Context c){return false;}}
 class QrPairingActivity {static boolean hasQr(Context c){return false;}}
 class Diagnostics {static void error(String a,String b,Exception e){} static void event(String a,String b,String c){}}
@@ -36,6 +36,11 @@ public class Harness {
   p.changes=2;check("processed".equals(JointSpace.choose("auto",m,p)));
   check("measured".equals(JointSpace.choose("measured",m,p)));
   m.changes=2;check("processed".equals(JointSpace.choose("processed",m,p)));
+  MainMenuFooter.legacy=true;
+  m.changes=0; p.changes=2;
+  check("measured".equals(JointSpace.choose("auto",m,p)));
+  check("processed".equals(JointSpace.choose("processed",m,p)));
+  m.frames=0;check("processed".equals(JointSpace.choose("auto",m,p)));
   JSONObject t=new JSONObject();t.put("left",6);t.put("top",10);t.put("right",6);
   check(java.util.Arrays.equals(JointSpace.topology(t),new int[]{6,10,6,0}));
   t.put("top",-1);try{JointSpace.topology(t);throw new AssertionError();}catch(java.io.IOException expected){}
