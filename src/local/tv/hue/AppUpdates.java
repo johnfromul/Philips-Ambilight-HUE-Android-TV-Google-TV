@@ -9,7 +9,6 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
 import android.net.Uri;
-import android.provider.Settings;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -33,7 +32,7 @@ final class AppUpdates {
             case "current": values = new String[]{"Vaše verze této aplikace je aktuální.", "Your version of this app is up to date.", "Ihre App-Version ist aktuell.", "Votre version de l’application est à jour.", "Tu versión de la aplicación está actualizada.", "Masz aktualną wersję aplikacji."}; break;
             case "available": values = new String[]{"Je dostupná verze %s. Chcete ji stáhnout a nainstalovat? Vaše nastavení zůstane uložené.", "Version %s is available. Download and install it? Your settings will be preserved.", "Version %s ist verfügbar. Möchten Sie sie herunterladen und installieren? Ihre Einstellungen bleiben erhalten.", "La version %s est disponible. Voulez-vous la télécharger et l’installer ? Vos réglages seront conservés.", "La versión %s está disponible. ¿Quieres descargarla e instalarla? Se conservarán tus ajustes.", "Dostępna jest wersja %s. Pobrać i zainstalować? Twoje ustawienia zostaną zachowane."}; break;
             case "install": values = new String[]{"Stáhnout a aktualizovat", "Download and update", "Herunterladen und aktualisieren", "Télécharger et mettre à jour", "Descargar y actualizar", "Pobierz i zaktualizuj"}; break;
-            case "permission": values = new String[]{"Povolte této aplikaci instalaci z neznámého zdroje a potom znovu zkontrolujte aktualizace.", "Allow this app to install from this source, then check for updates again.", "Erlauben Sie Installationen aus dieser Quelle und suchen Sie erneut nach Updates.", "Autorisez l’installation depuis cette source, puis recherchez à nouveau les mises à jour.", "Permite instalar desde esta fuente y vuelve a buscar actualizaciones.", "Zezwól na instalowanie z tego źródła i ponownie sprawdź aktualizacje."}; break;
+            case "permission": values = new String[]{"Povolte instalaci pro tuto aplikaci a vraťte se tlačítkem Zpět. Aktualizace bude pokračovat.", "Allow this app to install updates, then press Back. Your selected update will continue.", "Erlauben Sie Installationen aus dieser Quelle und drücken Sie Zurück. Das ausgewählte Update wird fortgesetzt.", "Autorisez les installations depuis cette application, puis appuyez sur Retour. La mise à jour reprendra.", "Permite instalar desde esta aplicación y pulsa Atrás. La actualización continuará.", "Zezwól tej aplikacji na instalację i naciśnij Wstecz. Aktualizacja zostanie wznowiona."}; break;
             case "checking": values = new String[]{"Kontroluji vydání na GitHubu…", "Checking GitHub releases…", "GitHub-Veröffentlichungen werden geprüft …", "Recherche de versions sur GitHub…", "Consultando las versiones en GitHub…", "Sprawdzanie wersji w GitHub…"}; break;
             case "downloading": values = new String[]{"Stahuji a ověřuji aktualizaci…", "Downloading and verifying the update…", "Das Update wird heruntergeladen und geprüft …", "Téléchargement et vérification de la mise à jour…", "Descargando y verificando la actualización…", "Pobieranie i weryfikowanie aktualizacji…"}; break;
             default: values = new String[]{"Aktualizaci se nepodařilo ověřit nebo zahájit.", "Could not verify or start the update.", "Das Update konnte nicht geprüft oder gestartet werden.", "Impossible de vérifier ou de lancer la mise à jour.", "No se pudo verificar o iniciar la actualización.", "Nie udało się zweryfikować ani rozpocząć aktualizacji."};
@@ -48,7 +47,7 @@ final class AppUpdates {
         }
     }
 
-    static void check(Activity activity) {
+    static void check(RootAreasActivity activity) {
         run(activity, "checking", () -> {
             PackageInfo installed = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0);
             boolean previews = UpdateVersion.preview(installed.versionName);
@@ -87,15 +86,14 @@ final class AppUpdates {
         throw new IOException("Release contains no app APK");
     }
 
-    private static void install(Activity activity, String asset, String tag) {
+    static void install(RootAreasActivity activity, String asset, String tag) {
         PackageManager manager = activity.getPackageManager();
         if (!manager.canRequestPackageInstalls()) {
             new AlertDialog.Builder(activity).setMessage(label(activity, "permission"))
                     .setNegativeButton(Strings.get(activity, "cancel"), null)
                     .setPositiveButton(android.R.string.ok, (d, w) -> {
                         try {
-                            activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                    Uri.parse("package:" + activity.getPackageName())));
+                            activity.requestUpdatePermission(asset, tag);
                         } catch (RuntimeException unavailable) {
                             message(activity, "error");
                         }

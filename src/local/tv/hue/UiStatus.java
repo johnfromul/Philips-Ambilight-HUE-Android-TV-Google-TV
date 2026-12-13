@@ -2,6 +2,21 @@ package local.tv.hue;
 import android.content.*;import android.database.Cursor;import android.net.Uri;import java.util.concurrent.TimeUnit;
 final class UiStatus {
  static boolean paired(Context c){android.content.SharedPreferences p=c.getSharedPreferences(TvApiClient.PREFS,0);return !p.getString("user","").isEmpty()&&!p.getString("password","").isEmpty()&&p.getString("certificate","").matches("[a-f0-9]{64}");}
+ static String nativeMac(Context c){
+  try(Cursor row=c.getContentResolver().query(Uri.withAppendedPath(NativeLink.BASE,"HueBridgeInfo"),new String[]{"MacAddr"},null,null,null)){
+   return row!=null&&row.moveToFirst()?DirectBridgeProfiles.mac(row.getString(0)):"";
+  }catch(RuntimeException unavailable){return "";}
+ }
+ static String bridgeModel(Context c,String mac){
+  if(mac.isEmpty())return "";
+  try{
+   org.json.JSONObject paired=new org.json.JSONObject(c.getSharedPreferences("bridge_profiles",0).getString(mac,"{}"));
+   org.json.JSONObject observed=new org.json.JSONObject(c.getSharedPreferences("hue_bridge",0).getString("identity_"+mac,"{}"));
+   String model=observed.optString("model","");
+   return model.isEmpty()?paired.optString("model",""):model;
+  }catch(org.json.JSONException malformed){return "";}
+ }
+ static boolean pro(String model){return "BSB003".equalsIgnoreCase(model)||"BSB004".equalsIgnoreCase(model);}
  static String configuredBridge(Context c){
   try(Cursor cursor=c.getContentResolver().query(Uri.withAppendedPath(NativeLink.BASE,"HueBridgeInfo"),new String[]{"MacAddr"},null,null,null)){
    if(cursor!=null&&cursor.moveToFirst()){String mac=cursor.getString(0).replace(":","").toLowerCase(java.util.Locale.ROOT);android.content.SharedPreferences p=c.getSharedPreferences("hue_bridge",0);

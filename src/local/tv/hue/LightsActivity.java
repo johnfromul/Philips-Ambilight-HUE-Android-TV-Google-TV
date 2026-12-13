@@ -29,6 +29,7 @@ public class LightsActivity extends Activity {
  private final Map<Integer,Spinner> brightness=new LinkedHashMap<>();
  private Map<Integer,ContentValues> nativeRowsAtLoad;
  private String nativeMacAtLoad;
+ private String loadedModel="";
  private final ArrayList<Button> controls=new ArrayList<>();
  private Map<Integer,ContentValues> initial;
  private SharedPreferences prefs;
@@ -421,6 +422,7 @@ public class LightsActivity extends Activity {
    String mac=normalize(bridgeInfo.optString("mac"));
    if(mac.length()!=12)throw new IOException("Invalid Bridge identity");
    updateDiscoveredDetails(candidate,bridgeInfo,mac);
+   loadedModel=bridgeInfo.optString("modelid");
    bridgeName=bridgeInfo.optString("name",mac);
    SharedPreferences profiles=getSharedPreferences("bridge_profiles",0);
    JSONObject profile=new JSONObject(profiles.getString(mac,"{}"));
@@ -504,6 +506,11 @@ public class LightsActivity extends Activity {
  }
 
  private void save() {
+  if(!directBridgeSetup()&&UiStatus.pro(loadedModel)){
+   String message=SetupStrings.get(this,"pro_direct");status.setText(message);
+   new AlertDialog.Builder(this).setMessage(message).setPositiveButton(android.R.string.ok,null).show();
+   return;
+  }
   persistDraft();
   Set<Integer> desired=new LinkedHashSet<>();for(Map.Entry<Integer,ContentValues> e:initial.entrySet())if(!e.getValue().containsKey("DraftSelected")||e.getValue().getAsInteger("DraftSelected")==1)desired.add(e.getKey());
   for(Map.Entry<Integer,CheckBox> entry:choices.entrySet()){if(entry.getValue().isChecked())desired.add(entry.getKey());else desired.remove(entry.getKey());}
@@ -651,7 +658,8 @@ public class LightsActivity extends Activity {
        Diagnostics.event(checkId,"setup.native.identity.watch",detail);
       }
      },host,bridgeMac);
-     Diagnostics.event(checkId,"setup.native.start.observed","active="+UiStatus.nativeActiveValue());
+     String observedActivity=UiStatus.nativeActiveValue();
+     Diagnostics.event(checkId,"setup.native.start.observed","active="+observedActivity);
      if(trial){
       Diagnostics.event(checkId,"setup.trial.awaiting_restore","target_ip="+host);
       ui(this::connectionScreen);
@@ -662,7 +670,7 @@ public class LightsActivity extends Activity {
      initial=readSelection();nativeRowsAtLoad=initial;nativeMacAtLoad=bridgeMac;
      prefs.edit().putString("configured_name",bridgeName).putString("configured_mac",bridgeMac).putString("configured_host",host).commit();
      getSharedPreferences("light_drafts",0).edit().remove(bridgeMac).commit();
-     Diagnostics.event(diagnosticId.get(),"setup.commit.ok","lamps="+rows.size());ui(()->{String message=(newlyPaired?SetupStrings.get(this,"tv_qr_success")+"\n":"")+SetupStrings.get(this,"saved");status.setText(message);new AlertDialog.Builder(this).setMessage(message).setPositiveButton("OK",(d,w)->connectionScreen()).show();});
+     Diagnostics.event(diagnosticId.get(),"setup.commit.ok","lamps="+rows.size());ui(()->{String message=(newlyPaired?SetupStrings.get(this,"tv_qr_success")+"\n":"")+SetupStrings.get(this,"native_saved")+"\n"+UiStatus.nativeActiveLabel(this,observedActivity);status.setText(message);new AlertDialog.Builder(this).setMessage(message).setPositiveButton("OK",(d,w)->connectionScreen()).show();});
     }catch(Exception e){
      Diagnostics.error(diagnosticId.get(),"setup.commit.failed",e);
      try{Diagnostics.event(diagnosticId.get(),"setup.rollback.begin","identity_mismatch="+(e instanceof BridgeSwitchGuard.Mismatch));restoreSnapshot(link,api,snapshot);if(!recovery.edit().clear().commit())throw new IOException("Rollback marker");Diagnostics.event(diagnosticId.get(),"setup.rollback.complete","");String id=diagnosticId.get();boolean mismatch=e instanceof BridgeSwitchGuard.Mismatch;ui(()->{String message=mismatch?FeatureStrings.get(this,"switch_mismatch"):SetupStrings.get(this,"failed_restored")+id;status.setText(message);if(mismatch)new AlertDialog.Builder(this).setMessage(message+"\n"+Strings.get(this,"operation_failed",id)).setPositiveButton("OK",null).show();});}

@@ -31,11 +31,19 @@ final class RootSyncPreferences implements RootSyncCore.Store {
   saveConfiguration(lamps, null);
  }
  void saveConfiguration(List<RootSyncCore.Lamp> lamps,String area) throws Exception {
+  saveConfiguration(lamps,area,null);
+ }
+ JSONObject editorSettings(String area)throws Exception {
+  String raw=prefs.getString("config:"+bridge+":"+area,"");
+  return raw.isEmpty()?null:new JSONObject(raw).optJSONObject("editor");
+ }
+ void saveConfiguration(List<RootSyncCore.Lamp> lamps,String area,JSONObject editorSettings) throws Exception {
   if(pending())throw new IllegalStateException("Recovery required before configuration changes");
   if(lamps==null||lamps.isEmpty()||lamps.size()>10)throw new IllegalArgumentException("Select 1–10 lights");
   JSONArray array=new JSONArray();java.util.HashSet<Integer> ids=new java.util.HashSet<>();
   for(RootSyncCore.Lamp l:lamps){if(l==null||!ids.add(l.id))throw new IllegalArgumentException("Invalid light");array.put(new JSONObject().put("id",l.id).put("angle",l.angle).put("distance",l.distance).put("brightness",l.brightness));}
   JSONObject value=new JSONObject().put("version",1).put("bridge",bridge).put("lamps",array);
+  if(editorSettings!=null)value.put("editor",editorSettings);
   if(area!=null){
    if(!area.matches("(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"))throw new IllegalArgumentException("Invalid area");
    value.put("area",area);

@@ -154,7 +154,7 @@ final class DirectText {
    case "load_lights":a=new String[]{"Načíst žárovky","Load lights","Lampen laden","Charger les lumières","Cargar luces","Wczytaj światła"};break;
    case "lights_settings":a=new String[]{"Nastavení světel","Light settings","Lampeneinstellungen","Réglages des lumières","Configuración de luces","Ustawienia świateł"};break;
    case "save":a=new String[]{"Uložit nastavení","Save settings","Einstellungen speichern","Enregistrer les réglages","Guardar ajustes","Zapisz ustawienia"};break;
-   case "smoothing":a=new String[]{"Úprava vyhlazování přechodů barev","Colour transition smoothing","Anpassung der Farbübergänge","Lissage des transitions de couleur","Suavizado de transiciones de color","Wygładzanie przejść kolorów"};break;
+   case "smoothing":a=new String[]{"Vyhlazení barevných přechodů (doba reakce)", "Colour transition smoothing (response time)", "Glättung der Farbübergänge (Reaktionszeit)", "Lissage des transitions de couleur (temps de réaction)", "Suavizado de transiciones de color (tiempo de respuesta)", "Wygładzanie przejść kolorów (czas reakcji)"};break;
    case "smoothing_restart":a=new String[]{
     "Uložte nastavení a znovu spusťte přímou synchronizaci.",
     "Save settings and restart Direct Sync.",

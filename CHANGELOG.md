@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15-test29 (development preview)
+
+Native bridge and activity feedback, explicit area reload and subset guidance, revised slider labels and update permission handling. See the [changes and upgrade instructions](docs/RELEASE-1.15-test29.md).
+
 ## 1.15-test28 (development preview)
 
 Prefer measured colours on QM161E, name new selected-light areas and supply a 16:9 banner on Android TV 8. See the [changes and upgrade instructions](docs/RELEASE-1.15-test28.md).
