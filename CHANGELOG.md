@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15-test32 (development preview)
+
+Scheduled update checks, optional beta releases and Android TV update notifications. See the [release notes](docs/RELEASE-1.15-test32.md).
+
 ## 1.15-test31 (development preview)
 
 Manage installation permission from the update menu, see its current status, and hold OK for help. Includes 12 German translation revisions. See the [release notes](docs/RELEASE-1.15-test31.md).

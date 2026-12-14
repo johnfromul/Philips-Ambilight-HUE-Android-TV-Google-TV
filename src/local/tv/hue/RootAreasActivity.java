@@ -259,6 +259,8 @@ public final class RootAreasActivity extends Activity {
    }
   });
   refreshProfiles();refreshBridgePicker();loadAreas();restoreMainFocus();
+  UpdateChecks.reconcile(this);
+  if(state==null&&UpdateChecks.OPEN_UPDATE.equals(getIntent().getAction()))AppUpdates.check(this);
   if(android.os.Build.VERSION.SDK_INT<29&&state==null&&
       checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)!=android.content.pm.PackageManager.PERMISSION_GRANTED&&
       !getSharedPreferences("diagnostics_downloads",0).getBoolean("asked",false)){

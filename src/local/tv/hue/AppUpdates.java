@@ -30,6 +30,14 @@ final class AppUpdates {
     static String label(Context activity, String key) {
         String[] values;
         switch (key) {
+            case "frequency": values = new String[]{"Automatické kontroly aktualizací", "Automatic update checks", "Automatische Update-Prüfung", "Recherche automatique de mises à jour", "Búsqueda automática de actualizaciones", "Automatyczne sprawdzanie aktualizacji"}; break;
+            case "off": values = new String[]{"Vypnuto", "Off", "Aus", "Désactivée", "Desactivada", "Wyłączone"}; break;
+            case "daily": values = new String[]{"Denně", "Daily", "Täglich", "Tous les jours", "Diaria", "Codziennie"}; break;
+            case "weekly": values = new String[]{"Týdně", "Weekly", "Wöchentlich", "Chaque semaine", "Semanal", "Co tydzień"}; break;
+            case "monthly": values = new String[]{"Měsíčně", "Monthly", "Monatlich", "Chaque mois", "Mensual", "Co miesiąc"}; break;
+            case "include_beta": values = new String[]{"Zahrnout beta verze", "Include beta releases", "Betaversionen einschließen", "Inclure les versions bêta", "Incluir versiones beta", "Uwzględnij wersje beta"}; break;
+            case "review_update": values = new String[]{"Otevřete aplikaci a zkontrolujte aktualizaci.", "Open the app to review the update.", "Öffnen Sie die App, um das Update anzusehen.", "Ouvrez l’application pour consulter la mise à jour.", "Abre la aplicación para ver la actualización.", "Otwórz aplikację, aby zobaczyć aktualizację."}; break;
+            case "schedule_failed": values = new String[]{"Kontrolu se nepodařilo naplánovat.", "Could not schedule update checks.", "Die Update-Prüfung konnte nicht geplant werden.", "Impossible de planifier les mises à jour.", "No se pudo programar la comprobación.", "Nie udało się zaplanować sprawdzania aktualizacji."}; break;
             case "permission_settings": values = new String[]{"Oprávnění k instalaci", "Installation permission", "Installationsberechtigung", "Autorisation d’installation", "Permiso de instalación", "Uprawnienie do instalacji"}; break;
             case "permission_help": values = new String[]{"Aby mohla aplikace Ambilight + Hue instalovat stažené aktualizace, povolte jí v nastavení Androidu instalaci neznámých aplikací. Zelená fajfka znamená, že oprávnění již má.", "To install downloaded updates, Ambilight + Hue needs permission to install unknown apps. Select Installation permission to change this in Android settings. A green checkmark means permission is already granted.", "Damit Ambilight + Hue heruntergeladene Updates installieren kann, benötigt die App die Berechtigung zur Installation unbekannter Apps. Wählen Sie Installationsberechtigung, um dies in den Android-Einstellungen zu ändern. Ein grünes Häkchen bedeutet, dass die Berechtigung bereits erteilt wurde.", "Pour installer les mises à jour téléchargées, Ambilight + Hue doit être autorisée à installer des applications inconnues. Sélectionnez Autorisation d’installation pour modifier ce réglage dans Android. Une coche verte indique que l’autorisation est accordée.", "Para instalar las actualizaciones descargadas, Ambilight + Hue necesita permiso para instalar aplicaciones desconocidas. Selecciona Permiso de instalación para cambiarlo en los ajustes de Android. Una marca verde indica que el permiso ya está concedido.", "Aby instalować pobrane aktualizacje, Ambilight + Hue potrzebuje uprawnienia do instalowania nieznanych aplikacji. Wybierz Uprawnienie do instalacji, aby zmienić to w ustawieniach Androida. Zielony znacznik oznacza, że uprawnienie zostało przyznane."}; break;
             case "permission_unavailable": values = new String[]{"Na této TV se nepodařilo otevřít nastavení instalace neznámých aplikací.", "This TV could not open the settings for installing unknown apps.", "Die Einstellungen für die Installation unbekannter Apps konnten auf diesem Fernseher nicht geöffnet werden.", "Ce téléviseur n’a pas pu ouvrir les paramètres d’installation des applications inconnues.", "Este televisor no ha podido abrir los ajustes para instalar aplicaciones desconocidas.", "Na tym telewizorze nie udało się otworzyć ustawień instalowania nieznanych aplikacji."}; break;
@@ -58,6 +66,7 @@ final class AppUpdates {
         Button check = new Button(activity);
         check.setText(label(activity, "check"));
         options.addView(check);
+        UpdateChecks.addOptions(activity, options);
         Button permission = new Button(activity);
         String title = label(activity, "permission_settings");
         boolean granted = activity.getPackageManager().canRequestPackageInstalls();
@@ -89,23 +98,28 @@ final class AppUpdates {
         menu.show();
     }
 
-    private static void check(RootAreasActivity activity) {
+    static JSONObject findRelease(String installedVersion, boolean previews) throws Exception {
+        JSONArray releases = previews ? new JSONArray(text(API + "/releases?per_page=100"))
+                : new JSONArray().put(new JSONObject(text(API + "/releases/latest")));
+        JSONObject best = null;
+        for (int i = 0; i < releases.length(); i++) {
+            JSONObject release = releases.getJSONObject(i);
+            String tag = release.getString("tag_name");
+            if (release.getBoolean("draft") || !UpdateVersion.eligible(tag, release.getBoolean("prerelease"), previews)
+                    || UpdateVersion.compare(tag, installedVersion) <= 0
+                    || best != null && UpdateVersion.compare(tag, best.getString("tag_name")) <= 0) continue;
+            String branch = release.getBoolean("prerelease") ? "development" : "main";
+            String status = new JSONObject(text(API + "/compare/" + Uri.encode(tag) + "..." + branch)).getString("status");
+            if ("identical".equals(status) || "ahead".equals(status)) best = release;
+        }
+        if (best != null) apkAsset(best.getJSONArray("assets"));
+        return best;
+    }
+
+    static void check(RootAreasActivity activity) {
         run(activity, "checking", () -> {
-            PackageInfo installed = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0);
-            boolean previews = UpdateVersion.preview(installed.versionName);
-            JSONArray releases = previews ? new JSONArray(text(API + "/releases?per_page=100"))
-                    : new JSONArray().put(new JSONObject(text(API + "/releases/latest")));
-            JSONObject best = null;
-            for (int i = 0; i < releases.length(); i++) {
-                JSONObject release = releases.getJSONObject(i);
-                String tag = release.getString("tag_name");
-                if (release.getBoolean("draft") || !UpdateVersion.eligible(tag, release.getBoolean("prerelease"), previews)
-                        || UpdateVersion.compare(tag, installed.versionName) <= 0
-                        || best != null && UpdateVersion.compare(tag, best.getString("tag_name")) <= 0) continue;
-                String branch = release.getBoolean("prerelease") ? "development" : "main";
-                String status = new JSONObject(text(API + "/compare/" + Uri.encode(tag) + "..." + branch)).getString("status");
-                if ("identical".equals(status) || "ahead".equals(status)) best = release;
-            }
+            String version = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0).versionName;
+            JSONObject best = findRelease(version, UpdateChecks.includeBeta(activity, version));
             if (best != null) {
                 String tag = best.getString("tag_name");
                 String asset = apkAsset(best.getJSONArray("assets"));
