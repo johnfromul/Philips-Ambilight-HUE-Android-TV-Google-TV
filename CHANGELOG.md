@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15-test34 (development preview)
+
+Clearer first-run and native sync status, TV topology in both position pickers, on-demand light previews and German wording updates. See the [release notes](docs/RELEASE-1.15-test34.md).
+
 ## 1.15-test33 (development preview)
 
 Clearer Ambilight Air status, a yellow focus border in the update menu and a visible installation help hint. See the [release notes](docs/RELEASE-1.15-test33.md).

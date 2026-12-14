@@ -43,6 +43,10 @@ public class Harness {
   m.frames=0;check("processed".equals(JointSpace.choose("auto",m,p)));
   JSONObject t=new JSONObject();t.put("left",6);t.put("top",10);t.put("right",6);
   check(java.util.Arrays.equals(JointSpace.topology(t),new int[]{6,10,6,0}));
+  check(JointSpace.positionMask(JointSpace.topology(t))==511);
+  t.put("bottom",9);
+  check(JointSpace.positionMask(JointSpace.topology(t))==1023);
+  t.put("bottom",0);
   t.put("top",-1);try{JointSpace.topology(t);throw new AssertionError();}catch(java.io.IOException expected){}
   t.replaceAll((k,v)->0);try{JointSpace.topology(t);throw new AssertionError();}catch(java.io.IOException expected){}
  }

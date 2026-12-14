@@ -39,9 +39,10 @@ public final class RootAreasActivity extends Activity {
  private String initialLanguage;
  private boolean showingRecovery;
  private String lastSyncState="off";
- private static final int PAIR_TV=410;
+ private static final int PAIR_TV=410, SETUP_AIR=412;
  private Button load,start,stop,airSettings,openLights,pairTv,bridgeSetup;
- private TextView setupStatus,mainHelp;
+ private TextView setupStatus,mainInfo;
+ private String nativeSummary="";
  private boolean nativeSyncOn,nativeStatusReading;
  private boolean airAvailable,probing;
  private String zoneState="zones_pending";
@@ -93,16 +94,14 @@ public final class RootAreasActivity extends Activity {
   TextView heading=new TextView(this);
   heading.setText("Ambilight + Hue · "+DirectText.get(this,"title"));
   heading.setTextColor(Color.WHITE);heading.setTextSize(26);layout.addView(heading);
-  TextView help=mainHelp=new TextView(this);
-  help.setText(DirectText.get(this,"area_help"));
-  help.setTextColor(Color.WHITE);layout.addView(help);
   airSettings=new Button(this);
   airSettings.setText(DirectText.get(this,"air_setup"));
   MenuStyle.apply(airSettings);
   airSettings.setOnClickListener(v->{
    if(!airAvailable){probeZones();return;}
    if(directBusy()){status.setText(DirectText.get(this,"busy"));return;}
-   startActivity(new android.content.Intent(this,AirSetupActivity.class));
+   status.setText("");
+   startActivityForResult(new Intent(this,AirSetupActivity.class),SETUP_AIR);
   });
   bridgePicker=new Spinner(this);MenuStyle.apply(bridgePicker);layout.addView(bridgePicker);
   bridgeSetup=new Button(this);bridgeSetup.setText(DirectText.get(this,"bridge_manage"));
@@ -137,6 +136,13 @@ public final class RootAreasActivity extends Activity {
   gain.setContentDescription(SetupStrings.get(this,"gain"));
   LinearLayout.LayoutParams gainParams=new LinearLayout.LayoutParams(standardWidth(),-2);gainParams.gravity=Gravity.CENTER_HORIZONTAL;
   lightsPanel.addView(gain,gainParams);
+  Button overallPreview=new Button(this);
+  overallPreview.setText(DirectText.get(this,"preview_overall"));
+  overallPreview.setAllCaps(false);MenuStyle.apply(overallPreview);
+  LinearLayout.LayoutParams previewParams=new LinearLayout.LayoutParams(standardWidth(),-2);
+  previewParams.gravity=Gravity.CENTER_HORIZONTAL;
+  lightsPanel.addView(overallPreview,previewParams);
+  overallPreview.setOnClickListener(v->previewOverall());
   gain.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
    public void onProgressChanged(SeekBar bar,int value,boolean user){
     gainLabel.setText(SetupStrings.get(RootAreasActivity.this,"gain")+" · "+(50+value)+" %");
@@ -190,7 +196,15 @@ public final class RootAreasActivity extends Activity {
   Button save=new Button(this);save.setText(DirectText.get(this,"save"));lightsPanel.addView(save);
   Button lightsBack=new Button(this);lightsBack.setText(Strings.get(this,"back"));lightsPanel.addView(lightsBack);lightsBack.setOnClickListener(v->leaveLights());
   stop=new Button(this);stop.setText(DirectText.get(this,"stop"));
-  status=new TextView(this);status.setTextColor(Color.WHITE);mainStatusIndex=layout.getChildCount();layout.addView(status,new LinearLayout.LayoutParams(-1,-2));
+  status=new TextView(this);status.setTextColor(Color.WHITE);mainStatusIndex=layout.getChildCount()+1;
+  status.setVisibility(android.view.View.GONE);
+  mainInfo=new TextView(this);mainInfo.setTextColor(Color.WHITE);layout.addView(mainInfo);
+  layout.addView(status,new LinearLayout.LayoutParams(-1,-2));
+  status.addTextChangedListener(new android.text.TextWatcher(){
+   public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+   public void onTextChanged(CharSequence s,int start,int before,int count){updateInfoLine();}
+   public void afterTextChanged(android.text.Editable s){}
+  });
   Button language=new Button(this);
   String[] languages=languageLabels();
   language.setText(DirectText.get(this,"language")+": "+languages[Math.max(0,languageIndex())]+"  ▾");
@@ -299,10 +313,7 @@ public final class RootAreasActivity extends Activity {
   };
   android.app.AlertDialog menu=new android.app.AlertDialog.Builder(this).setTitle(DirectText.get(this,"advanced_settings")).setAdapter(advancedOptions,(dialog,item)->{
    if(hideWizard&&item>0)item++;
-   if(item<=1&&directBusy()){
-    status.setText(DirectText.get(this,"native_mode_stop_direct"));
-    return;
-   }
+   if(item<=1&&directBusy())return;
    switch(item){
     case 0:openNative(false);break;
     case 1:openNative(true);break;
@@ -331,7 +342,6 @@ public final class RootAreasActivity extends Activity {
   });
   menu.setOnShowListener(dialog->{options.requestFocus();options.setSelection(nativeOptionBlocked?(hideWizard?1:2):0);});
   menu.setOnDismissListener(dialog->advancedOptions=null);
-  if(nativeOptionBlocked)status.setText(DirectText.get(this,"native_mode_stop_direct"));
   menu.show();
  }
  private static final String[] LANGUAGE_CODES={"","cs","en","de","fr","es","pl"};
@@ -406,7 +416,7 @@ public final class RootAreasActivity extends Activity {
  }
 
  private void updateDirectStart(){
-  start.setEnabled((airAvailable||"zones_ready".equals(zoneState))&&!probing&&!switchingBridge&&!directBusy()&&!nativeSyncOn);
+  start.setEnabled(DirectBridgeProfiles.currentProfile(this)!=null&&(airAvailable||"zones_ready".equals(zoneState))&&!probing&&!switchingBridge&&!directBusy()&&!nativeSyncOn);
  }
 
  private void refreshNativeStatus(){
@@ -431,7 +441,9 @@ public final class RootAreasActivity extends Activity {
 
     if(serviceActive||"On".equals(observedPower))nativeSyncOn=true;
     else if("Off".equals(observedPower))nativeSyncOn=false;
-    mainHelp.setText(nativeSyncOn ? DirectText.get(this,"native_mode")+" · "+FeatureStrings.get(this,"switch")+": "+("On".equals(observedPower)?FeatureStrings.get(this,"state_on"):"Off".equals(observedPower)?FeatureStrings.get(this,"state_off"):FeatureStrings.get(this,"unknown"))+" · "+UiStatus.nativeActiveLabel(this,activityState)+"\n"+DirectText.get(this,"native_off") : DirectText.get(this,"area_help"));
+    String nativePower="On".equals(observedPower)||serviceActive?FeatureStrings.get(this,"state_on"):FeatureStrings.get(this,"unknown");
+    nativeSummary=DirectText.get(this,"native_mode")+" · "+FeatureStrings.get(this,"switch")+": "+nativePower+" · "+UiStatus.nativeActiveLabel(this,activityState);
+    refreshIndicators(RootSyncService.state());
     updateDirectStart();
    });
   });
@@ -526,6 +538,7 @@ public final class RootAreasActivity extends Activity {
   if(mainPanel.getParent()!=screen||actions==null)return;
   mainPanel.post(()->{
    if(mainPanel.getParent()!=screen||isDestroyed())return;
+   if(DirectBridgeProfiles.currentProfile(this)==null&&bridgeSetup.isEnabled()&&bridgeSetup.requestFocus())return;
    if(focusedAction>=0&&focusedAction<actions.length&&actions[focusedAction].isEnabled()&&actions[focusedAction].requestFocus())return;
    if(stop.isEnabled()&&stop.requestFocus())return;
    if(start.isEnabled()&&start.requestFocus())return;
@@ -535,21 +548,22 @@ public final class RootAreasActivity extends Activity {
  private void refreshIndicators(String state){
   String mac=DirectBridgeProfiles.current(this).getString("mac","");
   boolean configured=getSharedPreferences("air_setup_state",0).getBoolean("configured",false);
+  boolean bridgePaired=DirectBridgeProfiles.currentProfile(this)!=null;
   boolean lights=false;
   try{lights=!mac.isEmpty()&&!new RootSyncPreferences(this,mac).loadConfiguration().isEmpty();}catch(Exception ignored){}
   boolean running="running".equals(state);
   pairTv.setText(UiColors.marks((UiStatus.paired(this)?"✓ ":"✕ ")+SetupStrings.get(this,"tv_qr_pair")));
   pairTv.setEnabled(!RootSyncService.sessionActive());
-  airSettings.setText(UiColors.marks((configured?"✓ ":"")+DirectText.get(this,"air_setup")));
-  openLights.setEnabled(!switchingBridge&&!directBusy());
-  openLights.setText(UiColors.marks((lights?"✓ ":"")+DirectText.get(this,"lights_settings")));
+  airSettings.setText(UiColors.marks((configured?"✓ ":"✕ ")+DirectText.get(this,"air_setup")));
+  openLights.setEnabled(bridgePaired&&!switchingBridge&&!directBusy());
+  openLights.setText(UiColors.marks((lights?"✓ ":"✕ ")+DirectText.get(this,"lights_settings")));
   start.setText(UiColors.marks((running?"✓ ":"")+DirectText.get(this,"start")));
   airSettings.setEnabled(airAvailable&&!directBusy()&&getSharedPreferences("direct_tuning",0).getBoolean("use_air",true));
   bridgeSetup.setEnabled(!directBusy());
-  bridgeSetup.setText(UiColors.marks((bridgeProfiles.isEmpty()?"":"✓ ")+DirectText.get(this,"bridge_manage")));
+  bridgeSetup.setText(UiColors.marks((bridgePaired?"✓ ":"✕ ")+DirectText.get(this,"bridge_manage")));
   boolean useAir=JointSpace.useAir(this);
   if(!airAvailable){
-   airSettings.setText(UiColors.marks(("zones_ready".equals(zoneState)?"✓ ":"")+SetupStrings.get(this,"zones_test")));
+   airSettings.setText(UiColors.marks(("zones_ready".equals(zoneState)?"✓ ":"✕ ")+SetupStrings.get(this,"zones_test")));
    airSettings.setEnabled(!probing&&!directBusy());
    pairTv.setEnabled(!probing&&!directBusy());
   }
@@ -562,10 +576,20 @@ public final class RootAreasActivity extends Activity {
    sourceLabel=airAvailable||"zones_ready".equals(zoneState)?"JointSpace / "+JointSpace.resolved(this):"JointSpace";
    if(!airAvailable)sourceLabel+=" · "+SetupStrings.get(this,zoneState);
   }
-  String summary=sourceLabel+"\n"+DirectText.get(this,"direct_status")+": "+(running?"✓ "+DirectText.get(this,"direct_running"):"✕ "+DirectText.get(this,"direct_stopped"));
+  String summary=nativeSyncOn?nativeSummary:sourceLabel+"\n"+DirectText.get(this,"direct_status")+": "+(running?"✓ "+DirectText.get(this,"direct_running"):"✕ "+DirectText.get(this,"direct_stopped"));
   String areaName=RootSyncService.activeAreaName();
   if(running&&!areaName.isEmpty())summary+="\n"+DirectText.get(this,"subset_area")+" "+areaName;
   setupStatus.setText(UiColors.marks(summary));
+  if(mainPanel.getParent()==screen){
+   if(!bridgePaired&&status.getText().length()==0)status.setText(DirectText.get(this,"bridge_manage"));
+   if(bridgePaired&&DirectText.get(this,"bridge_manage").contentEquals(status.getText()))status.setText("");
+   updateInfoLine();
+  }
+ }
+ private void updateInfoLine(){
+  CharSequence message=status.getText();
+  mainInfo.setText(message.length()==0?"":DirectText.get(this,"info_prefix")+": "+message);
+  mainInfo.setVisibility(message.length()==0?android.view.View.GONE:android.view.View.VISIBLE);
  }
  private void showLights(boolean show){
   if(!show)selectAllForEditing=false;
@@ -575,8 +599,8 @@ public final class RootAreasActivity extends Activity {
    smoothing.setProgress(DirectSmoothing.load(this)-DirectSmoothing.MIN);
    initialArea=loadedLightArea;
    initialLights=lightState();
-   mainPanel.removeView(status);lightsPanel.addView(status);screen.removeView(mainPanel);screen.addView(lightsPanel);lightsPanel.post(()->{if(load!=null)load.requestFocus();});}
-  else {smoothingNotice.setVisibility(android.view.View.INVISIBLE);lightsPanel.removeView(status);mainPanel.addView(status,mainStatusIndex);screen.removeView(lightsPanel);screen.addView(mainPanel);Button target=lightsEntry;mainPanel.post(()->{if(target!=null)target.requestFocus();else restoreMainFocus();});}
+   mainPanel.removeView(status);status.setVisibility(android.view.View.VISIBLE);lightsPanel.addView(status);screen.removeView(mainPanel);screen.addView(lightsPanel);lightsPanel.post(()->{if(load!=null)load.requestFocus();});}
+  else {smoothingNotice.setVisibility(android.view.View.INVISIBLE);lightsPanel.removeView(status);status.setVisibility(android.view.View.GONE);mainPanel.addView(status,mainStatusIndex);screen.removeView(lightsPanel);screen.addView(mainPanel);Button target=lightsEntry;mainPanel.post(()->{if(target!=null)target.requestFocus();else restoreMainFocus();});}
  }
  private String lightState(){
   StringBuilder b=new StringBuilder();
@@ -668,8 +692,9 @@ public final class RootAreasActivity extends Activity {
   selectedEditorArea=area;
   int request=lightRequest;
   SharedPreferences prefs=DirectBridgeProfiles.current(this);
-  String host=prefs.getString("host",""),key=prefs.getString("token","");
+  String host=prefs.getString("host",""),key=prefs.getString("token",""),previewBridge=prefs.getString("mac","");
   worker.execute(()->{
+   JointSpace.refreshSides(this);
    try{
     HueEntertainmentApi api=new HueEntertainmentApi(this,host,key);
     java.util.Set<Integer> members=api.areaLightIds(area);
@@ -719,6 +744,10 @@ public final class RootAreasActivity extends Activity {
       choice.setOnCheckedChangeListener((v,selected)->refreshPositions());
       LinearLayout.LayoutParams positionParams=new LinearLayout.LayoutParams(0,110,4);positionParams.setMargins(0,0,(int)(5*getResources().getDisplayMetrics().density),0);row.addView(position,positionParams);
       Spinner level=new Spinner(this);MenuStyle.apply(level);level.setContentDescription(SetupStrings.get(this,"brightness"));level.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,brightnessLabels()));level.setSelection(Math.max(0,Math.min(9,levelValue-1)));row.addView(level,new LinearLayout.LayoutParams(0,100,2));
+      Button preview=new Button(this);preview.setAllCaps(false);MenuStyle.apply(preview);
+      preview.setText(DirectText.get(this,"light_preview"));
+      preview.setOnClickListener(v->HueLightPreview.choose(this,worker,host,key,previewBridge,id,level.getSelectedItemPosition()+1));
+      row.addView(preview,new LinearLayout.LayoutParams(0,100,2));
       lightIds.add(id);lightChoices.add(choice);brightness.add(level);
      }
      refreshPositions();
@@ -735,6 +764,18 @@ public final class RootAreasActivity extends Activity {
      status.setText(DirectText.get(this,"lights"));
    });}
   });
+ }
+ private void previewOverall(){
+  DirectBridgeProfiles.Profile profile=DirectBridgeProfiles.currentProfile(this);
+  if(profile==null||switchingBridge)return;
+  java.util.Map<Integer,Double> levels=new java.util.LinkedHashMap<>();
+  int overall=gain.getProgress()+50;
+  for(int i=0;i<lightIds.size();i++)if(lightChoices.get(i).isChecked()){
+   int level=brightness.get(i).getSelectedItemPosition()+1;
+   double white=Math.min(100.0,overall*.5)*level/10.0;
+   levels.put(lightIds.get(i),white);
+  }
+  HueLightPreview.show(this,worker,profile.host,profile.token,profile.mac,levels);
  }
  private boolean nativeBridgeMatches(String mac){
   try(android.database.Cursor cursor=getContentResolver().query(android.net.Uri.parse("content://org.droidtv.ambihue.provider/HueBridgeInfo"),new String[]{"MacAddr"},null,null,null)){
@@ -815,7 +856,7 @@ public final class RootAreasActivity extends Activity {
  }
  private boolean saveSelection(){
   if(!refreshPositions())return false;
-  if(switchingBridge||RootSyncService.sessionActive()||"recovery".equals(RootSyncService.state())){status.setText(DirectText.get(this,"busy"));return false;}
+  if(switchingBridge||directBusy()){status.setText(DirectText.get(this,"busy"));return false;}
   if(areas.getSelectedItemPosition()<0||areas.getSelectedItemPosition()>=areaIds.size()){status.setText(DirectText.get(this,"area"));return false;}
   final String area=areaIds.get(areas.getSelectedItemPosition());
   if(!area.equals(loadedLightArea)){status.setText(DirectText.get(this,"lights"));return false;}
@@ -859,6 +900,7 @@ public final class RootAreasActivity extends Activity {
  }
  @Override protected void onActivityResult(int request,int result,android.content.Intent data){
   super.onActivityResult(request,result,data);
+  if(request==SETUP_AIR){if(result==RESULT_OK)show(DirectText.get(this,"air_setup_complete"));return;}
   if(request==MANAGE_INSTALL_PERMISSION){AppUpdates.showOptions(this,true);return;}
   if(request==UPDATE_PERMISSION){
    String asset=pendingUpdateAsset,tag=pendingUpdateTag;
@@ -879,7 +921,7 @@ public final class RootAreasActivity extends Activity {
  }
  private void startSession(){
   if(!airAvailable&&!"zones_ready".equals(zoneState)){probeZones();return;}
-  if(nativeSyncOn){status.setText(DirectText.get(this,"native_off"));return;}
+  if(nativeSyncOn)return;
   if(RootSyncService.sessionActive()){status.setText(DirectText.get(this,"busy"));return;}
   if(!UiStatus.paired(this)){
    new android.app.AlertDialog.Builder(this).setMessage(DirectText.get(this,"tv_pair_required"))

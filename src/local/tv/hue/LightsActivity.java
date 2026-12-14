@@ -40,7 +40,7 @@ public class LightsActivity extends Activity {
  private TextView status;
  private final java.util.Map<String,Boolean> checkedBridges=new java.util.HashMap<>();
  private final java.util.Set<String> checkingBridges=new java.util.HashSet<>();
- private TextView pairSummary;private Button bridgePairButton,appPairButton;
+ private TextView pairSummary;private Button bridgePairButton,appPairButton,loadNativeLights;
  private Button findBridge;
  private Spinner bridgePicker;private ArrayAdapter<String> bridgeAdapter;
  private final List<String> discoveredHosts=new ArrayList<>(),discoveredIds=new ArrayList<>();
@@ -140,8 +140,8 @@ public class LightsActivity extends Activity {
   bridgePairButton=button(SetupStrings.get(this,"pair"),this::chooseBridgePairTransport);
   if(!directBridgeSetup()){
    appPairButton=button(SetupStrings.get(this,"tv_qr_pair"),this::pairApp);
-   button(Strings.get(this,"load"),() -> load(false));
-  }else appPairButton=null;
+   loadNativeLights=button(Strings.get(this,"load"),() -> load(false));
+  }else {appPairButton=null;loadNativeLights=null;}
   button(Strings.get(this,"back"),this::back);
   {
    int columns=directBridgeSetup()?2:3;
@@ -193,8 +193,22 @@ public class LightsActivity extends Activity {
   boolean app=UiStatus.paired(this);
   bridgePairButton.setText(UiColors.marks((bridge?"✓ ":"✕ ")+SetupStrings.get(this,"pair")));
   if(appPairButton!=null)appPairButton.setText(UiColors.marks((app?"✓ ":"✕ ")+SetupStrings.get(this,"tv_qr_pair")));
+  if(loadNativeLights!=null)loadNativeLights.setText(UiColors.marks((nativeLightsConfigured(candidate)?"✓ ":"✕ ")+Strings.get(this,"load")));
   pairSummary.setText(UiColors.marks(DirectText.get(this,"bridge_credentials")+": "+(bridge?"✓ "+FeatureStrings.get(this,"stored"):"✕ "+FeatureStrings.get(this,"not_ready"))
       +"\n"+FeatureStrings.get(this,"tv_pairing")+": "+(app?"✓ "+FeatureStrings.get(this,"stored"):"✕ "+FeatureStrings.get(this,"not_ready"))));
+ }
+ private boolean nativeLightsConfigured(String candidate){
+  if(candidate.isEmpty())return false;
+  try{
+   String mac=tvMac();
+   if(mac.isEmpty())return false;
+   int index=discoveredHosts.indexOf(candidate);
+   String selected=candidate.equals(prefs.getString("host",""))?normalize(prefs.getString("mac","")):
+       index>=0&&index<discoveredIds.size()?normalize(discoveredIds.get(index)):"";
+   if(!mac.equals(selected))return false;
+   for(ContentValues light:readSelection().values())if(Integer.valueOf(1).equals(light.getAsInteger("ConfigureStatus")))return true;
+  }catch(Exception ignored){}
+  return false;
  }
  private void verifySavedBridge(String candidate){
   if(!checkingBridges.add(candidate))return;
@@ -466,6 +480,7 @@ public class LightsActivity extends Activity {
    host=candidate;token=key;bridgeMac=mac;clientKey=streamKey;
    if(pair){ui(()->{status.setTextColor(Color.WHITE);status.setTypeface(null,android.graphics.Typeface.NORMAL);new AlertDialog.Builder(this).setTitle(SetupStrings.get(this,"pair_success")).setMessage(SetupStrings.get(this,"pair_next")).setCancelable(false).setPositiveButton("OK",(d,w)->connectionScreen()).show();});return;}
    if(!mac.equals(nativeMacAtLoad)&&profile.has("lamps")){JSONArray saved=profile.getJSONArray("lamps");for(int i=0;i<saved.length();i++){JSONObject item=saved.getJSONObject(i);ContentValues value=new ContentValues();for(String column:COLUMNS)value.put(column,item.getInt(column));selected.put(value.getAsInteger("LampID"),value);}}
+   JointSpace.refreshSides(this);
    selected=restoreDraft(mac,selected);
    final Map<Integer,ContentValues> displayed=selected;
    ui(() -> showLights(lamps,ids,displayed));
@@ -483,8 +498,12 @@ public class LightsActivity extends Activity {
    box.setTextColor(Color.WHITE);box.setTextSize(21);box.setPadding(20,8,20,8);box.setMinHeight(128);box.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.rgb(90,220,240)));
    box.setChecked(selected.containsKey(id)&&(!selected.get(id).containsKey("DraftSelected")||selected.get(id).getAsInteger("DraftSelected")==1));box.setFocusable(true);lampRow.addView(box,new LinearLayout.LayoutParams(0,128,4));choices.put(id,box);box.setOnCheckedChangeListener((b,checked)->persistDraft());
    ContentValues row=selected.get(id);
-   int angle=row==null?5:Math.max(1,Math.min(10,row.getAsInteger("Angle")));positions.put(id,angle);Button position=button(SetupStrings.get(this,"position")+": "+SetupStrings.positions(this)[angle-1],()->{});position.setOnClickListener(v->{if(!busy)PositionPicker.show(this,lamp.optString("name",Strings.get(this,"light",id)),positions.get(id),value->{positions.put(id,value);position.setText(SetupStrings.get(this,"position")+": "+SetupStrings.positions(this)[value-1]);persistDraft();});});
+   int angle=row==null?5:Math.max(1,Math.min(10,row.getAsInteger("Angle")));positions.put(id,angle);Button position=button(SetupStrings.get(this,"position")+": "+SetupStrings.positions(this)[angle-1],()->{});position.setOnClickListener(v->{if(!busy)PositionPicker.show(this,lamp.optString("name",Strings.get(this,"light",id)),positions.get(id),JointSpace.positions(this),value->{positions.put(id,value);position.setText(SetupStrings.get(this,"position")+": "+SetupStrings.positions(this)[value-1]);persistDraft();});});
    panel.removeView(position);LinearLayout.LayoutParams positionParams=new LinearLayout.LayoutParams(0,110,4);positionParams.setMargins(0,0,(int)(5*getResources().getDisplayMetrics().density),0);lampRow.addView(position,positionParams);Spinner bright=new Spinner(this);MenuStyle.apply(bright);bright.setContentDescription(SetupStrings.get(this,"brightness"));bright.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,brightnessLabels()));bright.setSelection(row==null?5:Math.max(0,Math.min(9,row.getAsInteger("Brightness")-1)));lampRow.addView(bright,new LinearLayout.LayoutParams(0,100,2));brightness.put(id,bright);bright.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> p,android.view.View v,int pos,long item){persistDraft();}public void onNothingSelected(AdapterView<?> p){}});
+   Button preview=new Button(this);preview.setAllCaps(false);MenuStyle.apply(preview);
+   preview.setText(DirectText.get(this,"light_preview"));
+   preview.setOnClickListener(v->{if(!busy)HueLightPreview.choose(this,worker,host,token,bridgeMac,id,bright.getSelectedItemPosition()+1);});
+   lampRow.addView(preview,new LinearLayout.LayoutParams(0,100,2));
   }
   int hidden=0;for(int id:selected.keySet())if(!choices.containsKey(id))hidden++;
   status.setText(Strings.get(this,"compatible",ids.size())+(hidden>0?Strings.get(this,"hidden",hidden):""));
@@ -506,6 +525,7 @@ public class LightsActivity extends Activity {
  }
 
  private void save() {
+  if(RootSessionGate.busy()||RootRecovery.pending(this)){status.setText(DirectText.get(this,"busy"));return;}
   if(!directBridgeSetup()&&UiStatus.pro(loadedModel)){
    String message=SetupStrings.get(this,"pro_direct");status.setText(message);
    new AlertDialog.Builder(this).setMessage(message).setPositiveButton(android.R.string.ok,(dialog,which)->finish()).show();
@@ -519,6 +539,14 @@ public class LightsActivity extends Activity {
   if(clientKey==null||clientKey.isEmpty()){status.setText(SetupStrings.get(this,"pair_needed"));return;}
   if(switchingNativeBridge()&&!trialAvailable()){String id=Diagnostics.id();Diagnostics.event(id,"setup.switch.blocked","reason=native_cache_unverified");String message=FeatureStrings.get(this,"switch_blocked");status.setText(message);new AlertDialog.Builder(this).setMessage(message+"\n"+Strings.get(this,"operation_failed",id)).setPositiveButton("OK",null).show();return;}
   Map<Integer,ContentValues> rows=new LinkedHashMap<>();for(int id:desired){ContentValues row=initial.containsKey(id)?new ContentValues(initial.get(id)):new ContentValues();row.remove("DraftSelected");row.put("LampID",id);if(positions.containsKey(id)){row.put("Angle",positions.get(id));row.put("Brightness",brightness.get(id).getSelectedItemPosition()+1);}if(!row.containsKey("Placement"))row.put("Placement",1);row.put("ConfigureStatus",1);rows.put(id,row);}
+  int mask=JointSpace.positions(this);
+  for(ContentValues row:rows.values()){
+   Integer angle=row.getAsInteger("Angle");
+   if(angle==null||angle<1||angle>10||(mask&(1<<(angle-1)))==0){
+    status.setText(SetupStrings.get(this,"no_side"));
+    return;
+   }
+  }
   if(trialAvailable()){
    if(!UiStatus.paired(this)){
     status.setText(SetupStrings.get(this,"trial_pair_tv_first"));

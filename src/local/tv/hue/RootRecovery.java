@@ -26,6 +26,16 @@ final class RootRecovery {
   String bridge=RootSyncPreferences.recoveryBridge(activity);
   if(journal.pending()&&!bridge.equalsIgnoreCase(journal.bridge()))throw new IOException("Recovery records refer to different Bridges");
   RootSyncPreferences store=new RootSyncPreferences(activity,bridge);
+  if(HueLightPreview.MARKER.equals(store.loadSource())){
+   for(DirectBridgeProfiles.Profile profile:DirectBridgeProfiles.all(activity)){
+    if(!bridge.equals(profile.mac))continue;
+    HueEntertainmentApi api=new HueEntertainmentApi(activity,profile.host,profile.token);
+    api.verifyBridge(bridge);
+    HueLightPreview.restore(activity,api,store);
+    return;
+   }
+   throw new IOException("Preview Bridge is no longer paired");
+  }
   Map<Integer,String> snapshots=store.load();ArrayList<RootSyncCore.Lamp> dummy=new ArrayList<>();
   for(Integer id:snapshots.keySet())dummy.add(new RootSyncCore.Lamp(id,0,0,1));
   String marker=store.loadSource();

@@ -24,14 +24,29 @@ final class JointSpace {
   return "auto".equals(choice)?c.getSharedPreferences("zone_probe",0).getString("source","measured"):choice;
  }
  static void rememberSides(Context c,int[] sizes){
-  int mask=0;
-  for(int i=0;i<10;i++)if(sizes[i<4?0:i==4?1:i<9?2:3]>0)mask|=1<<i;
-  c.getSharedPreferences("zone_probe",0).edit().putString("side_mask",Integer.toString(mask)).apply();
+  c.getSharedPreferences("zone_probe",0).edit().putString("side_mask",Integer.toString(positionMask(sizes))).apply();
+ }
+ static int positionMask(int[] sizes){
+  return (sizes[0]>0?15:0)|(sizes[1]>0?16:0)|(sizes[2]>0?480:0)|(sizes[3]>0?512:0);
  }
  static int positions(Context c){
-  if(useAir(c))return 1023;
-  int mask=Integer.parseInt(c.getSharedPreferences("zone_probe",0).getString("side_mask","1023"));
-  return mask==0?1023:mask;
+  String saved=c.getSharedPreferences("zone_probe",0).getString("side_mask","");
+  try{
+   int mask=Integer.parseInt(saved);
+   if(mask>0&&mask<=1023)return mask;
+  }catch(NumberFormatException ignored){}
+  return 1023;
+ }
+ static void refreshSides(Context c){
+  try{
+   TvApiClient api=new TvApiClient(c);
+   api.limitOperationTime(3000);
+   int[] sizes=topology(api.getAmbilightTopology());
+   rememberSides(c,sizes);
+   Diagnostics.event("zones","topology.positions","left,top,right,bottom="+Arrays.toString(sizes)+" mask="+positionMask(sizes));
+  }catch(Exception e){
+   Diagnostics.event("zones","topology.positions_unavailable",e.getClass().getSimpleName());
+  }
  }
  static int[] topology(JSONObject topology)throws Exception{
   int[] sizes=new int[4];int total=0;

@@ -275,6 +275,7 @@ public final class AirSetupActivity extends Activity {
     }
 
     private void closeSetup(){
+        if(configured==1)setResult(RESULT_OK);
         closeListener();
         finish();
     }
