@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15-test33 (development preview)
+
+Clearer Ambilight Air status, a yellow focus border in the update menu and a visible installation help hint. See the [release notes](docs/RELEASE-1.15-test33.md).
+
 ## 1.15-test32 (development preview)
 
 Scheduled update checks, optional beta releases and Android TV update notifications. See the [release notes](docs/RELEASE-1.15-test32.md).

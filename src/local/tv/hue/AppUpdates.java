@@ -11,6 +11,7 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -72,7 +73,14 @@ final class AppUpdates {
         boolean granted = activity.getPackageManager().canRequestPackageInstalls();
         permission.setText(UiColors.marks((granted ? "✓ " : "") + title));
         options.addView(permission);
+        for (int i = 0; i < options.getChildCount(); i++) {
+            MenuStyle.apply(options.getChildAt(i));
+        }
         InfoBadge.attach(permission, 14);
+        TextView hint = new TextView(activity);
+        hint.setGravity(android.view.Gravity.CENTER);
+        hint.setText("ⓘ  " + DirectText.get(activity, "calibration_help_hint"));
+        options.addView(hint);
         AlertDialog menu = new AlertDialog.Builder(activity)
                 .setTitle(label(activity, "check"))
                 .setView(options)
@@ -94,7 +102,10 @@ final class AppUpdates {
                 message(activity, "permission_unavailable");
             }
         });
-        menu.setOnShowListener(dialog -> (focusPermission ? permission : check).requestFocus());
+        menu.setOnShowListener(dialog -> {
+            MenuStyle.apply(menu.getButton(AlertDialog.BUTTON_NEGATIVE));
+            (focusPermission ? permission : check).requestFocus();
+        });
         menu.show();
     }
 

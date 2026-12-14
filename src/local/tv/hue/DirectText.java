@@ -83,9 +83,8 @@ final class DirectText {
    case "receiver_status":a=new String[]{"Přijímač","Receiver","Empfänger","Récepteur","Receptor","Odbiornik"};break;
    case "receiver_running":a=new String[]{"běží (jen při instalaci)","running (setup only)","läuft (nur bei Einrichtung)","actif (installation uniquement)","activo (solo durante la instalación)","działa (tylko podczas konfiguracji)"};break;
    case "receiver_stopped":a=new String[]{"neběží (normální stav)","stopped (normal state)","gestoppt (Normalzustand)","arrêté (état normal)","detenido (estado normal)","nie działa (stan normalny)"};break;
-   case "air_status":a=new String[]{"Ambilight Air","Ambilight Air","Ambilight Air","Ambilight Air","Ambilight Air","Ambilight Air"};break;
-   case "air_inferred_enabled":a=new String[]{"povoleno (podle přenosu)","enabled (inferred from streaming)","aktiviert (aus dem Stream abgeleitet)","activé (déduit du flux)","activado (deducido del flujo)","włączony (na podstawie transmisji)"};break;
-   case "air_switch_unknown":a=new String[]{"stav zapnutí nezjištěn","switch state unknown","unbekannter Status","état de l’interrupteur inconnu","estado del interruptor desconocido","stan przełącznika nieznany"};break;
+   case "air_receiving":a=new String[]{"přijímá barvy z TV","receiving colours from the TV","Farbdaten vom TV werden empfangen","réception des couleurs du téléviseur","recibiendo colores del televisor","odbieranie kolorów z telewizora"};break;
+   case "air_awaiting_stream":a=new String[]{"čeká se na potvrzení přenosu","waiting for stream confirmation","warte auf Bestätigung der Übertragung","en attente de confirmation du flux","esperando confirmación de la transmisión","oczekiwanie na potwierdzenie transmisji"};break;
    case "direct_config_required":a=new String[]{
     "Pro vybraný můstek otevřete Nastavení světel, vyberte oblast Entertainment a uložte nastavení světel. Potom spusťte přímou synchronizaci.",
     "Open Light settings for the selected Bridge, choose an Entertainment area and save the light settings. Then start direct synchronization.",

@@ -553,10 +553,16 @@ public final class RootAreasActivity extends Activity {
    airSettings.setEnabled(!probing&&!directBusy());
    pairTv.setEnabled(!probing&&!directBusy());
   }
-  String airState=!airAvailable?DirectText.get(this,"air_not_supported_short"):RootSyncService.airEnabledInferred()?"✓ "+DirectText.get(this,"air_inferred_enabled")
-      :DirectText.get(this,"air_switch_unknown");
-  String zoneLabel=airAvailable||"zones_ready".equals(zoneState)?"JointSpace / "+JointSpace.resolved(this):"JointSpace";
-  String summary=(useAir?DirectText.get(this,"air_status")+": "+airState:zoneLabel+(airAvailable?"":" · "+SetupStrings.get(this,zoneState)))+"\n"+DirectText.get(this,"direct_status")+": "+(running?"✓ "+DirectText.get(this,"direct_running"):"✕ "+DirectText.get(this,"direct_stopped"));
+  String sourceLabel;
+  if(useAir){
+   sourceLabel=DirectText.get(this,"air_source");
+   if(RootSyncService.airEnabledInferred())sourceLabel+=" · ✓ "+DirectText.get(this,"air_receiving");
+   else if(running||"starting".equals(state))sourceLabel+=" · "+DirectText.get(this,"air_awaiting_stream");
+  }else{
+   sourceLabel=airAvailable||"zones_ready".equals(zoneState)?"JointSpace / "+JointSpace.resolved(this):"JointSpace";
+   if(!airAvailable)sourceLabel+=" · "+SetupStrings.get(this,zoneState);
+  }
+  String summary=sourceLabel+"\n"+DirectText.get(this,"direct_status")+": "+(running?"✓ "+DirectText.get(this,"direct_running"):"✕ "+DirectText.get(this,"direct_stopped"));
   String areaName=RootSyncService.activeAreaName();
   if(running&&!areaName.isEmpty())summary+="\n"+DirectText.get(this,"subset_area")+" "+areaName;
   setupStatus.setText(UiColors.marks(summary));
