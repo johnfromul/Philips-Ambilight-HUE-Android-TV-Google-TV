@@ -304,7 +304,7 @@ public final class RootAreasActivity extends Activity {
    switch(item){
     case 0:openNative(false);break;
     case 1:openNative(true);break;
-    case 2:AppUpdates.check(this);break;
+    case 2:AppUpdates.showOptions(this,false);break;
     case 3:if(!directBusy())startActivityForResult(new Intent(this,BackupActivity.class),411);break;
     case 4:new android.app.AlertDialog.Builder(this).setMessage(FeatureStrings.get(this,"identity")).setPositiveButton(android.R.string.ok,null).show();break;
     case 5:showSourceOptions();break;
@@ -353,10 +353,17 @@ public final class RootAreasActivity extends Activity {
  }
 
  private String pendingUpdateAsset,pendingUpdateTag;
- private static final int UPDATE_PERMISSION=412;
+ private static final int UPDATE_PERMISSION=412, MANAGE_INSTALL_PERMISSION=413;
+ private void openInstallPermissionSettings(int request){
+  startActivityForResult(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+      android.net.Uri.parse("package:"+getPackageName())),request);
+ }
+ void manageInstallPermission(){
+  openInstallPermissionSettings(MANAGE_INSTALL_PERMISSION);
+ }
  void requestUpdatePermission(String asset,String tag){
   pendingUpdateAsset=asset;pendingUpdateTag=tag;
-  startActivityForResult(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,android.net.Uri.parse("package:"+getPackageName())),UPDATE_PERMISSION);
+  openInstallPermissionSettings(UPDATE_PERMISSION);
  }
  private boolean selectedBridgePro(){
   DirectBridgeProfiles.Profile profile=DirectBridgeProfiles.currentProfile(this);
@@ -844,6 +851,7 @@ public final class RootAreasActivity extends Activity {
  }
  @Override protected void onActivityResult(int request,int result,android.content.Intent data){
   super.onActivityResult(request,result,data);
+  if(request==MANAGE_INSTALL_PERMISSION){AppUpdates.showOptions(this,true);return;}
   if(request==UPDATE_PERMISSION){
    String asset=pendingUpdateAsset,tag=pendingUpdateTag;
    pendingUpdateAsset=null;pendingUpdateTag=null;

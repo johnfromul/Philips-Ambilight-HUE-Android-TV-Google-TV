@@ -9,6 +9,8 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.widget.Button;
+import android.widget.LinearLayout;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -28,6 +30,9 @@ final class AppUpdates {
     static String label(Context activity, String key) {
         String[] values;
         switch (key) {
+            case "permission_settings": values = new String[]{"Oprávnění k instalaci", "Installation permission", "Installationsberechtigung", "Autorisation d’installation", "Permiso de instalación", "Uprawnienie do instalacji"}; break;
+            case "permission_help": values = new String[]{"Aby mohla aplikace Ambilight + Hue instalovat stažené aktualizace, povolte jí v nastavení Androidu instalaci neznámých aplikací. Zelená fajfka znamená, že oprávnění již má.", "To install downloaded updates, Ambilight + Hue needs permission to install unknown apps. Select Installation permission to change this in Android settings. A green checkmark means permission is already granted.", "Damit Ambilight + Hue heruntergeladene Updates installieren kann, benötigt die App die Berechtigung zur Installation unbekannter Apps. Wählen Sie Installationsberechtigung, um dies in den Android-Einstellungen zu ändern. Ein grünes Häkchen bedeutet, dass die Berechtigung bereits erteilt wurde.", "Pour installer les mises à jour téléchargées, Ambilight + Hue doit être autorisée à installer des applications inconnues. Sélectionnez Autorisation d’installation pour modifier ce réglage dans Android. Une coche verte indique que l’autorisation est accordée.", "Para instalar las actualizaciones descargadas, Ambilight + Hue necesita permiso para instalar aplicaciones desconocidas. Selecciona Permiso de instalación para cambiarlo en los ajustes de Android. Una marca verde indica que el permiso ya está concedido.", "Aby instalować pobrane aktualizacje, Ambilight + Hue potrzebuje uprawnienia do instalowania nieznanych aplikacji. Wybierz Uprawnienie do instalacji, aby zmienić to w ustawieniach Androida. Zielony znacznik oznacza, że uprawnienie zostało przyznane."}; break;
+            case "permission_unavailable": values = new String[]{"Na této TV se nepodařilo otevřít nastavení instalace neznámých aplikací.", "This TV could not open the settings for installing unknown apps.", "Die Einstellungen für die Installation unbekannter Apps konnten auf diesem Fernseher nicht geöffnet werden.", "Ce téléviseur n’a pas pu ouvrir les paramètres d’installation des applications inconnues.", "Este televisor no ha podido abrir los ajustes para instalar aplicaciones desconocidas.", "Na tym telewizorze nie udało się otworzyć ustawień instalowania nieznanych aplikacji."}; break;
             case "check": values = new String[]{"Zkontrolovat aktualizace", "Check for updates", "Nach Updates suchen", "Rechercher des mises à jour", "Buscar actualizaciones", "Sprawdź aktualizacje"}; break;
             case "current": values = new String[]{"Vaše verze této aplikace je aktuální.", "Your version of this app is up to date.", "Ihre App-Version ist aktuell.", "Votre version de l’application est à jour.", "Tu versión de la aplicación está actualizada.", "Masz aktualną wersję aplikacji."}; break;
             case "available": values = new String[]{"Je dostupná verze %s. Chcete ji stáhnout a nainstalovat? Vaše nastavení zůstane uložené.", "Version %s is available. Download and install it? Your settings will be preserved.", "Version %s ist verfügbar. Möchten Sie sie herunterladen und installieren? Ihre Einstellungen bleiben erhalten.", "La version %s est disponible. Voulez-vous la télécharger et l’installer ? Vos réglages seront conservés.", "La versión %s está disponible. ¿Quieres descargarla e instalarla? Se conservarán tus ajustes.", "Dostępna jest wersja %s. Pobrać i zainstalować? Twoje ustawienia zostaną zachowane."}; break;
@@ -47,7 +52,44 @@ final class AppUpdates {
         }
     }
 
-    static void check(RootAreasActivity activity) {
+    static void showOptions(RootAreasActivity activity, boolean focusPermission) {
+        LinearLayout options = new LinearLayout(activity);
+        options.setOrientation(LinearLayout.VERTICAL);
+        Button check = new Button(activity);
+        check.setText(label(activity, "check"));
+        options.addView(check);
+        Button permission = new Button(activity);
+        String title = label(activity, "permission_settings");
+        boolean granted = activity.getPackageManager().canRequestPackageInstalls();
+        permission.setText(UiColors.marks((granted ? "✓ " : "") + title));
+        options.addView(permission);
+        InfoBadge.attach(permission, 14);
+        AlertDialog menu = new AlertDialog.Builder(activity)
+                .setTitle(label(activity, "check"))
+                .setView(options)
+                .setNegativeButton(Strings.get(activity, "back"), null).create();
+        check.setOnClickListener(v -> {
+            menu.dismiss();
+            check(activity);
+        });
+        permission.setOnLongClickListener(v -> {
+            new AlertDialog.Builder(activity).setTitle(title).setMessage(label(activity, "permission_help"))
+                    .setPositiveButton(android.R.string.ok, null).show();
+            return true;
+        });
+        permission.setOnClickListener(v -> {
+            try {
+                activity.manageInstallPermission();
+                menu.dismiss();
+            } catch (android.content.ActivityNotFoundException | SecurityException unavailable) {
+                message(activity, "permission_unavailable");
+            }
+        });
+        menu.setOnShowListener(dialog -> (focusPermission ? permission : check).requestFocus());
+        menu.show();
+    }
+
+    private static void check(RootAreasActivity activity) {
         run(activity, "checking", () -> {
             PackageInfo installed = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0);
             boolean previews = UpdateVersion.preview(installed.versionName);

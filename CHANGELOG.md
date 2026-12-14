@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15-test31 (development preview)
+
+Manage installation permission from the update menu, see its current status, and hold OK for help. Includes 12 German translation revisions. See the [release notes](docs/RELEASE-1.15-test31.md).
+
 ## 1.15-test30 (development preview)
 
 Updated native controls, Entertainment area selection and focus, and guidance for dynamic Hue scenes. See the [release notes](docs/RELEASE-1.15-test30.md).
