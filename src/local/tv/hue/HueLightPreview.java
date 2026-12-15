@@ -4,6 +4,11 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.widget.ImageButton;
+import android.view.View;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import android.widget.LinearLayout;
 import android.widget.Spinner;
 import java.util.function.IntConsumer;
@@ -18,23 +23,45 @@ import org.json.JSONObject;
 final class HueLightPreview {
  static final String MARKER="light-preview";
 
- static void addButtons(LinearLayout row,String name,Spinner level,IntConsumer preview){
-  addButton(row,name,"identify_light","ic_identify",()->preview.accept(100));
-  addButton(row,name,"preview_brightness","ic_brightness",()->preview.accept(10*(level.getSelectedItemPosition()+1)));
+ // Only access the preview controls on the main thread. Editors can rebuild rows mid-preview.
+ private static final java.util.Set<View> controls=java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+ private static boolean previewing;
+ static void register(View view){
+  controls.add(view);
+  setAvailable(view,!previewing);
+ }
+ private static void setAvailable(View view,boolean enabled){
+  view.setEnabled(enabled);
+  view.setAlpha(enabled?1f:0.45f);
+ }
+ private static void setPreviewing(boolean value){
+  previewing=value;
+  for(View view:controls)setAvailable(view,!value);
+ }
+ static void addButtons(LinearLayout row,boolean first,String name,Spinner level,IntConsumer preview){
+  addButton(row,first,name,"identify_light","ic_identify",()->preview.accept(100));
+  addButton(row,first,name,"preview_brightness","ic_brightness",()->preview.accept(10*(level.getSelectedItemPosition()+1)));
  }
 
- private static void addButton(LinearLayout row,String name,String label,String icon,Runnable action){
+ private static void addButton(LinearLayout row,boolean first,String name,String label,String icon,Runnable action){
   Context context=row.getContext();
   ImageButton button=new ImageButton(context);
   MenuStyle.apply(button);
   button.setImageResource(context.getResources().getIdentifier(icon,"drawable",context.getPackageName()));
   String description=DirectText.get(context,label);
   button.setContentDescription(description+" · "+name);
-  button.setTooltipText(description);
+  if(first)InfoBadge.attach(button,12);
+  button.setOnLongClickListener(v->{
+   new AlertDialog.Builder(context).setTitle(description)
+       .setMessage(DirectText.get(context,label+"_help"))
+       .setPositiveButton(android.R.string.ok,null).show();
+   return true;
+  });
+  register(button);
   button.setOnClickListener(v->action.run());
   LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,100,1);
   params.setMarginStart(8);
-  row.addView(button,params);
+  row.addView(button,"identify_light".equals(label)?1:row.getChildCount(),params);
  }
 
  static void single(Activity activity,Executor worker,String host,String key,String mac,int id,int percent){
@@ -46,14 +73,17 @@ final class HueLightPreview {
  }
 
  private static void show(Activity activity,Executor worker,String host,String key,String mac,Map<Integer,Double> levels,boolean single){
+  if(previewing)return;
   if(levels.isEmpty()||levels.size()>10||RootSyncService.sessionActive()||RootSessionGate.busy()||RootRecovery.pending(activity)){
    message(activity,"preview_unavailable");
    return;
   }
   Object owner=new Object();
-  RootSessionGate.claim(owner);
+  try{RootSessionGate.claim(owner);}
+  catch(IllegalStateException busy){message(activity,"preview_unavailable");return;}
+  setPreviewing(true);
   Context context=activity.getApplicationContext();
-  worker.execute(()->{
+  try{worker.execute(()->{
    String failure=null;
    try{
     pulse(context,host,key,mac,levels,single);
@@ -62,12 +92,15 @@ final class HueLightPreview {
    catch(Exception e){
     Diagnostics.error("lights","lights.preview.failed",e);
     failure=RootRecovery.pending(context)?"preview_restore_failed":"preview_unavailable";
-   }finally{RootSessionGate.release(owner);}
+   }finally{RootSessionGate.release(owner);activity.runOnUiThread(()->setPreviewing(false));}
    String result=failure;
    if(result!=null)activity.runOnUiThread(()->{
     if(!activity.isFinishing()&&!activity.isDestroyed())message(activity,result);
    });
-  });
+  });}catch(java.util.concurrent.RejectedExecutionException closed){
+   RootSessionGate.release(owner);
+   setPreviewing(false);
+  }
  }
 
  private static void message(Activity activity,String key){
@@ -92,17 +125,37 @@ final class HueLightPreview {
         .put("dynamics",new JSONObject().put("duration",0)));
     Thread.sleep(500);
    }
-   for(Map.Entry<Integer,Double> lamp:levels.entrySet()){
-    String uuid=new JSONObject(snapshots.get(lamp.getKey())).getString("uuid");
-    JSONObject white=new JSONObject().put("xy",new JSONObject().put("x",.3127).put("y",.3290));
-    api.updateLight(uuid,new JSONObject().put("on",new JSONObject().put("on",true))
-        .put("color",white).put("dimming",new JSONObject().put("brightness",lamp.getValue()))
-        .put("dynamics",new JSONObject().put("duration",0)));
+   if(single){
+    Map.Entry<Integer,Double> lamp=levels.entrySet().iterator().next();
+    white(api,snapshots.get(lamp.getKey()),lamp.getValue());
+   }else{
+    ExecutorService pool=Executors.newFixedThreadPool(Math.min(4,levels.size()));
+    java.util.List<CompletableFuture<Void>> requests=new java.util.ArrayList<>();
+    try{
+     for(Map.Entry<Integer,Double> lamp:levels.entrySet()){
+      requests.add(CompletableFuture.runAsync(()->{
+       try{white(api,snapshots.get(lamp.getKey()),lamp.getValue());}
+       catch(Exception e){throw new CompletionException(e);}
+      },pool));
+     }
+    }finally{
+     pool.shutdown();
+     // Wait for every write, including after a partial failure, before restoring.
+     CompletableFuture.allOf(requests.toArray(new CompletableFuture<?>[0])).join();
+    }
    }
    Thread.sleep(1000);
   }finally{
    restore(context,api,store);
   }
+ }
+
+ private static void white(HueEntertainmentApi api,String snapshot,double percent)throws Exception{
+  String uuid=new JSONObject(snapshot).getString("uuid");
+  JSONObject white=new JSONObject().put("xy",new JSONObject().put("x",.3127).put("y",.3290));
+  api.updateLight(uuid,new JSONObject().put("on",new JSONObject().put("on",true))
+      .put("color",white).put("dimming",new JSONObject().put("brightness",percent))
+      .put("dynamics",new JSONObject().put("duration",0)));
  }
 
  private static void requireIdle(Context context,HueEntertainmentApi api)throws Exception{

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15-test36 (development preview)
+
+Reordered lamp controls, preview locking and concurrent brightness requests, slider navigation, update diagnostics and JointSpace retries. See the [release notes](docs/RELEASE-1.15-test36.md).
+
 ## 1.15-test35 (development preview)
 
 One-click light identification and brightness previews, stronger focus indicators, stable menu spacing and an Android TV 8 launcher adjustment. See the [release notes](docs/RELEASE-1.15-test35.md).

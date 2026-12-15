@@ -125,14 +125,20 @@ final class TvApiClient {
   if(styleId<0||off<0||enabled.isEmpty())throw new IOException("Ambilight menu incomplete");return new AmbilightNodes(styleId,off,enabled);
  }
  private boolean legacyPower;
- String getAmbilightPower()throws Exception{
+ String getAmbilightPower()throws Exception{return getAmbilightPower(false);}
+ String getAmbilightPower(boolean reconnecting)throws Exception{
   if(legacyPower){
    try{String p=endpointPower();if(!"unknown".equals(p))return p;}
    catch(Exception unavailable){trace("power.endpoint.unavailable");}
    return menuPower();
   }
   try{return menuPower();}
-  catch(Exception unavailable){return endpointPower();}
+  catch(Exception unavailable){
+   // During JointSpace recovery the fallback can report Off after a menu timeout.
+   if(reconnecting && (unavailable instanceof SocketTimeoutException
+       || unavailable instanceof SocketException || unavailable instanceof EOFException))throw unavailable;
+   return endpointPower();
+  }
  }
  private String endpointPower()throws Exception{
   String power=safePower(new JSONObject(exchange("GET",null,"/6/ambilight/power")).optString("power"));

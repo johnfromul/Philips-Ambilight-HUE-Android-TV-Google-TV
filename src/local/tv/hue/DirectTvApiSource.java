@@ -8,6 +8,9 @@ import org.json.JSONObject;
 
 /** Rootless source. It reads measured TV colors and never changes TV settings. */
 final class DirectTvApiSource implements RootSyncCore.Source {
+ static final class Disconnected extends IOException {
+  Disconnected(IOException cause){super("JointSpace stream disconnected",cause);}
+ }
  static final String MARKER="tv_api_measured_v1";
  private final Context context;
  private TvApiClient client;
@@ -24,32 +27,45 @@ final class DirectTvApiSource implements RootSyncCore.Source {
  private int[] previousRaw,previousMapped,previousOutput;
  DirectTvApiSource(Context c){if(c==null)throw new IllegalArgumentException("Missing context");context=c.getApplicationContext();}
  public String capture()throws Exception{
-  TvApiClient check=new TvApiClient(context);
-  if(!"On".equals(check.getAmbilightPower()))throw new IOException("TV Ambilight is off or unavailable");
-  if(!"Off".equals(check.getPower()))throw new IOException("Stop native Hue synchronization first");
-  return MARKER;
+  try{
+   TvApiClient check=new TvApiClient(context);
+   if(!"On".equals(check.getAmbilightPower()))throw new IOException("TV Ambilight is off or unavailable");
+   if(!"Off".equals(check.getPower()))throw new IOException("Stop native Hue synchronization first");
+   return MARKER;
+  }catch(java.net.SocketException|java.net.SocketTimeoutException|java.io.EOFException e){
+   throw new Disconnected(e);
+  }
  }
  public void start(List<RootSyncCore.Lamp> selection)throws Exception{
-  if(selection==null||selection.isEmpty()||selection.size()>10)throw new IllegalArgumentException("Invalid selection");
-  lamps=new ArrayList<>(selection);client=new TvApiClient(context);smoother=DirectSmoothing.create(context);diagnosticWindow=System.nanoTime();
-  android.content.SharedPreferences tuning=context.getSharedPreferences("direct_tuning",0);
-  blendZones=tuning.getBoolean("blend_zones",true);compensateBorders=tuning.getBoolean("compensate_borders",true);borderCompensator=new DirectBorderCompensator();colorMode=tuning.getInt("color_mode",tuning.getBoolean("color_correction",true)?1:0);
-  if(colorMode<0||colorMode>2)colorMode=1;
-  Diagnostics.event(diagnosticId,"direct.tuning","blend_zones="+blendZones+" compensate_borders="+compensateBorders+" color_mode="+colorMode);
-  JSONObject topology=client.getAmbilightTopology();
-  sizes=JointSpace.topology(topology);
-  JointSpace.rememberSides(context,sizes);
-  processed="processed".equals(JointSpace.resolved(context));
-  for(RootSyncCore.Lamp l:lamps){int side=l.angle<=3?0:l.angle==4?1:l.angle<=8?2:3;if(sizes[side]==0)throw new IOException("Selected TV side has no Ambilight zones");}
-  client.openMeasuredStream();
-  read(); // Reject malformed data before starting Entertainment.
+  try{
+   if(selection==null||selection.isEmpty()||selection.size()>10)throw new IllegalArgumentException("Invalid selection");
+   lamps=new ArrayList<>(selection);client=new TvApiClient(context);smoother=DirectSmoothing.create(context);diagnosticWindow=System.nanoTime();
+   android.content.SharedPreferences tuning=context.getSharedPreferences("direct_tuning",0);
+   blendZones=tuning.getBoolean("blend_zones",true);compensateBorders=tuning.getBoolean("compensate_borders",true);borderCompensator=new DirectBorderCompensator();colorMode=tuning.getInt("color_mode",tuning.getBoolean("color_correction",true)?1:0);
+   if(colorMode<0||colorMode>2)colorMode=1;
+   Diagnostics.event(diagnosticId,"direct.tuning","blend_zones="+blendZones+" compensate_borders="+compensateBorders+" color_mode="+colorMode);
+   JSONObject topology=client.getAmbilightTopology();
+   sizes=JointSpace.topology(topology);
+   JointSpace.rememberSides(context,sizes);
+   processed="processed".equals(JointSpace.resolved(context));
+   for(RootSyncCore.Lamp l:lamps){int side=l.angle<=3?0:l.angle==4?1:l.angle<=8?2:3;if(sizes[side]==0)throw new IOException("Selected TV side has no Ambilight zones");}
+   client.openMeasuredStream();
+   read(); // Reject malformed data before starting Entertainment.
+  }catch(java.net.SocketException|java.net.SocketTimeoutException|java.io.EOFException e){
+   throw new Disconnected(e);
+  }
  }
  static int[][][] zones(JSONObject root,int[] sizes)throws Exception{
   return new int[][][]{side(root,"left",sizes[0]),side(root,"top",sizes[1]),side(root,"right",sizes[2]),side(root,"bottom",sizes[3])};
  }
  public int[][] read()throws Exception{
   if(client==null||sizes==null||lamps==null)throw new IllegalStateException("TV source not started");
-  JSONObject root=client.readFrame(processed).getJSONObject("layer1");
+  JSONObject root;
+  try{
+   root=client.readFrame(processed).getJSONObject("layer1");
+  }catch(java.net.SocketException|java.net.SocketTimeoutException|java.io.EOFException e){
+   throw new Disconnected(e);
+  }
   int[][][] frame=zones(root,sizes);
   int[][] left=frame[0],top=frame[1],right=frame[2],bottom=frame[3];
   int[] raw=flatten(left,top,right,bottom);

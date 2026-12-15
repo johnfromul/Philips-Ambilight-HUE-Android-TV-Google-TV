@@ -15,6 +15,9 @@ class UpdateHarness {
         if (!expected) throw new AssertionError();
     }
     public static void main(String[] args) {
+        check(UpdateVersion.compare("v1.15-test36", "1.15-test35") > 0);
+        check(UpdateVersion.eligible("v1.15-test36", true, true));
+        check(!UpdateVersion.eligible("v1.15-test36", true, false));
         check(UpdateVersion.preview("1.15-test26a"));
         check(UpdateVersion.compare("v1.15-test27", "1.15-test26a") > 0);
         check(UpdateVersion.compare("v1.15-test26a", "1.15-test26") > 0);

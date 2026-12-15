@@ -70,6 +70,63 @@ final class UpdateChecks {
             prefs(activity).edit().putBoolean("beta",checked).apply();
             if (!checked && UpdateVersion.preview(prefs(activity).getString("notified",""))) clearNotice(activity);
         });
+        Button details=new Button(activity);
+        details.setText(AppUpdates.label(activity,"diagnostics"));
+        details.setOnClickListener(v->showDiagnostics(activity));
+        options.addView(details);
+    }
+
+    private static boolean allowed(Context c){
+        NotificationManager manager=c.getSystemService(NotificationManager.class);
+        ensureChannel(c);
+        NotificationChannel channel=manager.getNotificationChannel(CHANNEL);
+        return manager.areNotificationsEnabled() && channel!=null && channel.getImportance()!=NotificationManager.IMPORTANCE_NONE;
+    }
+
+    private static String stamp(long time){
+        return time==0?"—":java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,
+                java.text.DateFormat.MEDIUM).format(new java.util.Date(time));
+    }
+
+    static void record(Context c,String tag,boolean failed){
+        SharedPreferences.Editor edit=prefs(c).edit().putLong("checkedAt",System.currentTimeMillis())
+                .putString("result",failed?"failed":tag==null?"none_found":"found");
+        if(!failed)edit.putString("available",tag==null?"":tag);
+        edit.apply();
+    }
+
+    static String banner(Context c){
+        String tag=prefs(c).getString("available","");
+        if(tag.isEmpty()||days(c)==0)return "";
+        try{
+            String installed=version(c);
+            if(UpdateVersion.eligible(tag,UpdateVersion.preview(tag),includeBeta(c,installed))
+                    && UpdateVersion.compare(tag,installed)>0)return AppUpdates.label(c,"found")+": "+tag;
+        }catch(PackageManager.NameNotFoundException ignored){}
+        return "";
+    }
+
+    private static void showDiagnostics(RootAreasActivity c){
+        SharedPreferences p=prefs(c);
+        String result=p.getString("result","");
+        String summary=AppUpdates.label(c,"last_auto")+": "+stamp(p.getLong("checkedAt",0))
+                +(result.isEmpty()?"":"\n"+AppUpdates.label(c,result)+("found".equals(result)?": "+p.getString("available",""):""))
+                +"\n\n"+AppUpdates.label(c,"notifications")+": "+AppUpdates.label(c,allowed(c)?"enabled":"blocked")
+                +"\n"+AppUpdates.label(c,"last_post")+": "+stamp(p.getLong("postedAt",0))+" "+p.getString("postedTag","");
+        AlertDialog dialog=new AlertDialog.Builder(c).setTitle(AppUpdates.label(c,"diagnostics")).setMessage(summary)
+                .setNegativeButton(Strings.get(c,"back"),null)
+                .setPositiveButton(AppUpdates.label(c,"test_notice"),(d,w)->{
+                    String message;
+                    try{
+                        if(allowed(c)){
+                            post(c,NOTICE+1,AppUpdates.label(c,"test_notice"));
+                            message=AppUpdates.label(c,"sent");
+                        }else message=AppUpdates.label(c,"notifications")+": "+AppUpdates.label(c,"blocked");
+                    }catch(RuntimeException error){message=error.getClass().getSimpleName();}
+                    new AlertDialog.Builder(c).setMessage(message).setPositiveButton(android.R.string.ok,null).show();
+                }).show();
+        MenuStyle.apply(dialog.getButton(AlertDialog.BUTTON_POSITIVE));
+        MenuStyle.apply(dialog.getButton(AlertDialog.BUTTON_NEGATIVE));
     }
 
     private static int index(int days) {
@@ -105,17 +162,21 @@ final class UpdateChecks {
     }
     static void notifyIfNew(Context c,String tag) {
         if(tag.equals(prefs(c).getString("notified","")))return;
+        if(!allowed(c))return;
+        post(c,NOTICE,tag);
+        prefs(c).edit().putString("notified",tag).putString("postedTag",tag)
+                .putLong("postedAt",System.currentTimeMillis()).apply();
+    }
+
+    private static void post(Context c,int id,String tag){
         NotificationManager manager=c.getSystemService(NotificationManager.class);
-        ensureChannel(c);
-        if(!manager.areNotificationsEnabled()||manager.getNotificationChannel(CHANNEL).getImportance()==NotificationManager.IMPORTANCE_NONE)return;
         Intent launch=new Intent(c,RootAreasActivity.class).setAction(OPEN_UPDATE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        PendingIntent open=PendingIntent.getActivity(c,NOTICE,launch,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+        PendingIntent open=PendingIntent.getActivity(c,id,launch,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         Notification notification=new Notification.Builder(c,CHANNEL)
                 .setSmallIcon(android.R.drawable.stat_sys_download_done)
                 .setContentTitle("Ambilight + Hue · "+tag)
                 .setContentText(AppUpdates.label(c,"review_update")).setContentIntent(open).setAutoCancel(true)
                 .extend(new Notification.TvExtender().setContentIntent(open).setChannelId(CHANNEL)).build();
-        manager.notify(NOTICE,notification);
-        prefs(c).edit().putString("notified",tag).apply();
+        manager.notify(id,notification);
     }
 }

@@ -4,7 +4,7 @@ import android.app.*;import android.content.*;import android.os.*;import java.ne
 /** Per-session HTTPS preference; explicit first-use certificate trust before credentials. */
 final class BridgeTransport {
  private final boolean requireHttps; private final Context context;private final Activity activity;private final SharedPreferences trust;
- private final Map<String,String> schemes=new HashMap<>(),observed=new HashMap<>();private final Set<String> legacyVerified=new HashSet<>();
+ private final Map<String,String> schemes=new HashMap<>(),observed=new ConcurrentHashMap<>();private final Set<String> legacyVerified=new HashSet<>();
  BridgeTransport(Context c){this(c,false);}
  BridgeTransport(Context c,boolean requireHttps){this.requireHttps=requireHttps;context=c.getApplicationContext();activity=c instanceof Activity?(Activity)c:null;trust=c.getSharedPreferences("bridge_tls",0);}
  boolean requiresHttps(){return requireHttps;}

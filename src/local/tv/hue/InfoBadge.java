@@ -1,10 +1,10 @@
 package local.tv.hue;
 
 import android.graphics.Color;
-import android.widget.Button;
+import android.view.View;
 
 final class InfoBadge {
- static void attach(Button button,int inset){
+ static void attach(View button,int inset){
   final float density=button.getResources().getDisplayMetrics().density;
   // Foreground drawing adds no padding or layout space: row geometry stays unchanged.
   button.setForeground(new android.graphics.drawable.Drawable(){

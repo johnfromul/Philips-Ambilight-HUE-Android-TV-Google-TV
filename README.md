@@ -2,7 +2,7 @@
 
 Ambilight + Hue setup and control for compatible **Philips TPM231WW TVs running Android TV / Google TV**, with native Philips integration and experimental Direct Sync. **Titan OS is not supported.** The platform name and model year alone do not establish compatibility.
 
-[Download version 1.12](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/releases/tag/v1.12) · [Development preview 1.15-test35](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/releases/tag/v1.15-test35) · [Installation and pairing](docs/INSTALL.md) · [Technical notes](docs/TECHNICAL.md) · [Build from source](docs/BUILD.md)
+[Download version 1.12](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/releases/tag/v1.12) · [Development preview 1.15-test36](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/releases/tag/v1.15-test36) · [Installation and pairing](docs/INSTALL.md) · [Technical notes](docs/TECHNICAL.md) · [Build from source](docs/BUILD.md)
 
 ![Ambilight + Hue artwork](artwork/ambilight-hue-approved.png)
 
@@ -11,11 +11,11 @@ Ambilight + Hue setup and control for compatible **Philips TPM231WW TVs running 
 - **johnfromul** — project author
 - **Toengel** — co-author · [Toengel’s Philips blog](https://toengel.net/philipsblog) · [Support Toengel via PayPal](https://www.paypal.me/PhilipsToengel)
 
-## Development preview 1.15-test35
+## Development preview 1.15-test36
 
-[Download test35](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/releases/tag/v1.15-test35) · [Changes and upgrade instructions](docs/RELEASE-1.15-test35.md)
+[Download test36](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/releases/tag/v1.15-test36) · [Changes and upgrade instructions](docs/RELEASE-1.15-test36.md)
 
-This preview adds one-click lamp controls, clearer focus and status indicators, and an Android TV 8 launcher adjustment. The stable setup instructions below apply to version 1.12.
+This preview adds update diagnostics, coordinated lamp previews and automatic retries after JointSpace disconnects. The stable setup instructions below apply to version 1.12.
 
 > **Live TV channel scrolling with Accessibility enabled**
 >

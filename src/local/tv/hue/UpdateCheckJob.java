@@ -30,6 +30,7 @@ public final class UpdateCheckJob extends JobService {
             main.post(()->{
                 if(worker!=current)return;
                 worker=null;
+                UpdateChecks.record(c,result,failed);
                 try {
                     if(result!=null && UpdateChecks.days(c)>0 &&
                             UpdateVersion.eligible(result,UpdateVersion.preview(result),UpdateChecks.includeBeta(c,UpdateChecks.version(c))))

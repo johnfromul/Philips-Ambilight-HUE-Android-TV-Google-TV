@@ -51,6 +51,7 @@ public final class RootAreasActivity extends Activity {
  private LinearLayout lightRows;
  private LinearLayout mainPanel,lightsPanel;
  private int mainStatusIndex;
+ private TextView updateBanner;
  private ScrollView screen;
  private Button lightsEntry;
  private int focusedAction=2;
@@ -94,6 +95,11 @@ public final class RootAreasActivity extends Activity {
   TextView heading=new TextView(this);
   heading.setText("Ambilight + Hue · "+DirectText.get(this,"title"));
   heading.setTextColor(Color.WHITE);heading.setTextSize(26);layout.addView(heading);
+  updateBanner=new TextView(this);
+  updateBanner.setTextColor(UiColors.YELLOW);
+  updateBanner.setGravity(Gravity.CENTER);
+  updateBanner.setVisibility(android.view.View.GONE);
+  layout.addView(updateBanner);
   airSettings=new Button(this);
   airSettings.setText(DirectText.get(this,"air_setup"));
   MenuStyle.apply(airSettings);
@@ -142,25 +148,34 @@ public final class RootAreasActivity extends Activity {
   LinearLayout.LayoutParams previewParams=new LinearLayout.LayoutParams(standardWidth(),-2);
   previewParams.gravity=Gravity.CENTER_HORIZONTAL;
   lightsPanel.addView(overallPreview,previewParams);
+  HueLightPreview.register(overallPreview);
   overallPreview.setOnClickListener(v->previewOverall());
   gain.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
    public void onProgressChanged(SeekBar bar,int value,boolean user){
-    gainLabel.setText(SetupStrings.get(RootAreasActivity.this,"gain")+" · "+(50+value)+" %");
+    gainLabel.setText(SetupStrings.get(RootAreasActivity.this,"gain")+": "+(50+value)+" %");
     if(user)smoothingNotice.setVisibility(android.view.View.VISIBLE);
    }
    public void onStartTrackingTouch(SeekBar bar){}public void onStopTrackingTouch(SeekBar bar){}
   });
   gain.setProgress(DirectSmoothing.gain(this)-50);
-  gainLabel.setText(SetupStrings.get(this,"gain")+" · "+DirectSmoothing.gain(this)+" %");
-  TextView smoothingTitle=new TextView(this);smoothingTitle.setText(DirectText.get(this,"smoothing"));smoothingTitle.setTextColor(Color.WHITE);smoothingTitle.setGravity(Gravity.CENTER);smoothingTitle.setTextSize(17);lightsPanel.addView(smoothingTitle);
+  gainLabel.setText(SetupStrings.get(this,"gain")+": "+DirectSmoothing.gain(this)+" %");
   TextView smoothingValue=new TextView(this);smoothingValue.setTextColor(Color.WHITE);smoothingValue.setTextSize(17);smoothingValue.setGravity(Gravity.CENTER);lightsPanel.addView(smoothingValue);
   smoothing=new SeekBar(this);smoothing.setMax(DirectSmoothing.MAX-DirectSmoothing.MIN);smoothing.setKeyProgressIncrement(1);smoothing.setProgress(DirectSmoothing.load(this)-DirectSmoothing.MIN);
+  android.view.View.OnKeyListener keepSliderFocus=(v,key,event)->{
+   SeekBar bar=(SeekBar)v;
+   boolean left=key==android.view.KeyEvent.KEYCODE_DPAD_LEFT;
+   if(!left && key!=android.view.KeyEvent.KEYCODE_DPAD_RIGHT)return false;
+   boolean decrease=left!=(v.getLayoutDirection()==android.view.View.LAYOUT_DIRECTION_RTL);
+   return decrease?bar.getProgress()==0:bar.getProgress()==bar.getMax();
+  };
+  gain.setOnKeyListener(keepSliderFocus);
+  smoothing.setOnKeyListener(keepSliderFocus);
   LinearLayout.LayoutParams smoothingParams=new LinearLayout.LayoutParams(standardWidth(),(int)(44*getResources().getDisplayMetrics().density));smoothingParams.gravity=Gravity.CENTER_HORIZONTAL;lightsPanel.addView(smoothing,smoothingParams);
-  smoothing.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar bar,int value,boolean user){smoothingValue.setText(String.format(getResources().getConfiguration().locale,"%.2f s",(value+DirectSmoothing.MIN)/100.0));
+  smoothing.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar bar,int value,boolean user){smoothingValue.setText(DirectText.get(RootAreasActivity.this,"smoothing")+": "+String.format(getResources().getConfiguration().locale,"%.2f s",(value+DirectSmoothing.MIN)/100.0));
     smoothingNotice.setVisibility(value+DirectSmoothing.MIN!=DirectSmoothing.load(RootAreasActivity.this)||gain.getProgress()+50!=DirectSmoothing.gain(RootAreasActivity.this)
       ?android.view.View.VISIBLE:android.view.View.INVISIBLE);
    }public void onStartTrackingTouch(SeekBar bar){}public void onStopTrackingTouch(SeekBar bar){}});
-  smoothingValue.setText(String.format(getResources().getConfiguration().locale,"%.2f s",DirectSmoothing.load(this)/100.0));
+  smoothingValue.setText(DirectText.get(this,"smoothing")+": "+String.format(getResources().getConfiguration().locale,"%.2f s",DirectSmoothing.load(this)/100.0));
   android.view.View smoothingScale=new android.view.View(this){
    final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
    @Override protected void onDraw(android.graphics.Canvas canvas){super.onDraw(canvas);float density=getResources().getDisplayMetrics().density;float inset=smoothing.getPaddingLeft()+smoothing.getThumbOffset();float left=inset,right=getWidth()-smoothing.getPaddingRight()-smoothing.getThumbOffset();float x=left+(right-left)*(DirectSmoothing.DEFAULT-DirectSmoothing.MIN)/(float)(DirectSmoothing.MAX-DirectSmoothing.MIN);paint.setColor(Color.LTGRAY);paint.setStrokeWidth(2*density);canvas.drawLine(x,0,x,11*density,paint);paint.setTextSize(13*density);paint.setTextAlign(android.graphics.Paint.Align.LEFT);canvas.drawText(DirectText.get(RootAreasActivity.this,"smoothing_fast"),0,30*density,paint);paint.setTextAlign(android.graphics.Paint.Align.CENTER);canvas.drawText(DirectText.get(RootAreasActivity.this,"smoothing_default"),x,30*density,paint);paint.setTextAlign(android.graphics.Paint.Align.RIGHT);canvas.drawText(DirectText.get(RootAreasActivity.this,"smoothing_smooth"),getWidth(),30*density,paint);}
@@ -581,6 +596,9 @@ public final class RootAreasActivity extends Activity {
   String summary=nativeSyncOn?nativeSummary:sourceLabel+"\n"+DirectText.get(this,"direct_status")+": "+(running?"✓ "+DirectText.get(this,"direct_running"):"✕ "+DirectText.get(this,"direct_stopped"));
   String areaName=RootSyncService.activeAreaName();
   if(running&&!areaName.isEmpty())summary+="\n"+DirectText.get(this,"subset_area")+" "+areaName;
+  String notice=UpdateChecks.banner(this);
+  if(!notice.contentEquals(updateBanner.getText()))updateBanner.setText(notice);
+  updateBanner.setVisibility(notice.isEmpty()?android.view.View.GONE:android.view.View.VISIBLE);
   setupStatus.setText(UiColors.marks(summary));
   if(mainPanel.getParent()==screen){
    if(!bridgePaired&&status.getText().length()==0)status.setText(DirectText.get(this,"bridge_manage"));
@@ -730,11 +748,11 @@ public final class RootAreasActivity extends Activity {
      nameCache.apply();
      for(int id:ids){
       JSONObject lamp=lamps.optJSONObject(Integer.toString(id));if(lamp==null)continue;
-      LinearLayout row=new MenuLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(android.view.Gravity.CENTER_VERTICAL);lightRows.addView(row,new LinearLayout.LayoutParams(-1,128));
+      LinearLayout row=new MenuLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(android.view.Gravity.CENTER_VERTICAL);lightRows.addView(row,new LinearLayout.LayoutParams(-1,108));
       String name=lamp.optString("name",Strings.get(this,"light",id));
-      CheckBox choice=new CheckBox(this);choice.setText(name+"  (ID "+id+")");choice.setTextColor(Color.WHITE);choice.setTextSize(21);choice.setPadding(20,8,20,8);choice.setMinHeight(128);choice.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.rgb(90,220,240)));
+      CheckBox choice=new CheckBox(this);choice.setText(name+"  (ID "+id+")");choice.setTextColor(Color.WHITE);choice.setTextSize(21);choice.setPadding(20,8,20,8);choice.setMinHeight(100);choice.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.rgb(90,220,240)));
       MenuStyle.apply(choice);
-      boolean checked=!hasSaved;for(RootSyncCore.Lamp previous:saved)if(previous.id==id)checked=true;choice.setChecked(checked);row.addView(choice,new LinearLayout.LayoutParams(0,128,4));
+      boolean checked=!hasSaved;for(RootSyncCore.Lamp previous:saved)if(previous.id==id)checked=true;choice.setChecked(checked);row.addView(choice,new LinearLayout.LayoutParams(0,100,4));
       int angle=5,levelValue=6;
       for(RootSyncCore.Lamp previous:saved)if(previous.id==id){angle=previous.angle+1;levelValue=previous.brightness;break;}
       JSONArray remembered=editor==null?null:editor.optJSONArray(Integer.toString(id));
@@ -744,9 +762,9 @@ public final class RootAreasActivity extends Activity {
       positionButtons.add(position);
       position.setOnClickListener(v->PositionPicker.show(this,name,positions.get(positionIndex),JointSpace.positions(this),value->{positions.set(positionIndex,value);refreshPositions();}));
       choice.setOnCheckedChangeListener((v,selected)->refreshPositions());
-      LinearLayout.LayoutParams positionParams=new LinearLayout.LayoutParams(0,110,4);positionParams.setMargins(0,0,(int)(5*getResources().getDisplayMetrics().density),0);row.addView(position,positionParams);
+      LinearLayout.LayoutParams positionParams=new LinearLayout.LayoutParams(0,100,4);positionParams.setMargins(8,0,8,0);row.addView(position,positionParams);
       Spinner level=new Spinner(this);MenuStyle.apply(level);level.setContentDescription(SetupStrings.get(this,"brightness"));level.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,brightnessLabels()));level.setSelection(Math.max(0,Math.min(9,levelValue-1)));row.addView(level,new LinearLayout.LayoutParams(0,100,2));
-      HueLightPreview.addButtons(row,name,level,percent->{
+      HueLightPreview.addButtons(row,positionIndex==0,name,level,percent->{
        if(!switchingBridge)HueLightPreview.single(this,worker,host,key,previewBridge,id,percent);
       });
       lightIds.add(id);lightChoices.add(choice);brightness.add(level);

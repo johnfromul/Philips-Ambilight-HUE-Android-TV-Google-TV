@@ -31,6 +31,17 @@ final class AppUpdates {
     static String label(Context activity, String key) {
         String[] values;
         switch (key) {
+            case "diagnostics": values = new String[]{"Diagnostika aktualizací", "Update diagnostics", "Update-Diagnose", "Diagnostic des mises à jour", "Diagnóstico de actualizaciones", "Diagnostyka aktualizacji"}; break;
+            case "last_auto": values = new String[]{"Poslední automatická kontrola", "Last automatic check", "Letzte automatische Prüfung", "Dernière vérification automatique", "Última comprobación automática", "Ostatnie automatyczne sprawdzenie"}; break;
+            case "found": values = new String[]{"Dostupná aktualizace", "Update available", "Update verfügbar", "Mise à jour disponible", "Actualización disponible", "Dostępna aktualizacja"}; break;
+            case "notifications": values = new String[]{"Oznámení o aktualizacích", "Update notifications", "Update-Benachrichtigungen", "Notifications de mise à jour", "Notificaciones de actualización", "Powiadomienia o aktualizacjach"}; break;
+            case "enabled": values = new String[]{"Povoleno", "Allowed", "Erlaubt", "Autorisées", "Permitidas", "Dozwolone"}; break;
+            case "blocked": values = new String[]{"Blokováno", "Blocked", "Blockiert", "Bloquées", "Bloqueadas", "Zablokowane"}; break;
+            case "last_post": values = new String[]{"Poslední předání aktualizace Androidu", "Last update notice sent to Android", "Letzte Update-Meldung an Android", "Dernière notification envoyée à Android", "Último aviso enviado a Android", "Ostatnie powiadomienie wysłane do Androida"}; break;
+            case "test_notice": values = new String[]{"Test oznámení", "Test notification", "Testbenachrichtigung", "Notification de test", "Notificación de prueba", "Powiadomienie testowe"}; break;
+            case "sent": values = new String[]{"Předáno Androidu. Zkontrolujte panel oznámení TV.", "Sent to Android. Check the TV notification panel.", "An Android übergeben. Bitte im Benachrichtigungsbereich des TVs prüfen.", "Envoyée à Android. Vérifiez le panneau des notifications.", "Enviada a Android. Revisa el panel de notificaciones.", "Wysłano do Androida. Sprawdź panel powiadomień."}; break;
+            case "failed": values = new String[]{"Kontrola selhala", "Check failed", "Prüfung fehlgeschlagen", "Échec de la vérification", "Error de comprobación", "Sprawdzanie nie powiodło się"}; break;
+            case "none_found": values = new String[]{"Bez novější verze", "No newer release", "Keine neuere Version", "Aucune nouvelle version", "Sin versión nueva", "Brak nowszej wersji"}; break;
             case "frequency": values = new String[]{"Automatické kontroly aktualizací", "Automatic update checks", "Automatische Update-Prüfung", "Recherche automatique de mises à jour", "Búsqueda automática de actualizaciones", "Automatyczne sprawdzanie aktualizacji"}; break;
             case "off": values = new String[]{"Vypnuto", "Off", "Aus", "Désactivée", "Desactivada", "Wyłączone"}; break;
             case "daily": values = new String[]{"Denně", "Daily", "Täglich", "Tous les jours", "Diaria", "Codziennie"}; break;
@@ -81,9 +92,11 @@ final class AppUpdates {
         hint.setGravity(android.view.Gravity.CENTER);
         hint.setText("ⓘ  " + DirectText.get(activity, "calibration_help_hint"));
         options.addView(hint);
+        android.widget.ScrollView scroll=new android.widget.ScrollView(activity);
+        scroll.addView(options);
         AlertDialog menu = new AlertDialog.Builder(activity)
                 .setTitle(label(activity, "check"))
-                .setView(options)
+                .setView(scroll)
                 .setNegativeButton(Strings.get(activity, "back"), null).create();
         check.setOnClickListener(v -> {
             menu.dismiss();

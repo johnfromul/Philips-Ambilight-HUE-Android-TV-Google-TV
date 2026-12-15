@@ -40,6 +40,9 @@ public final class RootSyncService extends Service {
  private final Object retrySignal=new Object();
  private static final String AIR_FRAME_LOST="air_frames_lost";
  private static final int MAX_RESUME_ATTEMPTS=6;
+ private static final String JOINTSPACE_LOST="jointspace_lost";
+ // Philips may stagger service restarts by tens of seconds under memory pressure.
+ private static final int MAX_JOINTSPACE_ATTEMPTS=24;
  private static final long STABLE_SESSION_MS=60000;
  private long runningSince;
  private Thread worker;
@@ -203,6 +206,7 @@ public final class RootSyncService extends Service {
  }
  private void runRequestedSession(boolean resume,ResultReceiver activation){
   int attempts=0;
+  boolean reconnecting=false;
   try {
    while(!stopRequested.get()){
     if(resume){
@@ -225,17 +229,25 @@ public final class RootSyncService extends Service {
      Diagnostics.event("direct","direct.resume.attempt","attempt="+(attempts+1));
     }
     runningSince=-1;
-    String reason=runSession(resume?null:activation);
+    String reason=runSession(resume?null:activation,reconnecting);
     if(stopRequested.get())break;
+    if("native_sync_enabled".equals(reason)||"ambilight_off".equals(reason))break;
     if("screen_not_interactive".equals(reason)||!interactive()&&resumeRequested(this)){
-     resume=true;attempts=0;continue;
+     resume=true;reconnecting=false;attempts=0;continue;
     }
     if(runningSince>=0&&SystemClock.elapsedRealtime()-runningSince>=STABLE_SESSION_MS)attempts=0;
-    boolean retryAir=AIR_FRAME_LOST.equals(reason);
-    if(!resume&&!retryAir||"air_not_supported".equals(reason)||"native_sync_enabled".equals(reason)||"ambilight_off".equals(reason)
-        ||!UiStatus.paired(this))break;
-    if(resume&&++attempts>=MAX_RESUME_ATTEMPTS){
+    if("air_not_supported".equals(reason)||!UiStatus.paired(this))break;
+    if(runningSince>=0)reconnecting=false;
+    if(JOINTSPACE_LOST.equals(reason)||"tv_status_unverified".equals(reason)&&!JointSpace.useAir(this)){
+     reconnecting=true;
+    }else if(reconnecting){
+     // An unrelated failure (e.g. bridge authentication) ends this retry cycle.
+     break;
+    }else if(!resume&&!AIR_FRAME_LOST.equals(reason))break;
+    int limit=reconnecting?MAX_JOINTSPACE_ATTEMPTS:MAX_RESUME_ATTEMPTS;
+    if(resume&&++attempts>=limit){
      Diagnostics.event("direct","direct.resume.exhausted","reason="+reason+" attempts="+attempts);
+     if(reconnecting&&!RootRecovery.pending(this)){failureKey="sync_failed";state="error";}
      break;
     }
     resume=true;
@@ -251,7 +263,7 @@ public final class RootSyncService extends Service {
    new android.os.Handler(getMainLooper()).post(()->{worker=null;stopSelf();});
   }
  }
- private String runSession(ResultReceiver activation){
+ private String runSession(ResultReceiver activation,boolean reconnecting){
   RootSyncEngine engine=null;
   Thread monitorThread=null;
   Thread airStatusThread=null;
@@ -269,7 +281,11 @@ public final class RootSyncService extends Service {
    String nativePower=new TvApiClient(this).getPower();
    if("On".equals(nativePower)){failureKey="native_off";state="error";stopReason="native_sync_enabled";return stopReason;}
    if(!"Off".equals(nativePower))throw new IllegalStateException("Native synchronization is unavailable");
-   stage="tv_ambilight";if(!"On".equals(new TvApiClient(this).getAmbilightPower()))throw new IllegalStateException("TV Ambilight is off or unavailable");
+   stage="tv_ambilight";
+   String ambilightPower=new TvApiClient(this).getAmbilightPower(reconnecting);
+   if("Off".equals(ambilightPower)){failureKey="ambilight_on";state="error";stopReason="ambilight_off";return stopReason;}
+   if(!"On".equals(ambilightPower))throw new IllegalStateException("TV Ambilight is unavailable");
+   if(stopRequested.get())return stopReason;
    RootSyncPreferences saved=new RootSyncPreferences(this,bridge);
    stage="lights_configuration";
    List<RootSyncCore.Lamp> lamps=saved.loadConfiguration();
@@ -337,6 +353,12 @@ public final class RootSyncService extends Service {
   }catch(Exception e){
    stopReason=e instanceof AmbilightAirSource.Unavailable&&"frame_stream".equals(stage)
        ?AIR_FRAME_LOST:"error_at_"+stage;
+   boolean checkingTv="native_sync".equals(stage)||"tv_ambilight".equals(stage)||"zones".equals(stage);
+   if(e instanceof DirectTvApiSource.Disconnected&&("frame_stream".equals(stage)||reconnecting)
+       ||reconnecting&&checkingTv&&(e instanceof java.net.SocketException
+           ||e instanceof java.net.SocketTimeoutException||e instanceof java.io.EOFException)){
+    stopReason=JOINTSPACE_LOST;
+   }
    android.util.Log.w("RootSync","Failed at "+stage+" ("+e.getClass().getSimpleName()+")");
    Diagnostics.error("root","root."+stage+".error",e);
    if(e instanceof HueV2RestorePlan.DynamicScene)failureKey="dynamic_scene";
