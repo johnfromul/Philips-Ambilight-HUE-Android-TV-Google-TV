@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15-test35 (development preview)
+
+One-click light identification and brightness previews, stronger focus indicators, stable menu spacing and an Android TV 8 launcher adjustment. See the [release notes](docs/RELEASE-1.15-test35.md).
+
 ## 1.15-test34 (development preview)
 
 Clearer first-run and native sync status, TV topology in both position pickers, on-demand light previews and German wording updates. See the [release notes](docs/RELEASE-1.15-test34.md).

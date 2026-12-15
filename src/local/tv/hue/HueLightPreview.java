@@ -3,6 +3,10 @@ package local.tv.hue;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
+import android.widget.ImageButton;
+import android.widget.LinearLayout;
+import android.widget.Spinner;
+import java.util.function.IntConsumer;
 import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -14,14 +18,34 @@ import org.json.JSONObject;
 final class HueLightPreview {
  static final String MARKER="light-preview";
 
- static void choose(Activity activity,Executor worker,String host,String key,String mac,int id,int level){
-  String[] options={DirectText.get(activity,"identify_light"),DirectText.get(activity,"preview_brightness")};
-  new AlertDialog.Builder(activity).setTitle(DirectText.get(activity,"light_preview"))
-      .setItems(options,(dialog,item)->show(activity,worker,host,key,mac,java.util.Collections.singletonMap(id,item==0?100.0:level*10.0)))
-      .setNegativeButton(Strings.get(activity,"back"),null).show();
+ static void addButtons(LinearLayout row,String name,Spinner level,IntConsumer preview){
+  addButton(row,name,"identify_light","ic_identify",()->preview.accept(100));
+  addButton(row,name,"preview_brightness","ic_brightness",()->preview.accept(10*(level.getSelectedItemPosition()+1)));
+ }
+
+ private static void addButton(LinearLayout row,String name,String label,String icon,Runnable action){
+  Context context=row.getContext();
+  ImageButton button=new ImageButton(context);
+  MenuStyle.apply(button);
+  button.setImageResource(context.getResources().getIdentifier(icon,"drawable",context.getPackageName()));
+  String description=DirectText.get(context,label);
+  button.setContentDescription(description+" · "+name);
+  button.setTooltipText(description);
+  button.setOnClickListener(v->action.run());
+  LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,100,1);
+  params.setMarginStart(8);
+  row.addView(button,params);
+ }
+
+ static void single(Activity activity,Executor worker,String host,String key,String mac,int id,int percent){
+  show(activity,worker,host,key,mac,java.util.Collections.singletonMap(id,(double)percent),true);
  }
 
  static void show(Activity activity,Executor worker,String host,String key,String mac,Map<Integer,Double> levels){
+  show(activity,worker,host,key,mac,levels,false);
+ }
+
+ private static void show(Activity activity,Executor worker,String host,String key,String mac,Map<Integer,Double> levels,boolean single){
   if(levels.isEmpty()||levels.size()>10||RootSyncService.sessionActive()||RootSessionGate.busy()||RootRecovery.pending(activity)){
    message(activity,"preview_unavailable");
    return;
@@ -32,7 +56,7 @@ final class HueLightPreview {
   worker.execute(()->{
    String failure=null;
    try{
-    pulse(context,host,key,mac,levels);
+    pulse(context,host,key,mac,levels,single);
     Diagnostics.event("lights","lights.preview.restored","lights="+levels.size());
    }
    catch(Exception e){
@@ -51,7 +75,7 @@ final class HueLightPreview {
       .setPositiveButton(android.R.string.ok,null).show();
  }
 
- private static void pulse(Context context,String host,String key,String mac,Map<Integer,Double> levels)throws Exception{
+ private static void pulse(Context context,String host,String key,String mac,Map<Integer,Double> levels,boolean single)throws Exception{
   HueEntertainmentApi api=new HueEntertainmentApi(context,host,key);
   api.verifyBridge(mac);
   requireIdle(context,api);
@@ -62,6 +86,12 @@ final class HueLightPreview {
   RootSyncPreferences store=new RootSyncPreferences(context,mac);
   store.save(snapshots,MARKER);
   try{
+   if(single){
+    String uuid=new JSONObject(snapshots.values().iterator().next()).getString("uuid");
+    api.updateLight(uuid,new JSONObject().put("on",new JSONObject().put("on",false))
+        .put("dynamics",new JSONObject().put("duration",0)));
+    Thread.sleep(500);
+   }
    for(Map.Entry<Integer,Double> lamp:levels.entrySet()){
     String uuid=new JSONObject(snapshots.get(lamp.getKey())).getString("uuid");
     JSONObject white=new JSONObject().put("xy",new JSONObject().put("x",.3127).put("y",.3290));

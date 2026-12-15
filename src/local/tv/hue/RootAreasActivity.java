@@ -106,7 +106,7 @@ public final class RootAreasActivity extends Activity {
   bridgePicker=new Spinner(this);MenuStyle.apply(bridgePicker);layout.addView(bridgePicker);
   bridgeSetup=new Button(this);bridgeSetup.setText(DirectText.get(this,"bridge_manage"));
   bridgeSetup.setOnClickListener(v->{if(!directBusy())startActivity(new android.content.Intent(this,LightsActivity.class).putExtra("direct_bridge_setup",true));});
-  setupStatus=new TextView(this);setupStatus.setTextColor(Color.WHITE);setupStatus.setGravity(Gravity.CENTER_HORIZONTAL);layout.addView(setupStatus);
+  setupStatus=new TextView(this);setupStatus.setTextColor(Color.WHITE);setupStatus.setGravity(Gravity.CENTER);setupStatus.setMinLines(3);layout.addView(setupStatus);
   mainPanel=layout;
   lightsPanel=new MenuLayout(this);lightsPanel.setOrientation(LinearLayout.VERTICAL);lightsPanel.setPadding(48,32,48,32);lightsPanel.setBackgroundColor(Color.rgb(25,38,65));
   TextView lightsHeading=new TextView(this);
@@ -198,7 +198,7 @@ public final class RootAreasActivity extends Activity {
   stop=new Button(this);stop.setText(DirectText.get(this,"stop"));
   status=new TextView(this);status.setTextColor(Color.WHITE);mainStatusIndex=layout.getChildCount()+1;
   status.setVisibility(android.view.View.GONE);
-  mainInfo=new TextView(this);mainInfo.setTextColor(Color.WHITE);layout.addView(mainInfo);
+  mainInfo=new TextView(this);mainInfo.setTextColor(Color.WHITE);mainInfo.setMinLines(1);layout.addView(mainInfo);
   layout.addView(status,new LinearLayout.LayoutParams(-1,-2));
   status.addTextChangedListener(new android.text.TextWatcher(){
    public void beforeTextChanged(CharSequence s,int start,int count,int after){}
@@ -442,7 +442,9 @@ public final class RootAreasActivity extends Activity {
     if(serviceActive||"On".equals(observedPower))nativeSyncOn=true;
     else if("Off".equals(observedPower))nativeSyncOn=false;
     String nativePower="On".equals(observedPower)||serviceActive?FeatureStrings.get(this,"state_on"):FeatureStrings.get(this,"unknown");
-    nativeSummary=DirectText.get(this,"native_mode")+" · "+FeatureStrings.get(this,"switch")+": "+nativePower+" · "+UiStatus.nativeActiveLabel(this,activityState);
+    nativeSummary=DirectText.get(this,"native_mode")+" · "+FeatureStrings.get(this,"switch")+": "+nativePower;
+    if(!JointSpace.privateOnly(this)||!"unknown".equals(activityState))
+     nativeSummary+=" · "+UiStatus.nativeActiveLabel(this,activityState);
     refreshIndicators(RootSyncService.state());
     updateDirectStart();
    });
@@ -588,8 +590,7 @@ public final class RootAreasActivity extends Activity {
  }
  private void updateInfoLine(){
   CharSequence message=status.getText();
-  mainInfo.setText(message.length()==0?"":DirectText.get(this,"info_prefix")+": "+message);
-  mainInfo.setVisibility(message.length()==0?android.view.View.GONE:android.view.View.VISIBLE);
+  mainInfo.setText(DirectText.get(this,"info_prefix")+": "+message);
  }
  private void showLights(boolean show){
   if(!show)selectAllForEditing=false;
@@ -732,6 +733,7 @@ public final class RootAreasActivity extends Activity {
       LinearLayout row=new MenuLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(android.view.Gravity.CENTER_VERTICAL);lightRows.addView(row,new LinearLayout.LayoutParams(-1,128));
       String name=lamp.optString("name",Strings.get(this,"light",id));
       CheckBox choice=new CheckBox(this);choice.setText(name+"  (ID "+id+")");choice.setTextColor(Color.WHITE);choice.setTextSize(21);choice.setPadding(20,8,20,8);choice.setMinHeight(128);choice.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.rgb(90,220,240)));
+      MenuStyle.apply(choice);
       boolean checked=!hasSaved;for(RootSyncCore.Lamp previous:saved)if(previous.id==id)checked=true;choice.setChecked(checked);row.addView(choice,new LinearLayout.LayoutParams(0,128,4));
       int angle=5,levelValue=6;
       for(RootSyncCore.Lamp previous:saved)if(previous.id==id){angle=previous.angle+1;levelValue=previous.brightness;break;}
@@ -744,10 +746,9 @@ public final class RootAreasActivity extends Activity {
       choice.setOnCheckedChangeListener((v,selected)->refreshPositions());
       LinearLayout.LayoutParams positionParams=new LinearLayout.LayoutParams(0,110,4);positionParams.setMargins(0,0,(int)(5*getResources().getDisplayMetrics().density),0);row.addView(position,positionParams);
       Spinner level=new Spinner(this);MenuStyle.apply(level);level.setContentDescription(SetupStrings.get(this,"brightness"));level.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,brightnessLabels()));level.setSelection(Math.max(0,Math.min(9,levelValue-1)));row.addView(level,new LinearLayout.LayoutParams(0,100,2));
-      Button preview=new Button(this);preview.setAllCaps(false);MenuStyle.apply(preview);
-      preview.setText(DirectText.get(this,"light_preview"));
-      preview.setOnClickListener(v->HueLightPreview.choose(this,worker,host,key,previewBridge,id,level.getSelectedItemPosition()+1));
-      row.addView(preview,new LinearLayout.LayoutParams(0,100,2));
+      HueLightPreview.addButtons(row,name,level,percent->{
+       if(!switchingBridge)HueLightPreview.single(this,worker,host,key,previewBridge,id,percent);
+      });
       lightIds.add(id);lightChoices.add(choice);brightness.add(level);
      }
      refreshPositions();
