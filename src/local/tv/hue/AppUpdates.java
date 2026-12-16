@@ -31,6 +31,9 @@ final class AppUpdates {
     static String label(Context activity, String key) {
         String[] values;
         switch (key) {
+            case "at_launch": values = new String[]{"Při spuštění kontrolovat aktualizace jednou denně", "Check for updates on launch once a day", "Beim Start einmal täglich nach Updates suchen", "Vérifier les mises à jour au lancement une fois par jour", "Buscar actualizaciones al abrir la aplicación una vez al día", "Sprawdzaj aktualizacje przy uruchomieniu raz dziennie"}; break;
+            case "update": values = new String[]{"Aktualizovat", "Update", "Aktualisieren", "Mettre à jour", "Actualizar", "Aktualizuj"}; break;
+            case "later": values = new String[]{"Později", "Later", "Später", "Plus tard", "Más tarde", "Później"}; break;
             case "diagnostics": values = new String[]{"Diagnostika aktualizací", "Update diagnostics", "Update-Diagnose", "Diagnostic des mises à jour", "Diagnóstico de actualizaciones", "Diagnostyka aktualizacji"}; break;
             case "last_auto": values = new String[]{"Poslední automatická kontrola", "Last automatic check", "Letzte automatische Prüfung", "Dernière vérification automatique", "Última comprobación automática", "Ostatnie automatyczne sprawdzenie"}; break;
             case "found": values = new String[]{"Dostupná aktualizace", "Update available", "Update verfügbar", "Mise à jour disponible", "Actualización disponible", "Dostępna aktualizacja"}; break;
@@ -141,18 +144,26 @@ final class AppUpdates {
     }
 
     static void check(RootAreasActivity activity) {
+        if (busy) return;
+        UpdateChecks.cancelLaunchCheck();
         run(activity, "checking", () -> {
             String version = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0).versionName;
             JSONObject best = findRelease(version, UpdateChecks.includeBeta(activity, version));
             if (best != null) {
                 String tag = best.getString("tag_name");
                 String asset = apkAsset(best.getJSONArray("assets"));
-                return () -> new AlertDialog.Builder(activity)
+                return () -> {
+                    UpdateChecks.manualResult(activity,tag);
+                    new AlertDialog.Builder(activity)
                         .setMessage(String.format(label(activity, "available"), tag)+"\n\n"+SetupStrings.get(activity,"reopen"))
                         .setPositiveButton(label(activity,"install"),(dialog, which)->install(activity,asset,tag))
                         .setNegativeButton(Strings.get(activity,"cancel"),null).show();
+                };
             }
-            return () -> message(activity, "current");
+            return () -> {
+                UpdateChecks.manualResult(activity,null);
+                message(activity, "current");
+            };
         });
     }
 

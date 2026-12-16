@@ -51,7 +51,8 @@ public final class RootAreasActivity extends Activity {
  private LinearLayout lightRows;
  private LinearLayout mainPanel,lightsPanel;
  private int mainStatusIndex;
- private TextView updateBanner;
+ private boolean notificationModule,launchPending,offerPending,foreground;
+ private String installedVersion="";
  private ScrollView screen;
  private Button lightsEntry;
  private int focusedAction=2;
@@ -81,6 +82,7 @@ public final class RootAreasActivity extends Activity {
   Diagnostics.init(this);
   try{
    android.content.pm.PackageInfo app=getPackageManager().getPackageInfo(getPackageName(),0);
+   installedVersion=app.versionName;
    Diagnostics.event("app","app.open","version="+app.versionName+" api="+android.os.Build.VERSION.SDK_INT);
   }catch(android.content.pm.PackageManager.NameNotFoundException ignored){}
   AirCapability.updateHelper(this);
@@ -95,11 +97,6 @@ public final class RootAreasActivity extends Activity {
   TextView heading=new TextView(this);
   heading.setText("Ambilight + Hue · "+DirectText.get(this,"title"));
   heading.setTextColor(Color.WHITE);heading.setTextSize(26);layout.addView(heading);
-  updateBanner=new TextView(this);
-  updateBanner.setTextColor(UiColors.YELLOW);
-  updateBanner.setGravity(Gravity.CENTER);
-  updateBanner.setVisibility(android.view.View.GONE);
-  layout.addView(updateBanner);
   airSettings=new Button(this);
   airSettings.setText(DirectText.get(this,"air_setup"));
   MenuStyle.apply(airSettings);
@@ -288,8 +285,9 @@ public final class RootAreasActivity extends Activity {
    }
   });
   refreshProfiles();refreshBridgePicker();loadAreas();restoreMainFocus();
-  UpdateChecks.reconcile(this);
-  if(state==null&&UpdateChecks.OPEN_UPDATE.equals(getIntent().getAction()))AppUpdates.check(this);
+  notificationModule=UpdateChecks.reconcile(this);
+  if(state==null)handleLaunch(getIntent());
+  else offerPending=state.getBoolean("offer_update");
   if(android.os.Build.VERSION.SDK_INT<29&&state==null&&
       checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)!=android.content.pm.PackageManager.PERMISSION_GRANTED&&
       !getSharedPreferences("diagnostics_downloads",0).getBoolean("asked",false)){
@@ -299,6 +297,34 @@ public final class RootAreasActivity extends Activity {
        .setPositiveButton(android.R.string.ok,(d,w)->requestPermissions(new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE},730)).show();
   }
 
+ }
+ boolean hasNotificationModule(){return notificationModule;}
+ String installedVersion(){return installedVersion;}
+ void refreshUpdateHint(){footer.setUpdateHint(UpdateChecks.banner(this));}
+ private void handleLaunch(Intent intent){
+  launchPending=Intent.ACTION_MAIN.equals(intent.getAction())&&
+      (intent.hasCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)||intent.hasCategory(Intent.CATEGORY_LAUNCHER));
+  offerPending=false;
+  if(UpdateChecks.OPEN_UPDATE.equals(intent.getAction()))AppUpdates.check(this);
+ }
+ @Override protected void onNewIntent(Intent intent){
+  super.onNewIntent(intent);
+  setIntent(intent);
+  handleLaunch(intent);
+ }
+ private void updateLaunchNotice(){
+  if(!foreground||showingRecovery||isFinishing()||isDestroyed()||!hasWindowFocus()||
+      mainPanel.getParent()!=screen)return;
+  if(launchPending){
+   launchPending=false;
+   offerPending=!notificationModule;
+   UpdateChecks.onLaunch(this);
+  }
+  if(offerPending&&!UpdateChecks.waitingForCheck()){
+   offerPending=false;
+   refreshUpdateHint();
+   UpdateChecks.offer(this);
+  }
  }
  @Override public void onRequestPermissionsResult(int code,String[] names,int[] results){
   super.onRequestPermissionsResult(code,names,results);
@@ -332,7 +358,7 @@ public final class RootAreasActivity extends Activity {
    switch(item){
     case 0:openNative(false);break;
     case 1:openNative(true);break;
-    case 2:AppUpdates.showOptions(this,false);break;
+    case 2:offerPending=false;AppUpdates.showOptions(this,false);break;
     case 3:if(!directBusy())startActivityForResult(new Intent(this,BackupActivity.class),411);break;
     case 4:new android.app.AlertDialog.Builder(this).setMessage(FeatureStrings.get(this,"identity")).setPositiveButton(android.R.string.ok,null).show();break;
     case 5:showSourceOptions();break;
@@ -596,9 +622,8 @@ public final class RootAreasActivity extends Activity {
   String summary=nativeSyncOn?nativeSummary:sourceLabel+"\n"+DirectText.get(this,"direct_status")+": "+(running?"✓ "+DirectText.get(this,"direct_running"):"✕ "+DirectText.get(this,"direct_stopped"));
   String areaName=RootSyncService.activeAreaName();
   if(running&&!areaName.isEmpty())summary+="\n"+DirectText.get(this,"subset_area")+" "+areaName;
-  String notice=UpdateChecks.banner(this);
-  if(!notice.contentEquals(updateBanner.getText()))updateBanner.setText(notice);
-  updateBanner.setVisibility(notice.isEmpty()?android.view.View.GONE:android.view.View.VISIBLE);
+  if(footer!=null)refreshUpdateHint();
+  updateLaunchNotice();
   setupStatus.setText(UiColors.marks(summary));
   if(mainPanel.getParent()==screen){
    if(!bridgePaired&&status.getText().length()==0)status.setText(DirectText.get(this,"bridge_manage"));
@@ -682,13 +707,16 @@ public final class RootAreasActivity extends Activity {
    showingRecovery=true;startActivity(new Intent(this,RootRecoveryActivity.class));return;
   }
   showingRecovery=false;
+  foreground=true;
   if(!directBusy()&&bridgePicker!=null){String mac=DirectBridgeProfiles.current(this).getString("mac","");boolean changed=bridgeProfiles.isEmpty()||!bridgeProfiles.get(0).mac.equals(mac);refreshProfiles();if(changed)loadAreas();}stateHandler.removeCallbacks(stateRefresh);stateHandler.post(stateRefresh);stateHandler.removeCallbacks(nativeStatusRefresh);stateHandler.post(nativeStatusRefresh);restoreMainFocus();}
  @Override public void onWindowFocusChanged(boolean focused){
   super.onWindowFocusChanged(focused);
   if(focused&&airActivation!=null)airActivation.onWindowFocus();
+  if(focused)updateLaunchNotice();
  }
- @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);state.putInt("focused_action",focusedAction);state.putString("update_asset",pendingUpdateAsset);state.putString("update_tag",pendingUpdateTag);}
+ @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);state.putBoolean("offer_update",offerPending);state.putInt("focused_action",focusedAction);state.putString("update_asset",pendingUpdateAsset);state.putString("update_tag",pendingUpdateTag);}
  @Override protected void onPause(){
+  foreground=false;
   if(airActivation!=null)airActivation.onPause();
   else acceptAirActivation=false;
   stateHandler.removeCallbacks(stateRefresh);

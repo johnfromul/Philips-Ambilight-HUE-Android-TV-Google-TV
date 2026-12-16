@@ -11,7 +11,10 @@ public final class UpdateCheckJob extends JobService {
     private final Handler main = new Handler(Looper.getMainLooper());
     private Thread worker;
     @Override public boolean onStartJob(JobParameters params) {
-        if(UpdateChecks.days(this)==0)return false;
+        if(!UpdateChecks.scheduled(this)){
+            UpdateChecks.reconcile(this);
+            return false;
+        }
         Context c=AppLanguage.wrap(this);
         worker=new Thread(()->{
             String tag=null;
@@ -30,9 +33,10 @@ public final class UpdateCheckJob extends JobService {
             main.post(()->{
                 if(worker!=current)return;
                 worker=null;
+                if(!UpdateChecks.scheduled(c)){jobFinished(params,false);return;}
                 UpdateChecks.record(c,result,failed);
                 try {
-                    if(result!=null && UpdateChecks.days(c)>0 &&
+                    if(result!=null &&
                             UpdateVersion.eligible(result,UpdateVersion.preview(result),UpdateChecks.includeBeta(c,UpdateChecks.version(c))))
                         UpdateChecks.notifyIfNew(c,result);
                 } catch(Exception e){android.util.Log.w("HueUpdateCheck","Notification failed",e);}
@@ -46,6 +50,6 @@ public final class UpdateCheckJob extends JobService {
     @Override public boolean onStopJob(JobParameters params) {
         if(worker!=null)worker.interrupt();
         worker=null;
-        return UpdateChecks.days(this)>0;
+        return UpdateChecks.scheduled(this);
     }
 }

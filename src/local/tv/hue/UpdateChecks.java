@@ -16,6 +16,7 @@ import android.os.Build;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.LinearLayout;
+import java.time.LocalDate;
 import java.util.concurrent.TimeUnit;
 
 final class UpdateChecks {
@@ -24,9 +25,108 @@ final class UpdateChecks {
     private static final int JOB = 31532, NOTICE = 31533;
     private static final int[] DAYS = {0, 1, 7, 30};
     private static final String[] PERIOD_LABELS = {"off", "daily", "weekly", "monthly"};
+    private static final String OVERLAY = "dev.johnfromul.ambilight.notifications.overlay";
+    private static final String CUSTOMIZER = "org.droidtv.leanbackcustomizer";
+    private static int generation;
+    private static boolean checking;
 
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences(CHANNEL, 0); }
-    static int days(Context c) { return prefs(c).getInt("days", 0); }
+    private static int days(Context c) { return prefs(c).getInt("days", 0); }
+    private static boolean launchEnabled(Context c) {
+        // Keep an explicit Off from test36. An unset schedule used to default to Off.
+        return prefs(c).getBoolean("onLaunch", !prefs(c).contains("days") || days(c)>0);
+    }
+
+    // Magisk mounts this resource-only APK. Check the actual resource selected
+    // by Android too, since the overlay can be installed but still disabled.
+    static boolean moduleActive(Context c) {
+        if (Build.VERSION.SDK_INT < 34) return false;
+        try {
+            PackageManager pm=c.getPackageManager();
+            android.content.pm.ApplicationInfo overlay=pm.getApplicationInfo(OVERLAY,0);
+            if ((overlay.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM)==0) return false;
+            android.content.res.Resources res=pm.getResourcesForApplication(CUSTOMIZER);
+            int id=res.getIdentifier("configuration","raw",CUSTOMIZER);
+            if(id==0)return false;
+            // Fingerprint verified by the v1 Magisk installer after adding local.tv.hue.
+            java.security.MessageDigest hash=java.security.MessageDigest.getInstance("SHA-256");
+            try(java.io.InputStream in=res.openRawResource(id)){
+                byte[] buffer=new byte[4096];
+                for(int n;(n=in.read(buffer))!=-1;)hash.update(buffer,0,n);
+            }
+            return new java.math.BigInteger(1,hash.digest()).toString(16).equals(
+                    "7990a4da6ced374efadd91dd0f6be07431a3a88cf185f097374a6a401fcecd07");
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    static boolean scheduled(Context c) { return days(c)>0 && moduleActive(c); }
+
+    static void cancelLaunchCheck(){
+        generation++;
+        checking=false;
+    }
+
+    static void manualResult(RootAreasActivity activity,String tag){
+        prefs(activity).edit().putString("available",tag==null?"":tag)
+                .putString("prompted",tag==null?"":tag).apply();
+        activity.refreshUpdateHint();
+    }
+
+    // Called on the main thread only. Reserve the day before dispatch so two
+    // launcher intents, process recreation and network errors cannot repeat it.
+    static void onLaunch(RootAreasActivity activity){
+        Context c=activity.getApplicationContext();
+        SharedPreferences p=prefs(c);
+        LocalDate today=LocalDate.now();
+        if(checking || !LaunchUpdates.due(launchEnabled(c),activity.hasNotificationModule(),
+                p.getString("launchDay",""),today))return;
+        p.edit().putString("launchDay",today.toString()).apply();
+        int request=++generation;
+        checking=true;
+        new Thread(()->{
+            String tag=null;
+            boolean failed=false;
+            try {
+                String version=version(c);
+                org.json.JSONObject release=AppUpdates.findRelease(version,includeBeta(c,version));
+                if(release!=null)tag=release.getString("tag_name");
+            } catch(Exception error){
+                failed=true;
+                android.util.Log.w("HueUpdateCheck","Launch check failed",error);
+            }
+            String result=tag;
+            boolean error=failed;
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(()->{
+                if(request!=generation)return;
+                checking=false;
+                record(c,result,error);
+                android.util.Log.i("HueUpdateCheck",error?"Launch check failed":
+                        result==null?"Up to date":"Available "+result);
+            });
+        },"hue-launch-update").start();
+    }
+
+    static boolean waitingForCheck(){return checking;}
+
+    static void offer(RootAreasActivity activity){
+        if(!launchEnabled(activity) || activity.hasNotificationModule())return;
+        String tag=available(activity);
+        SharedPreferences p=prefs(activity);
+        if(!LaunchUpdates.shouldPrompt(tag,p.getString("prompted","")))return;
+        AlertDialog dialog=new AlertDialog.Builder(activity)
+                .setTitle(AppUpdates.label(activity,"found")).setMessage("Ambilight + Hue · "+tag)
+                .setNegativeButton(AppUpdates.label(activity,"later"),null)
+                .setPositiveButton(AppUpdates.label(activity,"update"),(d,w)->AppUpdates.showOptions(activity,false))
+                .show();
+        MenuStyle.apply(dialog.getButton(AlertDialog.BUTTON_NEGATIVE));
+        Button update=dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        MenuStyle.apply(update);
+        update.setFocusableInTouchMode(true);
+        update.requestFocus();
+        p.edit().putString("prompted",tag).apply();
+    }
     static boolean includeBeta(Context c, String version) {
         return prefs(c).getBoolean("beta", UpdateVersion.preview(version));
     }
@@ -35,6 +135,35 @@ final class UpdateChecks {
     }
 
     static void addOptions(RootAreasActivity activity, LinearLayout options) {
+        if (activity.hasNotificationModule()) addFrequency(activity,options);
+        else {
+            CheckBox onLaunch=new CheckBox(activity);
+            onLaunch.setText(AppUpdates.label(activity,"at_launch"));
+            onLaunch.setChecked(launchEnabled(activity));
+            options.addView(onLaunch);
+            onLaunch.setOnCheckedChangeListener((button, checked)->{
+                prefs(activity).edit().putBoolean("onLaunch",checked).apply();
+                if (!checked) cancelLaunchCheck();
+            });
+        }
+        CheckBox beta=new CheckBox(activity);
+        beta.setText(AppUpdates.label(activity,"include_beta"));
+        try { beta.setChecked(includeBeta(activity,version(activity))); }
+        catch (PackageManager.NameNotFoundException e) { throw new IllegalStateException(e); }
+        options.addView(beta);
+        beta.setOnCheckedChangeListener((button, checked)->{
+            cancelLaunchCheck();
+            prefs(activity).edit().putBoolean("beta",checked).apply();
+            if (!checked && UpdateVersion.preview(prefs(activity).getString("notified",""))) clearNotice(activity);
+            activity.refreshUpdateHint();
+        });
+        Button details=new Button(activity);
+        details.setText(AppUpdates.label(activity,"diagnostics"));
+        details.setOnClickListener(v->showDiagnostics(activity));
+        options.addView(details);
+    }
+
+    private static void addFrequency(RootAreasActivity activity, LinearLayout options) {
         Button frequency = new Button(activity);
         options.addView(frequency);
         String[] labels = new String[DAYS.length];
@@ -61,19 +190,6 @@ final class UpdateChecks {
                             activity.requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 432);
                     }
                 }).show());
-        CheckBox beta=new CheckBox(activity);
-        beta.setText(AppUpdates.label(activity,"include_beta"));
-        try { beta.setChecked(includeBeta(activity,version(activity))); }
-        catch (PackageManager.NameNotFoundException e) { throw new IllegalStateException(e); }
-        options.addView(beta);
-        beta.setOnCheckedChangeListener((button, checked)->{
-            prefs(activity).edit().putBoolean("beta",checked).apply();
-            if (!checked && UpdateVersion.preview(prefs(activity).getString("notified",""))) clearNotice(activity);
-        });
-        Button details=new Button(activity);
-        details.setText(AppUpdates.label(activity,"diagnostics"));
-        details.setOnClickListener(v->showDiagnostics(activity));
-        options.addView(details);
     }
 
     private static boolean allowed(Context c){
@@ -91,27 +207,34 @@ final class UpdateChecks {
     static void record(Context c,String tag,boolean failed){
         SharedPreferences.Editor edit=prefs(c).edit().putLong("checkedAt",System.currentTimeMillis())
                 .putString("result",failed?"failed":tag==null?"none_found":"found");
-        if(!failed)edit.putString("available",tag==null?"":tag);
+        if(!failed)edit.putString("available",tag==null?"":tag).putString("lastAutoTag",tag==null?"":tag);
         edit.apply();
     }
 
-    static String banner(Context c){
+    private static String available(RootAreasActivity c){
         String tag=prefs(c).getString("available","");
-        if(tag.isEmpty()||days(c)==0)return "";
-        try{
-            String installed=version(c);
-            if(UpdateVersion.eligible(tag,UpdateVersion.preview(tag),includeBeta(c,installed))
-                    && UpdateVersion.compare(tag,installed)>0)return AppUpdates.label(c,"found")+": "+tag;
-        }catch(PackageManager.NameNotFoundException ignored){}
-        return "";
+        if(tag.isEmpty())return "";
+        String installed=c.installedVersion();
+        return !installed.isEmpty() && LaunchUpdates.newer(tag,installed,includeBeta(c,installed))?tag:"";
+    }
+
+    static String banner(RootAreasActivity c){
+        String tag=available(c);
+        return tag.isEmpty()?"":AppUpdates.label(c,"found")+" · "+tag;
     }
 
     private static void showDiagnostics(RootAreasActivity c){
         SharedPreferences p=prefs(c);
         String result=p.getString("result","");
         String summary=AppUpdates.label(c,"last_auto")+": "+stamp(p.getLong("checkedAt",0))
-                +(result.isEmpty()?"":"\n"+AppUpdates.label(c,result)+("found".equals(result)?": "+p.getString("available",""):""))
-                +"\n\n"+AppUpdates.label(c,"notifications")+": "+AppUpdates.label(c,allowed(c)?"enabled":"blocked")
+                +(result.isEmpty()?"":"\n"+AppUpdates.label(c,result)+("found".equals(result)?": "+p.getString("lastAutoTag",p.getString("available","")):""));
+        if(!c.hasNotificationModule()){
+            AlertDialog info=new AlertDialog.Builder(c).setTitle(AppUpdates.label(c,"diagnostics"))
+                    .setMessage(summary).setNegativeButton(Strings.get(c,"back"),null).show();
+            MenuStyle.apply(info.getButton(AlertDialog.BUTTON_NEGATIVE));
+            return;
+        }
+        summary+="\n\n"+AppUpdates.label(c,"notifications")+": "+AppUpdates.label(c,allowed(c)?"enabled":"blocked")
                 +"\n"+AppUpdates.label(c,"last_post")+": "+stamp(p.getLong("postedAt",0))+" "+p.getString("postedTag","");
         AlertDialog dialog=new AlertDialog.Builder(c).setTitle(AppUpdates.label(c,"diagnostics")).setMessage(summary)
                 .setNegativeButton(Strings.get(c,"back"),null)
@@ -134,11 +257,17 @@ final class UpdateChecks {
         return 0;
     }
 
-    static void reconcile(Context c) {
-        schedule(c, days(c));
+    static boolean reconcile(Context c) {
+        boolean module=moduleActive(c);
+        schedule(c, module?days(c):0);
+        if(!module){
+            clearNotice(c);
+            c.getSystemService(NotificationManager.class).cancel(NOTICE+1);
+        }
         String last=prefs(c).getString("notified","");
         try { if(!last.isEmpty() && UpdateVersion.compare(last,version(c))<=0) clearNotice(c); }
         catch(PackageManager.NameNotFoundException e){throw new IllegalStateException(e);}
+        return module;
     }
 
     private static boolean schedule(Context c,int days) {

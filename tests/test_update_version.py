@@ -38,3 +38,34 @@ class UpdateHarness {
 }''')
             subprocess.run(['javac', '-d', work, str(source), str(harness)], check=True)
             subprocess.run(['java', '-cp', work, 'local.tv.hue.UpdateHarness'], check=True)
+
+    def test_calendar_day_and_update_notice(self):
+        source = Path(__file__).resolve().parents[1] / 'src/local/tv/hue'
+        with tempfile.TemporaryDirectory() as work:
+            harness = Path(work) / 'LaunchHarness.java'
+            harness.write_text('''package local.tv.hue;
+import java.time.LocalDate;
+class LaunchHarness {
+    public static void main(String[] args) {
+        LocalDate today = LocalDate.of(2026,12,31);
+        assert LaunchUpdates.due(true,false,"",today);
+        assert !LaunchUpdates.due(true,false,today.toString(),today);
+        assert LaunchUpdates.due(true,false,today.toString(),today.plusDays(1));
+        assert !LaunchUpdates.due(false,false,"",today);
+        assert !LaunchUpdates.due(true,true,"",today);
+        String old = "1.15-test36", tag = "v1.15-test37";
+        assert LaunchUpdates.newer(tag,old,true);
+        assert !LaunchUpdates.newer(tag,old,false);
+        assert LaunchUpdates.newer("v1.15",old,false);
+        assert !LaunchUpdates.newer(tag,"1.15-test37",true);
+        assert !LaunchUpdates.newer(tag,"1.15-test38",true);
+        assert !LaunchUpdates.newer("hue-notifications-v1.0.0",old,true);
+        assert LaunchUpdates.shouldPrompt(tag,"");
+        assert !LaunchUpdates.shouldPrompt(tag,tag);
+        assert !LaunchUpdates.shouldPrompt("",tag);
+        assert LaunchUpdates.shouldPrompt("v1.15-test38",tag);
+    }
+}''')
+            subprocess.run(['javac','-d',work,str(source/'LaunchUpdates.java'),
+                            str(source/'UpdateVersion.java'),str(harness)],check=True)
+            subprocess.run(['java','-ea','-cp',work,'local.tv.hue.LaunchHarness'],check=True)

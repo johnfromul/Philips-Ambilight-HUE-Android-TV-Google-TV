@@ -6,14 +6,18 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 final class MainMenuFooter extends LinearLayout {
- private final TextView deviceDetails;
+ private final TextView deviceDetails,credits;
+ private final String versionLine;
+ private String lastHint;
  private final String deviceFirmware,deviceModel,deviceUnavailable;
 
  MainMenuFooter(Context context){
   super(context);
   String lang=getResources().getConfiguration().locale.getLanguage();
   String version="";try{version=context.getPackageManager().getPackageInfo(context.getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){}
-  TextView credits=new TextView(context);credits.setText("v"+version+"\norfin22 (fromul)\nToengel (https://toengel.net/philipsblog)");
+  versionLine="v"+version;
+  credits=new TextView(context);
+  setUpdateHint("");
   credits.setTextColor(Color.LTGRAY);credits.setTextSize(12);credits.setGravity(android.view.Gravity.START);credits.setPadding(24,4,24,12);
   setBaselineAligned(false);setOrientation(HORIZONTAL);setGravity(android.view.Gravity.BOTTOM);
   addView(credits,new LinearLayout.LayoutParams(0,-2,1));
@@ -28,6 +32,17 @@ final class MainMenuFooter extends LinearLayout {
   TextView device=deviceDetails=new TextView(context);device.setTextColor(Color.LTGRAY);device.setTextSize(12);device.setGravity(android.view.Gravity.END);device.setPadding(24,4,24,12);
   refreshDeviceDetails();
   addView(device,new LinearLayout.LayoutParams(0,-2,1));
+ }
+ void setUpdateHint(String hint){
+  if(hint.equals(lastHint))return;
+  lastHint=hint;
+  android.text.SpannableStringBuilder lines=new android.text.SpannableStringBuilder(versionLine);
+  if(!hint.isEmpty()){
+   lines.append("   ");
+   lines.append(hint,new android.text.style.ForegroundColorSpan(UiColors.YELLOW),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+  }
+  lines.append("\norfin22 (fromul)\nToengel (https://toengel.net/philipsblog)");
+  credits.setText(lines);
  }
  void refreshDeviceDetails(){
   if(deviceDetails==null)return;

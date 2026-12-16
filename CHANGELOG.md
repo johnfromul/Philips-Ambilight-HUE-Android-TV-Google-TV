@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15-test37 (development preview)
+
+Added once-daily checks on manual launch, a prompt for each new version and a yellow update hint in the footer. The active Google TV notifications module retains interval scheduling. See the [release notes](docs/RELEASE-1.15-test37.md).
+
 ## Google TV notifications 1.0.0 (optional Magisk module)
 
 Separate [module release](google-tv-notifications/README.md) for compatible Philips Android 14 TVs. Includes [read-only diagnostics for stock TVs](google-tv-notifications/STOCK-TV.md). App versions and update channels are unchanged.
