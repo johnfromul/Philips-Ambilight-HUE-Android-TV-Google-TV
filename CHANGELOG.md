@@ -1,5 +1,9 @@
 # Changelog
 
+## Google TV notifications 1.0.0 (optional Magisk module)
+
+Separate [module release](google-tv-notifications/README.md) for compatible Philips Android 14 TVs. Includes [read-only diagnostics for stock TVs](google-tv-notifications/STOCK-TV.md). App versions and update channels are unchanged.
+
 ## 1.15-test36 (development preview)
 
 Reordered lamp controls, preview locking and concurrent brightness requests, slider navigation, update diagnostics and JointSpace retries. See the [release notes](docs/RELEASE-1.15-test36.md).

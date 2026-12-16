@@ -17,6 +17,12 @@ Ambilight + Hue setup and control for compatible **Philips TPM231WW TVs running 
 
 This preview adds update diagnostics, coordinated lamp previews and automatic retries after JointSpace disconnects. The stable setup instructions below apply to version 1.12.
 
+### Google TV update notifications
+
+Use **Advanced settings → Check for updates → Update diagnostics → Test notification** in test36 to check delivery. [Check a TV without root](google-tv-notifications/STOCK-TV.md) if the Google TV dashboard stays empty.
+
+For compatible rooted Philips TVs, the optional [Google TV notifications Magisk module 1.0.0](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/releases/tag/hue-notifications-v1.0.0) adds the app to the Philips notification list. Read the [compatibility checks, test scope and removal instructions](google-tv-notifications/README.md) before installing.
+
 > **Live TV channel scrolling with Accessibility enabled**
 >
 > The Philips DVB-S2 channel list could scroll by itself on the tested OLED909 while the Accessibility helper was enabled. Since the 1.14y test build, normal Direct Sync can enable Air with the helper off. The 1.14z preview also introduced QR-based TV pairing without Accessibility. The helper is optional for remote-control assistance in the Philips Air wizard.

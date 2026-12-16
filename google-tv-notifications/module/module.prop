@@ -1,0 +1,6 @@
+id=ambilight_hue_notifications
+name=Ambilight + Hue • Google TV notifications
+version=1.0.0
+versionCode=1
+author=johnfromul
+description=Adds local.tv.hue to the Philips Google TV notification list for user 0. Requires matching Philips Android 14 firmware and two manual reboots. No Zygisk required.
