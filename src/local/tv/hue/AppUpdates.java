@@ -31,7 +31,7 @@ final class AppUpdates {
     static String label(Context activity, String key) {
         String[] values;
         switch (key) {
-            case "at_launch": values = new String[]{"Při spuštění kontrolovat aktualizace jednou denně", "Check for updates on launch once a day", "Beim Start einmal täglich nach Updates suchen", "Vérifier les mises à jour au lancement une fois par jour", "Buscar actualizaciones al abrir la aplicación una vez al día", "Sprawdzaj aktualizacje przy uruchomieniu raz dziennie"}; break;
+            case "at_launch": values = new String[]{"Při spuštění aplikace kontrolovat aktualizace jednou denně", "Check for updates once a day when opening the app", "Beim App-Start einmal täglich nach Updates suchen", "Rechercher les mises à jour une fois par jour à l’ouverture de l’application", "Buscar actualizaciones al abrir la aplicación una vez al día", "Sprawdzaj aktualizacje raz dziennie przy uruchamianiu aplikacji"}; break;
             case "update": values = new String[]{"Aktualizovat", "Update", "Aktualisieren", "Mettre à jour", "Actualizar", "Aktualizuj"}; break;
             case "later": values = new String[]{"Později", "Later", "Später", "Plus tard", "Más tarde", "Później"}; break;
             case "diagnostics": values = new String[]{"Diagnostika aktualizací", "Update diagnostics", "Update-Diagnose", "Diagnostic des mises à jour", "Diagnóstico de actualizaciones", "Diagnostyka aktualizacji"}; break;

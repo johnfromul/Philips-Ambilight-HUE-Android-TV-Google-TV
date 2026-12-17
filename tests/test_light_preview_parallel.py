@@ -5,31 +5,53 @@ import unittest
 
 
 class PreviewWrites(unittest.TestCase):
-    def test_wait_for_slow_light_even_if_another_fails(self):
-        code = (Path(__file__).resolve().parents[1] / "src/local/tv/hue/HueLightPreview.java").read_text()
-        block = code[code.index("    ExecutorService pool="):code.index("   Thread.sleep(1000)")].rstrip()
-        java = """import java.util.*;
+    def test_preview_phases_and_partial_failure(self):
+        batch = Path(__file__).resolve().parents[1] / "src/local/tv/hue/PreviewBatch.java"
+        java = """package local.tv.hue;
+import java.util.*;
 import java.util.concurrent.*;
+import java.io.IOException;
+
 class Preview {
- static CountDownLatch both=new CountDownLatch(2);
- static volatile boolean finished;
- static void white(Object api,String id,double percent)throws Exception{
-  both.countDown();
-  if(!both.await(2,TimeUnit.SECONDS))throw new AssertionError("sequential writes");
-  if(id.equals("A"))throw new java.io.IOException();
-  Thread.sleep(80);
-  finished=true;
- }
- public static void main(String[] args){
-  Map<Integer,Double> levels=Map.of(1,50.0,2,80.0);
-  Map<Integer,String> snapshots=Map.of(1,"A",2,"B");
-  Object api=new Object();
-  try{
-   if(true){
-""" + block + """
-   throw new AssertionError("error ignored");
-  }catch(CompletionException ex){
-   if(!(ex.getCause() instanceof java.io.IOException)||!finished)throw new AssertionError(ex);
+ static void check(boolean ok){if(!ok)throw new AssertionError();}
+ public static void main(String[] args)throws Exception{
+  try(PreviewBatch batch=new PreviewBatch()){
+   Set<Integer> ids=Set.of(1,3);
+   Set<Integer> off=ConcurrentHashMap.newKeySet(),white=ConcurrentHashMap.newKeySet();
+   List<Integer> waits=new ArrayList<>();
+   batch.pulse(ids,false,off::add,id->{
+    check(off.equals(ids)&&waits.equals(List.of(1000)));
+    white.add(id);
+   },ms->{
+    check(off.equals(ids));
+    if(!waits.isEmpty())check(white.equals(ids));
+    waits.add(ms);
+   });
+   check(waits.equals(List.of(1000,1000)));
+   waits.clear();
+   batch.pulse(Set.of(1),true,id->{},id->{},waits::add);
+   check(waits.equals(List.of(500,1000)));
+   waits.clear();
+   batch.pulse(Set.of(1),false,id->{},id->{},waits::add);
+   check(waits.equals(List.of(1000,1000)));
+
+   CountDownLatch both=new CountDownLatch(2);
+   Set<Integer> finished=ConcurrentHashMap.newKeySet();
+   try{
+    batch.pulse(ids,false,id->{},id->{
+     both.countDown();
+     check(both.await(2,TimeUnit.SECONDS));
+     if(id==1)throw new IOException("simulated failure");
+     Thread.sleep(80);
+     finished.add(id);
+    },ms->{});
+    throw new AssertionError("error ignored");
+   }catch(IOException expected){
+    check(finished.equals(Set.of(3)));
+   }
+   Set<Integer> restored=ConcurrentHashMap.newKeySet();
+   batch.each(ids,restored::add);
+   check(restored.equals(ids));
   }
  }
 }
@@ -37,4 +59,5 @@ class Preview {
         with tempfile.TemporaryDirectory() as work:
             source = Path(work) / 'Preview.java'
             source.write_text(java)
-            subprocess.run(['java', str(source)], timeout=15, check=True)
+            subprocess.run(['javac', '-d', work, str(batch), str(source)], timeout=15, check=True)
+            subprocess.run(['java', '-cp', work, 'local.tv.hue.Preview'], timeout=15, check=True)

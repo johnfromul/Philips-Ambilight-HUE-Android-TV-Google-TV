@@ -28,35 +28,67 @@ class Retry { static class Power {
  """ + part(source, 'static final class Disconnected', 'static final String MARKER') + """
  }
  static class AmbilightAirSource {static class Unavailable extends Exception {}}
+ static class HueEntertainmentSession {static class Disconnected extends IOException {}}
  static class ResultReceiver {}
  static class Diagnostics {static void event(String... s){} static void error(String a,String b,Exception e){}}
  static class RootRecovery {RootRecovery(Object o){} void run(){} static boolean pending(Object o){return false;}}
- static class UiStatus {static boolean paired(Object o){return true;}}
- static class JointSpace {static boolean useAir(Object o){return false;}}
- static class SystemClock {static long elapsedRealtime(){return 100;}}
+ static class TvApiClient {
+  Retry r; TvApiClient(Retry r){this.r=r;}
+  void limitOperationTime(int ms){}
+  String getPower(){return "native".equals(r.result)?"On":"Off";}
+  String getAmbilightPower(boolean retry)throws InterruptedException{return r.ms>=9000?"On":"Off";}
+ }
+ static class UiStatus {static boolean panelOff(){return false;} static String nativeActiveValue(){return "false";}static boolean paired(Object o){return true;}}
+ static class PhilipsStatus {static boolean candidate(Object o){return false;}}
+ static class DirectStatus {
+  String nativePower,ambilight;
+  static DirectStatus whileWaiting(Retry r,String id,boolean retry)throws Exception{
+    DirectStatus d=new DirectStatus(); TvApiClient t=new TvApiClient(r);
+    d.nativePower=t.getPower();d.ambilight=t.getAmbilightPower(retry);return d;
+  }
+ }
+ static class JointSpace {static boolean useAir(Object o){return ((Retry)o).air;}}
+ static class SystemClock {static long now=100; static long elapsedRealtime(){return now;}}
  boolean interactive(){return true;}
  boolean resumeRequested(Object o){return true;}
  void rememberResume(boolean b){}
  Object worker;
  String state,failureKey;
  int calls,ms,downUntil;
+ boolean air;
  String result;
  java.util.concurrent.atomic.AtomicBoolean stopRequested=new java.util.concurrent.atomic.AtomicBoolean();
  void waitForRetry(int delay)throws InterruptedException{
    ms+=delay;
    if("manual".equals(result))stopRequested.set(true);
  }
- """ + part(service,'private static final String AIR_FRAME_LOST','private Thread worker') + part(service,'private void runRequestedSession','new android.os.Handler(getMainLooper()).post(()->{worker=null;stopSelf();});') + """
+ """ + part(service,'private static final String BRIDGE_LOST','private Thread worker') + part(service,'private boolean awaitAmbilight','new android.os.Handler(getMainLooper()).post(()->{worker=null;stopSelf();});') + """
    }
  }
  String runSession(ResultReceiver activation,boolean reconnecting){
    calls++;
-   if(calls>26 || reconnecting!=(calls>1))throw new AssertionError();
+   if(calls>32)throw new AssertionError("unbounded retry");
+   if("lostArea".equals(result)||"otherOwner".equals(result)||"lostDtls".equals(result)){
+     if(reconnecting)throw new AssertionError("Wrong retry budget");
+     if(calls>1){stopRequested.set(true);return "done";}
+     runningSince=0;
+     if(!"lostDtls".equals(result))return "lostArea".equals(result)?BRIDGE_LOST:BRIDGE_BUSY;
+   }
+   if("stable".equals(result)||"flapping".equals(result)){
+     if(reconnecting)throw new AssertionError("Air budget");
+     runningSince=100;
+     SystemClock.now=runningSince+("stable".equals(result)?11000:9000);
+     if(calls==10)stopRequested.set(true);
+     return AIR_FRAME_LOST;
+   }
+   if(reconnecting!=(calls>1))throw new AssertionError();
    String stage=calls==1?"frame_stream":"native_sync";
    Exception e=new java.net.ConnectException("ECONNREFUSED");
    if(calls==1){
      runningSince=0;
-     if(!"bridge".equals(result))e=new DirectTvApiSource.Disconnected((IOException)e);
+     if(air)return "tv_status_unverified";
+     if("lostDtls".equals(result))e=new HueEntertainmentSession.Disconnected();
+     else if(!"bridge".equals(result))e=new DirectTvApiSource.Disconnected((IOException)e);
    }else if(ms>=downUntil){
      if("success".equals(result)){runningSince=100;stopRequested.set(true);}
      return result;
@@ -70,17 +102,36 @@ class Retry { static class Power {
    if(r.calls!=expected||("success".equals(reason)&&r.runningSince!=100)
      ||("timeout".equals(reason)&&!"error".equals(r.state)))throw new AssertionError(reason+" "+r.calls);
  }
+ static void assertLimits(){
+   if(airLimit(true,true)!=150000||airLimit(false,true)!=45000||airLimit(true,false)!=45000||airLimit(false,false)!=45000)throw new AssertionError("Air guard");
+   if(retryDelay(true,0)!=1000||retryDelay(true,1)!=2000||retryDelay(true,10)!=5000||retryDelay(false,0)!=5000)throw new AssertionError("retry interval");
+ }
  public static void main(String[] args)throws Exception{
+   assertLimits();
+   Retry a=new Retry();
+   if(!a.awaitAmbilight()||a.ms!=9000)throw new AssertionError();
+   for(String reason:new String[]{"manual","native"}){
+    Retry blocked=new Retry();blocked.result=reason;
+    if(blocked.awaitAmbilight()||blocked.ms!=3000)throw new AssertionError(reason);
+   }
    Power power=new Power();
-   if(!"Off".equals(power.getAmbilightPower()))throw new AssertionError();
+   try{power.getAmbilightPower();throw new AssertionError();}catch(SocketTimeoutException expected){}
    try{power.getAmbilightPower(true);throw new AssertionError();}catch(SocketTimeoutException expected){}
-   check("success",41000,10);
-   check("timeout",130000,25);
+   Retry air=new Retry();air.result="success";air.air=true;air.downUntil=14000;
+   air.runRequestedSession(false,null);
+   if(air.calls!=9||air.runningSince!=100)throw new AssertionError("Air recovery failed");
+   check("success",41000,16);
+   check("timeout",130000,31);
    check("manual",41000,1);
-   check("native_sync_enabled",10000,3);
-   check("ambilight_off",10000,3);
-   check("error_at_bridge_identity",10000,3);
+   check("native_sync_enabled",10000,7);
+   check("ambilight_off",10000,7);
+   check("error_at_bridge_identity",10000,7);
    check("bridge",0,1);
+   check("lostArea",0,2);
+   check("lostDtls",0,2);
+   check("otherOwner",0,1);
+   check("stable",0,10);
+   check("flapping",0,7);
  }
 }
 """

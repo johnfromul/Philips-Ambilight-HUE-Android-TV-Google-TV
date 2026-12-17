@@ -2,7 +2,7 @@
 
 Ambilight + Hue setup and control for compatible **Philips TPM231WW TVs running Android TV / Google TV**, with native Philips integration and experimental Direct Sync. **Titan OS is not supported.** The platform name and model year alone do not establish compatibility.
 
-[Download version 1.12](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/releases/tag/v1.12) · [Development preview 1.15-test37](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/releases/tag/v1.15-test37) · [Installation and pairing](docs/INSTALL.md) · [Technical notes](docs/TECHNICAL.md) · [Build from source](docs/BUILD.md)
+[Download version 1.12](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/releases/tag/v1.12) · [Development preview 1.15-test39](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/releases/tag/v1.15-test39) · [Installation and pairing](docs/INSTALL.md) · [Technical notes](docs/TECHNICAL.md) · [Build from source](docs/BUILD.md)
 
 ![Ambilight + Hue artwork](artwork/ambilight-hue-approved.png)
 
@@ -11,11 +11,11 @@ Ambilight + Hue setup and control for compatible **Philips TPM231WW TVs running 
 - **johnfromul** — project author
 - **Toengel** — co-author · [Toengel’s Philips blog](https://toengel.net/philipsblog) · [Support Toengel via PayPal](https://www.paypal.me/PhilipsToengel)
 
-## Development preview 1.15-test37
+## Development preview 1.15-test39
 
-[Download test37](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/releases/tag/v1.15-test37) · [Changes and upgrade instructions](docs/RELEASE-1.15-test37.md)
+[Download test39](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/releases/tag/v1.15-test39) · [Changes and upgrade instructions](docs/RELEASE-1.15-test39.md)
 
-On TVs without the active notification module, the app can check for updates the first time you open it each day. A new version gets one prompt and a yellow reminder beside the installed version. The stable setup instructions below apply to version 1.12.
+Test39 adds per-source smoothing, adaptive Music mode, recovery after a lost Hue stream and clearer light previews. The same APK supports normal use without root and optional Philips status checks on the tested OLED909 firmware. You can update directly from test37 with **Include beta releases** enabled. The stable setup instructions below apply to version 1.12.
 
 ### Google TV update notifications
 

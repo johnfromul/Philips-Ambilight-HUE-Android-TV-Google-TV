@@ -10,10 +10,14 @@ import java.util.List;
 
 /** Own CLIP + DTLS session; caller owns snapshot/restore and runs methods off the UI thread. */
 final class HueEntertainmentSession implements Closeable {
- private static final long MIN_FRAME_INTERVAL_NS=40000000L;
+ static final class Disconnected extends IOException {
+  Disconnected(IOException cause){super("Hue stream disconnected",cause);}
+ }
+ private final HueFrameClock clock=new HueFrameClock();
  private final String host,area;private final HueEntertainmentApi api;private final HueDtlsClient dtls;
  private EntertainmentAreaSelection verifiedSelection;
- private final EntertainmentLease lease;private byte[] key;private boolean started,closed;private int sequence;private long lastFrameNs;
+ private final EntertainmentLease lease;private byte[] key;private boolean started,closed;private int sequence;private long delivered;
+ long delivered(){return delivered;}
 
  HueEntertainmentSession(Context activity,String host,String appKey,String clientKeyHex,String bridgeId,String areaId){
   if(clientKeyHex==null||!clientKeyHex.matches("(?i)[0-9a-f]{32}"))throw new IllegalArgumentException("Invalid Entertainment key");
@@ -32,10 +36,10 @@ final class HueEntertainmentSession implements Closeable {
    api.applicationId(); // Confirm credentials before recording/claiming an area.
    // Source setup may wait for the user. Recheck Bridge membership before claiming the area.
    if(verifiedSelection==null||!verifiedSelection.matches(api.areaDetails(area)))throw new HueEntertainmentApi.SelectionUnavailable();
-   lease.start();started=true;lastFrameNs=0;sequence=0;
+   lease.start();started=true;delivered=0;sequence=0;
   } catch(Exception failure){try{close();}catch(Exception recovery){failure.addSuppressed(recovery);}throw failure;}
  }
- /** Return false for a deliberately dropped frame; never queue stale frames. */
+ /** Backpressure is limited to the remaining part of one frame interval. */
  synchronized boolean send(EntertainmentMapping.Entry[] mapping,int[][] pixels)throws Exception{
   return sendFrame(() -> HueStreamV2Frame.encode(area,sequence,EntertainmentMapping.channels(mapping,pixels)));
  }
@@ -47,8 +51,8 @@ final class HueEntertainmentSession implements Closeable {
  private interface Frame { byte[] encode(); }
  private boolean sendFrame(Frame frame)throws Exception{
   if(!started||closed)throw new IllegalStateException("Session is not running");
-  long now=System.nanoTime();if(lastFrameNs!=0&&now-lastFrameNs<MIN_FRAME_INTERVAL_NS)return false;
-  try{dtls.send(frame.encode());lastFrameNs=now;sequence=(sequence+1)&255;return true;}
+  clock.awaitSlot();
+  try{byte[] bytes=frame.encode();long start=System.nanoTime();try{dtls.send(bytes);}catch(IOException lost){throw new Disconnected(lost);}clock.sent(start);delivered++;sequence=(sequence+1)&255;return true;}
   catch(Exception failure){try{close();}catch(Exception recovery){failure.addSuppressed(recovery);}throw failure;}
  }
  @Override public synchronized void close()throws IOException{

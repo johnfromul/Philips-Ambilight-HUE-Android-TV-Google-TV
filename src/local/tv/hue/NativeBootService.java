@@ -5,8 +5,6 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.Service;
 import android.content.Intent;
-import android.database.Cursor;
-import android.net.Uri;
 import android.os.IBinder;
 import android.os.PowerManager;
 import android.os.SystemClock;
@@ -46,16 +44,6 @@ public final class NativeBootService extends Service {
       ||getSharedPreferences("native_setup_recovery",0).contains("snapshot");
  }
 
- private boolean configured(){
-  try(Cursor bridges=getContentResolver().query(Uri.withAppendedPath(NativeLink.BASE,"HueBridgeInfo"),
-       new String[]{"MacAddr"},null,null,null);
-      Cursor lights=getContentResolver().query(Uri.withAppendedPath(NativeLink.BASE,"HueLampsInfo"),
-       new String[]{"LampID"},"ConfigureStatus=?",new String[]{"1"},null)){
-   return bridges!=null&&bridges.moveToFirst()&&!bridges.isNull(0)&&!bridges.getString(0).isEmpty()
-       &&lights!=null&&lights.moveToFirst();
-  }
- }
-
  private void restoreNative()throws InterruptedException{
   String id=Diagnostics.id();
   long deadline=SystemClock.elapsedRealtime()+BOOT_WAIT_MS;
@@ -79,11 +67,13 @@ public final class NativeBootService extends Service {
       Diagnostics.event(id,"native.resume.skipped","reason=switch_off");
       return;
      }
-     if("On".equals(saved)&&configured()){
+     String mac=UiStatus.nativeMac(this);
+     if("On".equals(saved)&&!mac.isEmpty()&&NativeBridgeSelection.hasLamps(this)){
       tv.limitOperationTime(7000);
-      if("On".equals(tv.getAmbilightPower())){
+      if("On".equals(tv.getAmbilightPower())
+          &&NativeBridgeSelection.confirmed(this,mac,UiStatus.bridgeModel(this,mac))){
        tv.limitOperationTime(4000);
-       if(power.isInteractive()&&!blocked()&&"On".equals(tv.getPower())
+       if(power.isInteractive()&&!blocked()&&mac.equals(UiStatus.nativeMac(this))&&"On".equals(tv.getPower())
            &&!"true".equals(UiStatus.nativeActiveValue())){
         NativeLink.notifyService(this,true);
         Diagnostics.event(id,"native.resume.requested","");

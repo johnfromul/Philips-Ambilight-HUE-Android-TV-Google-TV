@@ -16,6 +16,10 @@ On October 24, an old saved TV IP caused EHOSTUNREACH. After fixing that address
 
 ## Native integration
 
+The development build checks the bridge selected by Philips separately from the Direct Sync selection. A paired BSB003 or BSB004 requires a live response from the optional native bridge module in the Philips service. The module probe runs under the regular app UID. It sends a package-scoped request with the bridge address, model, MAC, Bridge ID and certificate fingerprint. Pairing keys stay out of the request. The notification module is independent.
+
+The native menu refreshes this check while visible. Start, native setup and boot recovery check again. If the module does not confirm the Pro, use Direct Sync. Stopping native sync remains available. A normal V2 start needs no module. Switching the Philips configuration between paired bridges requires a separate confirmation while sync is off and leaves it off. A V2 with no compatible lamps can be selected, but cannot start sync.
+
 The OLED909 firmware contains `org.droidtv.alhuewizard`, although the regular settings menu does not expose the original Ambilight + Hue integration. The launcher delegates to the installed service; it does not embed a replacement synchronization engine.
 
 Version 1.8 sends an authenticated Digest request to `https://127.0.0.1:1926/6/HueLamp/power` with `{"power":"On"}` or `{"power":"Off"}`. Headers and body are sent in one socket write: separate writes reproduced HTTP 200 acknowledgements without applying the command on the tested TV. A GET verifies the saved value on a new TLS 1.2 connection with a fresh Digest challenge. Every connection validates the leaf certificate's SHA-256 fingerprint.
@@ -53,3 +57,27 @@ The original wizard did not reliably react to OK on selection checkboxes or Done
 ## 1.12 pairing flow and wait UI
 
 The setup menu prepares an explicit TV pairing intent and Accessibility permission. If no TV API credentials exist, saving light configuration requests/verifies the local Philips PIN authorization before native writes. Existing credentials are retained otherwise. Discovery and Bridge-button pairing share a 120-second monotonic-time budget and a one-second countdown; callbacks from a superseded discovery are ignored. Draft lamp selection/positions/brightness are private and scoped to the Bridge and the native configuration baseline. No native secrets are added to diagnostics.
+
+## 1.15-test39 · Optional root check
+
+Advanced settings → Root features shows two independent module checks under the app UID. A positive Pro result requires a compatible paired Pro selected in the Philips service and a fresh response for that profile. A V2 selection cannot establish Pro support. The Google TV notification check verifies the existing overlay resource. Neither check starts synchronization or changes the bridge.
+
+A short press on Check root access runs a single fixed UID check in a separate process. Hold OK for help. In Magisk 31.1 grant access to Ambilight + Hue (local.tv.hue) using Superuser → Grant Superuser. Older versions can display their own prompt. Only a successful exit and UID 0 produce a checkmark. The opt-in launch preference defaults to off and is cleared by settings reset. The result is checked again on return to the open dialog or on resume with automatic checking enabled. Disabling checks does not revoke a grant in Magisk. Ordinary paired Direct Sync works without a grant. To suppress repeated access messages in Magisk 31.1, select the app name under SuperUser and switch off Notifications for this app. Logging can stay enabled.
+
+## 1.15-test39 · Direct Sync with optional Philips status
+
+The new Direct Sync checkbox under Root features is independent of the launch check and off by default. It authorizes recurring read-only checks via su while the screen or service needs TV status. Disabling it leaves the Magisk grant unchanged. The preference is local and cleared by settings reset. The helper requires 65OLED909/12, incremental build 3000669, boot completion and the tested SHA-256 of the 32-bit settings interface. A separate process reads the service three times and accepts a stable, complete result only. It never loads TvSettingsManagerNative. On failure a paired TV uses JointSpace.
+
+Air supplies colours independently of JointSpace. To start without TV API credentials, select Air, complete the Air setup, enable the new option and grant the app root. The Hue Bridge still requires its own pairing and an Entertainment Area. Saved Air configuration (577) and the Air switch (575) do not prove reception. The source must receive fresh frames and the UI confirms ownership of the stream separately. An active native service or enabled native Hue switch (120) blocks Direct Sync. Ambilight (688) must be on. Style (689), AI override (1433) and music subtype (1464) are diagnostic values. Measured and processed data always require TV API pairing.
+
+If JointSpace times out, Air has 45 seconds to verify TV status again. The limit extends to 150 seconds only with explicit native inactivity, fresh colour data and recently confirmed Hue ownership. A confirmed conflict stops the session. A lost JointSpace connection in measured or processed mode triggers a retry after 1 second, then at 2-second intervals, then at 5-second intervals after ten failures. The limit is 30 JointSpace attempts. Other restarts have a six-attempt budget. A stable stream of at least ten seconds resets the budget. A manual stop cancels pending recovery.
+
+Direct Sync checks Entertainment ownership every five seconds. If the area is free, the app can reconnect. It stops sending if another owner takes over and preserves recovery state if cleanup cannot safely finish. If ownership cannot be verified for 15 seconds, it ends the stale session and attempts recovery.
+
+When the OLED909 panel is off, the Philips master switch can stay enabled even though the current style is Off. With TV pairing, the app also checks the style via JointSpace. A running stream tolerates an unavailable supplementary check. A session already waiting for Ambilight needs confirmation before resuming. Unpaired Air cannot use this extra check. When the saved native switch is Off but HueIsActive remains true for 15 seconds, the app enables another explicit stop request at the next refresh. It never forces the flag to false.
+
+### Direct Sync response tuning
+
+Direct Sync stores the smoothing time separately for Air (0.55 s), measured (0.75 s), processed (0.70 s) and adaptive music (0.20 s). Auto uses the actual JointSpace source. The old shared value migrates once to the selected source unless it equals the former default of 0.70 s. Older builds saved that value even when only editing lamp positions. Manual music mode works without root. With Philips status enabled, automatic music mode follows a fresh, enabled, non-AI Music style and falls back to the source profile when that reading expires. The music filter responds to RGB activity. It does not analyze audio.
+
+HueFrameClock waits out the remainder of a 40 ms interval on the single sender. A late frame starts a new interval. The service logs both successful ticks and dtls_sent. OLED909 reference tests with two lamps on Pro reached about 24.7 sends/s. Each profile can be adjusted independently from 0 to 2 seconds. Zero bypasses the app filter. The TV can still smooth Air. Explicit processed selection stays available with a warning if the probe sees only black while measured has colour. The read-only HAL colour benchmark remains separate.

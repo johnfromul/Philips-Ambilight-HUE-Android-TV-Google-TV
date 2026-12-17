@@ -1,4 +1,6 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.tv.hue" android:versionCode="113" android:versionName="1.15-test37">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.tv.hue" android:versionCode="115" android:versionName="1.15-test39">
+ <permission android:name="local.tv.hue.permission.NATIVE_BRIDGE_SELECTION" android:protectionLevel="signature"/>
+ <uses-permission android:name="local.tv.hue.permission.NATIVE_BRIDGE_SELECTION"/>
  <uses-permission android:name="android.permission.INTERNET"/>
  <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>

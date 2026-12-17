@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15-test39 (development preview)
+
+Includes internal test38. Added per-source and adaptive Music smoothing, Hue stream ownership checks, recovery after connection loss and optional read-only Philips status on OLED909. Improved previews, lamp names, native Bridge checks, stop handling and Magisk help. See the [release notes](docs/RELEASE-1.15-test39.md).
+
 ## 1.15-test37 (development preview)
 
 Added once-daily checks on manual launch, a prompt for each new version and a yellow update hint in the footer. The active Google TV notifications module retains interval scheduling. See the [release notes](docs/RELEASE-1.15-test37.md).

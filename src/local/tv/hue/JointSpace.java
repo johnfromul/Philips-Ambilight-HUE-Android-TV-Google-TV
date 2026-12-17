@@ -8,6 +8,7 @@ import org.json.JSONObject;
 /** A missing Air wizard is not evidence that the TV provides usable RGB frames. */
 final class JointSpace {
  private JointSpace(){}
+ static volatile boolean processedBlack;
  static boolean useAir(Context c){
   return AirCapability.available(c)&&c.getSharedPreferences("direct_tuning",0).getBoolean("use_air",true);
  }
@@ -89,6 +90,7 @@ final class JointSpace {
  static String choose(String mode,Sample measured,Sample processed){
   if("processed".equals(mode))return processed.usable()?"processed":null;
   if("measured".equals(mode))return measured.usable()?"measured":null;
+  if(measured.usable()&&measured.lit>0&&processed.lit==0)return "measured";
   if(MainMenuFooter.qm161() && measured.usable()) return "measured";
   // A static image or a black scene is valid. Prefer changing samples when available.
   if(processed.usable()&&(!measured.usable()||measured.changes==0&&processed.changes>0
@@ -111,6 +113,9 @@ final class JointSpace {
   String source=choose(selected(c),measured,processed);
   if(source==null)throw new IOException("No readable colour source");
   c.getSharedPreferences("zone_probe",0).edit().putString("source",source).apply();
+  processedBlack="processed".equals(source)&&processed.lit==0&&measured.lit>0;
+  if(processedBlack)
+   Diagnostics.event("zones","probe.processed_black","measured_nonblack="+measured.lit);
   Diagnostics.event("zones","probe.selected","mode="+selected(c)+" source="+source);
   return source;
  }

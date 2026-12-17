@@ -3,11 +3,34 @@ import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.view.View;
+import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.LinearLayout;
+import android.text.TextUtils;
 final class MenuStyle {
  private static GradientDrawable shape(View v,int fill,int stroke){
   float density=v.getResources().getDisplayMetrics().density;
   GradientDrawable d=new GradientDrawable();d.setColor(fill);d.setCornerRadius(8*density);
   if(stroke!=0)d.setStroke(Math.max(4,Math.round(5*density)),stroke);return d;
+ }
+ // Both lamp editors share the same 12 units, including the two preview icons.
+ static void addLampName(LinearLayout row,CheckBox box){
+  box.setTextColor(Color.WHITE);
+  box.setTextSize(17);
+  box.setSingleLine(true);
+  box.setEllipsize(TextUtils.TruncateAt.MIDDLE); // Keep the ID visible for long names.
+  box.setPadding(20,8,20,8);
+  box.setMinHeight(100);
+  box.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.rgb(90,220,240)));
+  apply(box);
+  row.addView(box,new LinearLayout.LayoutParams(0,100,5.2f));
+ }
+ static void addLampPosition(LinearLayout row,Button position){
+  position.setMaxLines(1);
+  position.setAutoSizeTextTypeUniformWithConfiguration(11,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+  LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,100,2.8f);
+  params.setMargins(8,0,8,0);
+  row.addView(position,params);
  }
  static void apply(View v){
   StateListDrawable states=new StateListDrawable();

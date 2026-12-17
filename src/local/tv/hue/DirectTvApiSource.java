@@ -76,6 +76,7 @@ final class DirectTvApiSource implements RootSyncCore.Source {
   int[][] output=colorMode==0?smoothed:DirectColorCorrection.apply(smoothed,colorMode==2?.75:.5);
   int[] mapped=flatten(result),sent=flatten(output);
   boolean allZero=true;for(int value:raw)if(value!=0){allZero=false;break;}
+  if(!allZero)JointSpace.processedBlack=false;
   samples++;if(allZero)zeroFrames++;
   if(previousRaw!=null&&!java.util.Arrays.equals(previousRaw,raw))changedFrames++;
   if(previousMapped!=null&&!java.util.Arrays.equals(previousMapped,mapped))mappedChanges++;

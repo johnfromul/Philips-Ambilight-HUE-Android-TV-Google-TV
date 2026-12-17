@@ -23,6 +23,7 @@ public class MainActivity extends Activity {
  private final android.os.Handler refreshHandler=new android.os.Handler(android.os.Looper.getMainLooper());
  private final Runnable refreshTick=new Runnable(){public void run(){refreshStatus();refreshHandler.postDelayed(this,5000);}};
  private boolean busy;
+ private final NativeStopState nativeStop=new NativeStopState();
  private static final int WIZARD_REQUEST=104;
  private String wizardPriorPower="";
  private final java.util.ArrayList<Button> buttons=new java.util.ArrayList<>();
@@ -91,23 +92,81 @@ public class MainActivity extends Activity {
   apiWorker.execute(()->{try{String power=new TvApiClient(this).getPower();if(!"On".equals(power)&&!"Off".equals(power))throw new java.io.IOException("Unknown synchronization state");runOnUiThread(()->{if(isFinishing()||isDestroyed())return;wizardPriorPower=power;busy=false;buttons.get(3).setEnabled(true);refreshStatus();try{startActivityForResult(new Intent().setComponent(new ComponentName("org.droidtv.alhuewizard","org.droidtv.alhuewizard.ALHueWizardActivity")),WIZARD_REQUEST);}catch(RuntimeException e){wizardPriorPower="";status.setText(Strings.get(this,"wizard_missing"));}});}catch(Exception e){String id=Diagnostics.id();Diagnostics.error(id,"wizard.capture.error",e);runOnUiThread(()->{if(isDestroyed())return;busy=false;buttons.get(3).setEnabled(true);refreshStatus();status.setText(Strings.get(this,"request_failed",e.getClass().getSimpleName(),id));});}});
  }
  @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request!=WIZARD_REQUEST||wizardPriorPower.isEmpty())return;String prior=wizardPriorPower;wizardPriorPower="";long token=generation.incrementAndGet();busy=true;for(Button b:buttons)b.setEnabled(false);apiWorker.execute(()->{try{restoreWizardPower(prior,token);for(int seconds:new int[]{3,7,12,20})observer.schedule(()->{if(generation.get()!=token)return;try{restoreWizardPower(prior,token);}catch(Exception e){Diagnostics.error("wizard","wizard.recheck.error",e);}},seconds,java.util.concurrent.TimeUnit.SECONDS);}catch(Exception e){String id=Diagnostics.id();Diagnostics.error(id,"wizard.restore.error",e);runOnUiThread(()->status.setText(Strings.get(this,"request_failed",e.getClass().getSimpleName(),id)));}finally{runOnUiThread(()->{if(isDestroyed())return;busy=false;buttons.get(3).setEnabled(true);refreshStatus();if(getIntent().getBooleanExtra(OPEN_WIZARD,false))finish();});}});}
- private void restoreWizardPower(String prior,long token)throws Exception{if(generation.get()!=token)return;TvApiClient api=new TvApiClient(this);String current=api.getPower();if(!prior.equals(current)&&generation.get()==token){String id=Diagnostics.id();Diagnostics.event(id,"wizard.restore.begin","desired="+prior+" observed="+current);api.setPower("On".equals(prior),()->notifyNative("On".equals(prior),id));Diagnostics.event(id,"wizard.restore.complete","desired="+prior);}}
+ private void restoreWizardPower(String prior,long token)throws Exception{
+  if(generation.get()!=token)return;
+  TvApiClient api=new TvApiClient(this);
+  String current=api.getPower();
+  if(prior.equals(current)||generation.get()!=token)return;
+  boolean on="On".equals(prior);
+  if(on){
+   String mac=UiStatus.nativeMac(this);
+   if(!NativeBridgeSelection.hasLamps(this)||!NativeBridgeSelection.confirmed(this,mac,UiStatus.bridgeModel(this,mac))
+       ||directBusy()||generation.get()!=token)return;
+  }
+  String id=Diagnostics.id();
+  Diagnostics.event(id,"wizard.restore.begin","desired="+prior+" observed="+current);
+  api.setPower(on,()->notifyNative(on,id));
+  Diagnostics.event(id,"wizard.restore.complete","desired="+prior);
+ }
 
  private String directSummary(){String s=RootSyncService.state();if("starting".equals(s))return "\n"+DirectText.get(this,"starting");if("waiting".equals(s))return "\n"+DirectText.get(this,"resume_waiting");if("running".equals(s))return "\n"+DirectText.get(this,"running");if("recovery".equals(s))return "\n"+DirectText.get(this,"recovery");return "";}
- private void refreshStatus(){if(busy||statusReading||isDestroyed())return;statusReading=true;long token=++statusGeneration;statusWorker.execute(()->{String power=FeatureStrings.get(this,"unknown");if(UiStatus.paired(this))try{power=new TvApiClient(this).getPower();}catch(Exception e){Diagnostics.error("status","power.read.failed",e);}String ambilight=FeatureStrings.get(this,"unknown"),ambilightObserved="unknown";if(UiStatus.paired(this))try{String al=new TvApiClient(this).getAmbilightPower();ambilightObserved=al;ambilight="On".equals(al)?"✓ "+FeatureStrings.get(this,"state_on"):"Off".equals(al)?"✕ "+FeatureStrings.get(this,"state_off"):ambilight;}catch(Exception e){Diagnostics.error("status","ambilight.read.failed",e);}String value=power;String nativeState=UiStatus.nativeActiveValue();String snapshot=value+"/"+nativeState+"/"+ambilightObserved;if(!snapshot.equals(previousSyncState)){previousSyncState=snapshot;Diagnostics.event("status","sync.state.changed","saved="+value+" native_active="+nativeState+" ambilight="+ambilightObserved);}String targetMac=UiStatus.nativeMac(this);String targetModel=UiStatus.bridgeModel(this,targetMac);String targetLabel="BSB002".equalsIgnoreCase(targetModel)?"Hue Bridge V2":UiStatus.pro(targetModel)?"Hue Bridge Pro":targetMac;String summary=DirectText.get(this,"native_bridge_configuration")+": "+UiStatus.configuredBridge(this)+"\n"+FeatureStrings.get(this,"tv_pairing")+": "+(UiStatus.paired(this)?"✓ "+FeatureStrings.get(this,"stored"):"✕ "+FeatureStrings.get(this,"not_ready"))+"\n"+FeatureStrings.get(this,"switch")+": "+("On".equals(value)?FeatureStrings.get(this,"state_on"):"Off".equals(value)?FeatureStrings.get(this,"state_off"):value)+"\n"+FeatureStrings.get(this,"ambilight")+": "+ambilight+"\n"+UiStatus.nativeActiveLabel(this,nativeState)+(UiStatus.pro(targetModel)?"\n"+SetupStrings.get(this,"pro_direct"):"")+directSummary();runOnUiThread(()->{statusReading=false;if(isDestroyed()||busy||token!=statusGeneration)return;stateSummary.setText(UiColors.summary(this,summary));
- boolean recoveryPending=getSharedPreferences("native_setup_recovery",0).contains("snapshot");
- boolean setupAllowed=recoveryPending||((!UiStatus.paired(this)||"Off".equals(value))&&!"true".equals(nativeState));
- setupButton.setEnabled(setupAllowed);
- setupHint.setVisibility(!recoveryPending&&("On".equals(value)||"true".equals(nativeState))?android.view.View.VISIBLE:android.view.View.GONE);
- boolean requested="On".equals(value);
- boolean active="true".equals(nativeState);
- boolean stopping="Off".equals(value)&&active;
- boolean blocked=directBusy();
- onButton.setText(targetLabel.isEmpty()?Strings.get(this,"on"):String.format(SetupStrings.get(this,"native_start"),targetLabel));
- offButton.setText(stopping?DirectText.get(this,"stopping"):Strings.get(this,"off"));
- onButton.setEnabled(!blocked&&"Off".equals(value)&&!active&&!targetMac.isEmpty()&&!UiStatus.pro(targetModel));
- offButton.setEnabled(!blocked&&!stopping&&(requested||active));
-});});}
+ private void refreshStatus(){
+  if(busy||statusReading||isDestroyed())return;
+  statusReading=true;
+  long token=++statusGeneration;
+  statusWorker.execute(()->{
+   String power=FeatureStrings.get(this,"unknown");
+   if(UiStatus.paired(this))try{power=new TvApiClient(this).getPower();}
+   catch(Exception e){Diagnostics.error("status","power.read.failed",e);}
+   String ambilight=FeatureStrings.get(this,"unknown"),ambilightObserved="unknown";
+   if(UiStatus.paired(this))try{
+    String al=new TvApiClient(this).getAmbilightPower();
+    ambilightObserved=al;
+    ambilight="On".equals(al)?"✓ "+FeatureStrings.get(this,"state_on"):"Off".equals(al)?"✕ "+FeatureStrings.get(this,"state_off"):ambilight;
+   }catch(Exception e){Diagnostics.error("status","ambilight.read.failed",e);}
+   String value=power;
+   String nativeState=UiStatus.nativeActiveValue();
+   String snapshot=value+"/"+nativeState+"/"+ambilightObserved;
+   if(!snapshot.equals(previousSyncState)){
+    previousSyncState=snapshot;
+    Diagnostics.event("status","sync.state.changed","saved="+value+" native_active="+nativeState+" ambilight="+ambilightObserved);
+   }
+   String targetMac=UiStatus.nativeMac(this);
+   String targetModel=UiStatus.bridgeModel(this,targetMac);
+   boolean configured=!targetMac.isEmpty()&&NativeBridgeSelection.hasLamps(this);
+   boolean supported=NativeBridgeSelection.confirmed(this,targetMac,targetModel);
+   String targetLabel="BSB002".equalsIgnoreCase(targetModel)?"Hue Bridge V2":UiStatus.pro(targetModel)?"Hue Bridge Pro":targetMac;
+   String hint="";
+   if(!targetMac.isEmpty()){
+    if(!supported)hint=SetupStrings.get(this,UiStatus.pro(targetModel)?"pro_unconfirmed":"check_model");
+    else if(!configured)hint=SetupStrings.get(this,"choose");
+   }
+   String summary=DirectText.get(this,"native_bridge_configuration")+": "+UiStatus.configuredBridge(this)
+       +"\n"+FeatureStrings.get(this,"tv_pairing")+": "+(UiStatus.paired(this)?"✓ "+FeatureStrings.get(this,"stored"):"✕ "+FeatureStrings.get(this,"not_ready"))
+       +"\n"+FeatureStrings.get(this,"switch")+": "+("On".equals(value)?FeatureStrings.get(this,"state_on"):"Off".equals(value)?FeatureStrings.get(this,"state_off"):value)
+       +"\n"+FeatureStrings.get(this,"ambilight")+": "+ambilight+"\n"+UiStatus.nativeActiveLabel(this,nativeState)
+       +(hint.isEmpty()?"":"\n"+hint)+directSummary();
+   runOnUiThread(()->{
+    statusReading=false;
+    if(isDestroyed()||busy||token!=statusGeneration)return;
+    stateSummary.setText(UiColors.summary(this,summary));
+    boolean recoveryPending=getSharedPreferences("native_setup_recovery",0).contains("snapshot");
+    boolean setupAllowed=recoveryPending||((!UiStatus.paired(this)||"Off".equals(value))&&!"true".equals(nativeState));
+    setupButton.setEnabled(setupAllowed);
+    setupHint.setVisibility(!recoveryPending&&("On".equals(value)||"true".equals(nativeState))?android.view.View.VISIBLE:android.view.View.GONE);
+    boolean requested="On".equals(value);
+    boolean active="true".equals(nativeState);
+    boolean stopping="Off".equals(value)&&active;
+    boolean retryStop=nativeStop.retry(value,nativeState,android.os.SystemClock.elapsedRealtime());
+    boolean blocked=directBusy();
+    onButton.setText(targetLabel.isEmpty()?Strings.get(this,"on"):String.format(SetupStrings.get(this,"native_start"),targetLabel));
+    offButton.setText(retryStop?DirectText.get(this,"retry_native_stop"):
+        stopping?DirectText.get(this,"stopping"):Strings.get(this,"off"));
+    onButton.setEnabled(!blocked&&"Off".equals(value)&&!active&&!recoveryPending&&configured&&supported);
+    offButton.setEnabled(!blocked&&(!stopping||retryStop)&&(requested||active));
+   });
+  });
+ }
  @Override protected void onResume(){super.onResume();footer.refreshDeviceDetails();if(!initialLanguage.equals(getSharedPreferences("app_language",0).getString("language",""))){recreate();return;}if(RootRecovery.pending(this)&&!RootSessionGate.busy()){startActivity(new Intent(this,RootRecoveryActivity.class));return;}restoreMenuFocus();refreshStatus();refreshHandler.removeCallbacks(refreshTick);refreshHandler.postDelayed(refreshTick,5000);}
  @Override protected void onPause(){refreshHandler.removeCallbacks(refreshTick);super.onPause();}
  private void restoreMenuFocus(){final int target=focusedButton;getWindow().getDecorView().post(()->{if(!busy&&target>=0&&target<buttons.size()){buttons.get(target).requestFocus();}});}
@@ -139,6 +198,7 @@ public class MainActivity extends Activity {
   if(on&&getSharedPreferences("native_setup_recovery",0).contains("snapshot")){status.setText(SetupStrings.get(this,"recovery"));startActivity(new Intent(this,LightsActivity.class));return;}
   if(busy){Diagnostics.event("ui","request.ignored","busy=true");return;}
   final String id=Diagnostics.id();final long token=generation.incrementAndGet();
+  nativeStop.reset();
   final long began=android.os.SystemClock.elapsedRealtime();
   Diagnostics.event(id,"request.begin","desired="+(on?"On":"Off"));Diagnostics.network(this,id);
   busy=true;for(Button b:buttons)b.setEnabled(false);
@@ -147,11 +207,21 @@ public class MainActivity extends Activity {
   apiWorker.execute(() -> {
    String message;
    try {
-    String nativeMac=on?UiStatus.nativeMac(this):"";
-    if(on&&(nativeMac.isEmpty()||UiStatus.pro(UiStatus.bridgeModel(this,nativeMac)))){
-     String reason=nativeMac.isEmpty()?FeatureStrings.get(this,"not_ready"):SetupStrings.get(this,"pro_direct");
-     runOnUiThread(()->{if(!isDestroyed()){status.setText(reason);busy=false;buttons.get(3).setEnabled(true);refreshStatus();}});
-     return;
+    if(on){
+     String mac=UiStatus.nativeMac(this);
+     String model=UiStatus.bridgeModel(this,mac);
+     String reason=null;
+     if(mac.isEmpty())reason=FeatureStrings.get(this,"not_ready");
+     else if(!NativeBridgeSelection.hasLamps(this))reason=SetupStrings.get(this,"choose");
+     else if(!NativeBridgeSelection.confirmed(this,mac,model))
+      reason=SetupStrings.get(this,UiStatus.pro(model)?"pro_unconfirmed":"check_model");
+     else if(!mac.equals(UiStatus.nativeMac(this))||!model.equals(UiStatus.bridgeModel(this,mac))||directBusy())
+      reason=FeatureStrings.get(this,"not_ready");
+     if(reason!=null){
+      final String denied=reason;
+      runOnUiThread(()->{if(!isDestroyed()){status.setText(denied);busy=false;buttons.get(3).setEnabled(true);refreshStatus();}});
+      return;
+     }
     }
     new TvApiClient(this,id).setPower(on,() -> notifyNative(on,id));
     observe(id,on,token);

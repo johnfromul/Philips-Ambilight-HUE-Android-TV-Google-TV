@@ -135,8 +135,8 @@ final class TvApiClient {
   try{return menuPower();}
   catch(Exception unavailable){
    // During JointSpace recovery the fallback can report Off after a menu timeout.
-   if(reconnecting && (unavailable instanceof SocketTimeoutException
-       || unavailable instanceof SocketException || unavailable instanceof EOFException))throw unavailable;
+   if(unavailable instanceof SocketTimeoutException
+       || unavailable instanceof SocketException || unavailable instanceof EOFException)throw unavailable;
    return endpointPower();
   }
  }

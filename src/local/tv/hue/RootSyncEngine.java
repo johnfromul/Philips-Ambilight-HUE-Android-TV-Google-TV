@@ -7,6 +7,8 @@ import java.util.List;
 
 /** Explicit assembly of the root source, Bridge session and durable recovery record. */
 final class RootSyncEngine {
+ private final HueEntertainmentSession session;
+ long delivered(){return session.delivered();}
  private final RootSyncCore core;private final List<RootSyncCore.Lamp> lamps;
  RootSyncEngine(Context activity,String host,String appKey,String clientKey,String bridgeId,String areaId,
                 List<RootSyncCore.Lamp> selection,EntertainmentMapping.Entry[] mapping,RootSyncCore.Source source,String diagnosticId){
@@ -14,7 +16,7 @@ final class RootSyncEngine {
   lamps=Collections.unmodifiableList(new ArrayList<>(selection));
   RootSyncPreferences store=new RootSyncPreferences(activity,bridgeId);
   HueLightRestorer restorer=new HueLightRestorer(new HueEntertainmentApi(activity,host,appKey));
-  HueEntertainmentSession session=new HueEntertainmentSession(activity,host,appKey,clientKey,bridgeId,areaId);
+  session=new HueEntertainmentSession(activity,host,appKey,clientKey,bridgeId,areaId);
   core=new RootSyncCore(store,new RootSyncLights(restorer,session,mapping,new LampCalibration(activity,bridgeId,diagnosticId)),source);
  }
  // All operations belong on one background worker. A failed recovery must be retried.
