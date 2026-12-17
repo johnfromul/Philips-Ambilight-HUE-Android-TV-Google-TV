@@ -15,6 +15,11 @@ Ambilight + Hue setup and control for compatible **Philips TPM231WW TVs running 
 
 [Download test39](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/releases/tag/v1.15-test39) · [Changes and upgrade instructions](docs/RELEASE-1.15-test39.md)
 
+> [!IMPORTANT]
+> **Using root for Philips status checks? We strongly recommend turning off Magisk’s access notifications for Ambilight + Hue.** On our OLED909 with Magisk 31.1, the app checks that it still has root access about every five seconds during Direct Sync. Magisk can show a pop-up each time, even over a film or live TV.
+>
+> In **Magisk → SuperUser**, select the **Ambilight + Hue** app name (`local.tv.hue`). Switch off **Notifications** for this app only. Leave **Superuser access** and **Logging** enabled. This keeps the root checks working and leaves Google TV update notifications unchanged. If you use the app without root, you can skip this step.
+
 Test39 adds per-source smoothing, adaptive Music mode, recovery after a lost Hue stream and clearer light previews. The same APK supports normal use without root and optional Philips status checks on the tested OLED909 firmware. You can update directly from test37 with **Include beta releases** enabled. The stable setup instructions below apply to version 1.12.
 
 ### Google TV update notifications

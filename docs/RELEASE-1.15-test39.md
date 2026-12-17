@@ -2,6 +2,11 @@
 
 This prerelease includes the changes from the internal test38 build. You can update directly from test37. Open **Advanced settings → Check for updates**, enable **Include beta releases** and select **Check for updates**. Install over the existing app to keep your settings. Android version code 115.
 
+> [!IMPORTANT]
+> **Using root for Philips status checks? We strongly recommend turning off Magisk’s access notifications for Ambilight + Hue.** On our OLED909 with Magisk 31.1, the app checks that it still has root access about every five seconds during Direct Sync. Magisk can show a pop-up each time, even over a film or live TV.
+>
+> In **Magisk → SuperUser**, select the **Ambilight + Hue** app name (`local.tv.hue`). Switch off **Notifications** for this app only. Leave **Superuser access** and **Logging** enabled. This keeps the root checks working and leaves Google TV update notifications unchanged. If you use the app without root, you can skip this step.
+
 ## Light setup and updates
 
 - The light name has more room in both editors. Long names shorten in the middle so the ID stays visible. The position button is narrower. Exit now lines up with Language and Advanced settings.
@@ -21,7 +26,7 @@ This prerelease includes the changes from the internal test38 build. You can upd
 - Native setup and startup recheck the selected Bridge. V2 keeps its usual path. Native Bridge Pro support requires confirmation from the compatible Philips service module. Without confirmation, use Direct Sync for Pro. The app checks the native module and Google TV notification module separately.
 - If the native switch is off but the Philips service still reports activity, the next refresh after 15 seconds offers another stop request. Direct Sync stays blocked while the service reports activity.
 - **Root features** is optional. Ordinary Direct Sync needs no root. The read-only Philips status helper is limited to the tested 65OLED909/12 firmware build 3000669. On that build it supports automatic Music detection and an already configured Air source without TV API pairing. The Bridge still needs pairing. If root access is revoked, the app can use existing TV pairing or stop safely.
-- Hold OK on **Check root access** for Magisk instructions. To silence recurring root messages in Magisk 31.1, open SuperUser, select the Ambilight + Hue name and turn off Notifications only. Logging can stay enabled.
+- Hold OK on **Check root access** to see the Magisk instructions on the TV.
 
 ## Verification and limits
 
