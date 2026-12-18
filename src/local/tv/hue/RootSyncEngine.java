@@ -8,6 +8,7 @@ import java.util.List;
 /** Explicit assembly of the root source, Bridge session and durable recovery record. */
 final class RootSyncEngine {
  private final HueEntertainmentSession session;
+ void loungeWake(long now){session.loungeWake(now);}
  long delivered(){return session.delivered();}
  private final RootSyncCore core;private final List<RootSyncCore.Lamp> lamps;
  RootSyncEngine(Context activity,String host,String appKey,String clientKey,String bridgeId,String areaId,

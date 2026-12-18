@@ -27,7 +27,14 @@ final class HueEntertainmentApi implements EntertainmentLease.Bridge {
  }
  String applicationId() throws Exception {
   if(applicationId!=null)return applicationId;
-  HttpURLConnection c=open("/auth/v1");
+  return readApplicationId(open("/auth/v1"));
+ }
+ void verifyMove(BridgeTransport discovery,String oldHost)throws Exception{
+  HttpsURLConnection c=discovery.verifyMove(oldHost,host);
+  c.setRequestProperty("hue-application-key",applicationKey);
+  readApplicationId(c);
+ }
+ private String readApplicationId(HttpURLConnection c)throws Exception{
   try {
    c.setRequestMethod("GET");int code=c.getResponseCode();if(code!=200)throw new IOException("Bridge authentication failed (HTTP "+code+")");
    String value=c.getHeaderField("hue-application-id");readLimited(c.getInputStream());

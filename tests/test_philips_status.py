@@ -23,6 +23,11 @@ class Probe {
   assert PhilipsStatus.parse(line.replace("120=0","120=1")).hue;
   assert !PhilipsStatus.parse(line.replace("688=1","688=0")).light;
   assert PhilipsStatus.parse(line.replace("1433=0","1433=1")).style!=111;
+  String ai=line.replace("1433=0","1433=1");
+  assert PhilipsStatus.parse(ai.replace(" batch_us"," mode=2 batch_us")).style==2;
+  assert PhilipsStatus.parse(ai.replace(" batch_us"," mode=255 batch_us")).style==-1;
+  assert PhilipsStatus.parse(line.replace(" batch_us"," mode=2 batch_us")).style==111;
+  assert PhilipsStatus.parse(ai.replace(" batch_us"," mode=111 batch_us")).style==111;
   for(String invalid:new String[]{null,"",line+" tail",line.replace("688=1","688=2"),
    line.replace("575=1 ",""),line.replace("120=0","120=-1"),line.replace("111","123456789012345")})
     assert PhilipsStatus.parse(invalid)==null;

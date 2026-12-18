@@ -145,6 +145,11 @@ final class TvApiClient {
   Diagnostics.event(operation,"ambilight.endpoint","power="+power);
   return power;
  }
+ boolean externalAmbilightOff()throws Exception{
+  if(!"Off".equals(endpointPower()))return false;
+  JSONObject config=new JSONObject(exchange("GET",null,"/6/ambilight/currentconfiguration"));
+  return "OFF".equalsIgnoreCase(config.optString("styleName"));
+ }
  private String menuPower()throws Exception{
   AmbilightNodes nodes=ambilightNodes;if(nodes==null){nodes=loadAmbilightNodes();ambilightNodes=nodes;}
   JSONObject body=new JSONObject().put("nodes",new JSONArray().put(new JSONObject().put("nodeid",nodes.style)));

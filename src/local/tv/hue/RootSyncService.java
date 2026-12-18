@@ -56,7 +56,15 @@ public final class RootSyncService extends Service {
   return nativeInactive&&verified?150000:45000;
  }
  private long runningSince;
+ private long loungeWake=-1;
  private Thread worker;
+ private final StandbyNetwork network=new StandbyNetwork(()->{
+  synchronized(retrySignal){retrySignal.notifyAll();}
+ });
+ @Override public void onCreate(){super.onCreate();network.start(this);}
+ private boolean standbyBlocked(){
+  return !interactive()&&(network.blocked()||RootRecovery.pending(this)&&StandbyNetwork.restricted(this));
+ }
 
  static String retryLabel(android.content.Context c){
   String key=retryKey;
@@ -65,6 +73,9 @@ public final class RootSyncService extends Service {
   return retryNumber>0?label+" · "+DirectText.get(c,"retry_attempt")+" "+retryNumber:label;
  }
  static String state(){return state;}
+ static void recoveryCompleted(){
+  if("recovery".equals(state))state="off";
+ }
  static boolean sessionActive(){return "starting".equals(state)||"running".equals(state)||"waiting".equals(state);}
  static boolean resumeRequested(android.content.Context context){
   return context.getSharedPreferences(RESUME_PREFS,0).getBoolean("requested",false);
@@ -158,6 +169,15 @@ public final class RootSyncService extends Service {
   }
  }
 
+ private boolean profileEnabled(String key,boolean fallback){
+  return getSharedPreferences("direct_tuning",0).getBoolean(key,fallback);
+ }
+ private boolean allowLounge(){
+  return profileEnabled(AirProfiles.LOUNGE,AirProfiles.DEFAULT_LOUNGE);
+ }
+ private boolean loungeResume(){
+  return allowLounge()&&JointSpace.useAir(this)&&"true".equals(UiStatus.lounge());
+ }
  private final class TvStatusMonitor implements Runnable {
   private static final long MAX_UNVERIFIED_MS=15000;
   private final String id;
@@ -166,7 +186,13 @@ public final class RootSyncService extends Service {
   private volatile boolean verifiedAir;
   private volatile String confirmedStop;
   private final PhilipsSession reader;
-  TvStatusMonitor(String id,PhilipsSession reader){this.id=id;this.reader=reader;}
+  private final AmbilightAirSource air;
+  private final AirProfiles profiles=new AirProfiles();
+  private final boolean allowSleep=profileEnabled(AirProfiles.SLEEP,AirProfiles.DEFAULT_SLEEP);
+  private boolean transition;
+  TvStatusMonitor(String id,PhilipsSession reader,AmbilightAirSource air){
+   this.id=id;this.reader=reader;this.air=air;
+  }
   private boolean current(){
    SessionInfo info=activeSession;
    return info!=null&&info.id.equals(id)&&!stopRequested.get()&&!Thread.currentThread().isInterrupted();
@@ -192,6 +218,39 @@ public final class RootSyncService extends Service {
      if("On".equals(nativePower)){confirmedStop="native_sync_enabled";return;}
      check="ambilight";
      String ambilight=tv.ambilight;
+     if(air!=null){
+      String sleep=UiStatus.ambisleep();
+      if(!current())return;
+      if(profiles.update(sleep))
+       Diagnostics.event(id,"direct.ambisleep","active="+profiles.sleeping()+" enabled="+allowSleep);
+      if(profiles.sleeping()&&!allowSleep){confirmedStop="ambisleep_disabled";return;}
+      // OLED909 can retain an enabled menu entry and 688=1 after an
+      // external OFF. Avoid extra polling on normal video, music and Lounge.
+      boolean checkOff="3000669".equals(android.os.Build.VERSION.INCREMENTAL)
+          &&"On".equals(ambilight)&&"Off".equals(nativePower)&&"false".equals(sleep)
+          &&interactive()&&!retry&&air.dimNeutral()&&!UiStatus.panelOff()
+          &&"false".equals(UiStatus.lounge())&&UiStatus.paired(RootSyncService.this);
+      boolean off=false;
+      if(checkOff)try{
+       TvApiClient tvApi=new TvApiClient(RootSyncService.this,id);
+       tvApi.limitOperationTime(2000);
+       off=tvApi.externalAmbilightOff();
+      }catch(InterruptedException interrupted){throw interrupted;}
+      catch(Exception unavailable){Diagnostics.event(id,"direct.external.unavailable","");}
+      if(!current())return;
+      if(profiles.confirmedOff(checkOff,off,air.dimNeutral()&&interactive())){
+       if("false".equals(UiStatus.ambisleep())&&!UiStatus.panelOff()){
+        Diagnostics.event(id,"direct.external.off","verified=true");
+        confirmedStop="ambilight_off";return;
+       }
+      }
+      boolean keep=profiles.allowTransition(allowSleep,air.receivingFrames(),nativePower,ambilight,SystemClock.elapsedRealtime());
+      if(keep!=transition){
+       transition=keep;
+       Diagnostics.event(id,"direct.ambisleep.transition","waiting="+keep);
+      }
+      if(keep)ambilight="On";
+     }
      if("Off".equals(ambilight)){confirmedStop="ambilight_off";return;}
      if(!"Off".equals(nativePower)||!"On".equals(ambilight))
       throw new java.io.IOException("TV status unavailable");
@@ -199,7 +258,7 @@ public final class RootSyncService extends Service {
      if(retry)Diagnostics.event(id,"direct.tv_status.recovered","outage_ms="+(lastVerified-unavailableSince));
      if(retry&&current())retryKey="";
      unavailableSince=-1;
-     retry=false;delay=5000;
+     retry=false;delay=transition?2000:5000;
     }catch(InterruptedException e){
      Thread.currentThread().interrupt();return;
     }catch(Exception e){
@@ -275,11 +334,22 @@ public final class RootSyncService extends Service {
  }
  private void runRequestedSession(boolean resume,ResultReceiver activation){
   int attempts=0;
-  boolean reconnecting=false;
+  boolean reconnecting=false,blockedWait=false;
   try {
    while(!stopRequested.get()){
     if(resume){
-     if(!interactive()){
+     // Standby can suspend the LAN even for a foreground service. Do not spend
+     // recovery attempts or discard the durable journal during that interval.
+     if(standbyBlocked()){
+      if(!blockedWait)Diagnostics.event("direct","direct.standby.wait","active=true");
+      blockedWait=true;state="waiting";attempts=0;
+      waitForRetry(2000);continue;
+     }
+     if(blockedWait){
+      Diagnostics.event("direct","direct.standby.wait","active=false");
+      blockedWait=false;
+     }
+     if(!interactive()&&!loungeResume()){
       state="waiting";
       attempts=0;
       waitForRetry(2000);
@@ -287,7 +357,10 @@ public final class RootSyncService extends Service {
      }
      state="starting";
      if(RootRecovery.pending(this)){
-      try{new RootRecovery(this).run();}
+      try{
+       new RootRecovery(this).run();
+       Diagnostics.event("direct","direct.resume.restored","recovery_pending="+RootRecovery.pending(this));
+      }
       catch(Exception e){
        Diagnostics.error("direct","direct.resume.recovery_error",e);
        if(++attempts>=MAX_RESUME_ATTEMPTS){state="recovery";failureKey="recovery";break;}
@@ -300,14 +373,14 @@ public final class RootSyncService extends Service {
     runningSince=-1;
     String reason=runSession(resume?null:activation,reconnecting);
     if(stopRequested.get())break;
-    if("native_sync_enabled".equals(reason)||BRIDGE_BUSY.equals(reason))break;
+    if("native_sync_enabled".equals(reason)||BRIDGE_BUSY.equals(reason)||"ambisleep_disabled".equals(reason))break;
     if("tv_pair_required".equals(reason)){failureKey="tv_pair_required";state="error";break;}
     if("ambilight_off".equals(reason)){
      if(!resumeRequested(this)||RootRecovery.pending(this)||!"off".equals(state)||!UiStatus.panelOff())break;
      if(!awaitAmbilight())break;
      resume=true;reconnecting=false;attempts=0;continue;
     }
-    if("screen_not_interactive".equals(reason)||!interactive()&&resumeRequested(this)){
+    if("screen_not_interactive".equals(reason)||!interactive()&&resumeRequested(this)&&!loungeResume()){
      resume=true;reconnecting=false;attempts=0;continue;
     }
     // A real, stable stream starts a new retry budget. Brief restarts still count.
@@ -323,6 +396,10 @@ public final class RootSyncService extends Service {
      // An unrelated failure (e.g. bridge authentication) ends this retry cycle.
      break;
     }else if(!resume)break;
+    // After deep standby Air multicast can lag the first valid TV status.
+    // Rejoin once promptly when no Hue session has started. Keep the normal
+    // retry budget and backoff for a running stream or repeated failures.
+    boolean firstAirResume=resume&&attempts==0&&runningSince<0&&AIR_FRAME_LOST.equals(reason);
     int limit=reconnecting?MAX_JOINTSPACE_ATTEMPTS:MAX_RESUME_ATTEMPTS;
     if(resume&&!stable&&++attempts>=limit){
      Diagnostics.event("direct","direct.resume.exhausted","reason="+reason+" attempts="+attempts);
@@ -331,7 +408,13 @@ public final class RootSyncService extends Service {
     }
     resume=true;
     state="waiting";
-    int delay=retryDelay(reconnecting,attempts);
+    int delay=firstAirResume?1000:retryDelay(reconnecting,attempts);
+    // Some TVs recreate the network interface on wake. Retry the first
+    // lost transport promptly, keeping the normal retry budget.
+    // Air loss was reported 13 s after wake on the OLED909, after cleanup.
+    if((BRIDGE_LOST.equals(reason)||AIR_FRAME_LOST.equals(reason))&&attempts==0&&loungeWake>=0
+       &&SystemClock.elapsedRealtime()-loungeWake<20000)delay=1000;
+    loungeWake=-1;
     retryNumber=attempts+1;
     retryKey=BRIDGE_LOST.equals(reason)?"retry_bridge":reconnecting?"retry_jointspace":AIR_FRAME_LOST.equals(reason)?"retry_air":"retry_start";
     Diagnostics.event("direct","direct.resume.scheduled","reason="+reason+" next_attempt="+retryNumber+" delay_ms="+delay);
@@ -352,6 +435,7 @@ public final class RootSyncService extends Service {
   PhilipsSession reader=new PhilipsSession();
   Thread bridgeStatusThread=null;
   String diagnosticId=Diagnostics.id();String stopReason="requested";
+  LoungeNetwork allowance=new LoungeNetwork(this,diagnosticId);
   String stage="recovery_check";
   try{
 
@@ -366,6 +450,9 @@ public final class RootSyncService extends Service {
    String nativePower=tv.nativePower;
    if("On".equals(nativePower)){failureKey="native_off";state="error";stopReason="native_sync_enabled";return stopReason;}
    if(!"Off".equals(nativePower))throw new IllegalStateException("Native synchronization is unavailable");
+   if(JointSpace.useAir(this)&&!profileEnabled(AirProfiles.SLEEP,AirProfiles.DEFAULT_SLEEP)&&"true".equals(UiStatus.ambisleep())){
+    stopReason="ambisleep_disabled";return stopReason;
+   }
    stage="tv_ambilight";
    String ambilightPower=tv.ambilight;
    if("Off".equals(ambilightPower)){failureKey="ambilight_on";state="error";stopReason="ambilight_off";return stopReason;}
@@ -410,11 +497,37 @@ public final class RootSyncService extends Service {
     bridgeStatusThread.start();
     stage="frame_stream";
     long window=System.nanoTime(),total=0,max=0;int frames=0;long sent=engine.delivered();
-    TvStatusMonitor monitor=new TvStatusMonitor(diagnosticId,reader);
+    TvStatusMonitor monitor=new TvStatusMonitor(diagnosticId,reader,ownership.source);
+    boolean loungeEnabled=air&&allowLounge(),inLounge=false;
+    long nextLoungeCheck=0,standbySince=-1;
     monitorThread=new Thread(monitor,"direct-tv-status");
     monitorThread.start();
     while(!stopRequested.get()){
-     if(!interactive()){stopReason="screen_not_interactive";break;}
+     if(!interactive()){
+      if(!loungeEnabled){stopReason="screen_not_interactive";break;}
+      long now=SystemClock.elapsedRealtime();
+      if(standbySince<0)standbySince=now;
+      if(now>=nextLoungeCheck){
+       String flag=UiStatus.lounge();
+       if(AirProfiles.standby(air,loungeEnabled,flag)){
+        if(!inLounge)Diagnostics.event(diagnosticId,"direct.lounge","active=true delay_ms="+(now-standbySince));
+        inLounge=true;allowance.active();nextLoungeCheck=now+2000;
+       }else if(AirProfiles.handover(inLounge,ownership.source.receivingFrames(),flag,now-standbySince)){
+        nextLoungeCheck=now+400;
+       }else{
+        stopReason="screen_not_interactive";break;
+       }
+      }
+     }else if(standbySince>=0){
+      if(inLounge){
+       loungeWake=SystemClock.elapsedRealtime();
+       allowance.reset();
+       engine.loungeWake(loungeWake);
+       Diagnostics.event(diagnosticId,"direct.lounge","active=false");
+      }
+      inLounge=false;nextLoungeCheck=0;standbySince=-1;
+     }
+     if(inLounge&&network.blocked()){stopReason=BRIDGE_LOST;break;}
      String statusStop=monitor.stopReason();
      if(statusStop!=null){stopReason=statusStop;break;}
      String bridgeStop=ownership.stopReason();
@@ -466,6 +579,7 @@ public final class RootSyncService extends Service {
    state="error";
   }
   finally{
+   allowance.close();
    activeSession=null;LampCalibration.clearSession(diagnosticId);
    bridgeStatus=null;
    if(bridgeStatusThread!=null)bridgeStatusThread.interrupt();
@@ -486,5 +600,5 @@ public final class RootSyncService extends Service {
   }
   return stopReason;
  }
- @Override public void onDestroy(){stopRequested.set(true);if(worker!=null)worker.interrupt();super.onDestroy();}
+ @Override public void onDestroy(){network.close();stopRequested.set(true);if(worker!=null)worker.interrupt();super.onDestroy();}
 }

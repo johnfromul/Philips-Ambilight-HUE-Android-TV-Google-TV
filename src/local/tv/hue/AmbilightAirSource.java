@@ -130,6 +130,11 @@ final class AmbilightAirSource implements RootSyncCore.Source {
    }
   }finally{firstFrame.countDown();}
  }
+ boolean dimNeutral(){
+  Frame f=latest;
+  return fresh(f)&&AirProfiles.dimNeutral(f.zones);
+ }
+ boolean receivingFrames(){return fresh(latest);}
  boolean receivingColors(){
   Frame frame=latest;
   if(!fresh(frame))return false;

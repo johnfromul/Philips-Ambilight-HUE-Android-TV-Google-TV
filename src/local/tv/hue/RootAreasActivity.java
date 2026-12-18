@@ -81,7 +81,7 @@ public final class RootAreasActivity extends Activity {
 
  @Override public void onCreate(Bundle state){
   super.onCreate(state);
-  rootFeatures=new RootFeatures(this,()->{if(advancedOptions!=null)advancedOptions.notifyDataSetChanged();});
+  rootFeatures=new RootFeatures(this,()->{if(footer!=null)footer.setRooted(rootFeatures.granted());if(advancedOptions!=null)advancedOptions.notifyDataSetChanged();});
   if(state!=null){pendingUpdateAsset=state.getString("update_asset");pendingUpdateTag=state.getString("update_tag");}
   Diagnostics.init(this);
   try{
@@ -141,7 +141,10 @@ public final class RootAreasActivity extends Activity {
   TextView gainLabel=new TextView(this);gainLabel.setTextColor(Color.WHITE);gainLabel.setTextSize(17);gainLabel.setGravity(Gravity.CENTER);lightsPanel.addView(gainLabel);
   gain=new SeekBar(this);gain.setMax(150);gain.setKeyProgressIncrement(1);
   gain.setContentDescription(SetupStrings.get(this,"gain"));
-  LinearLayout.LayoutParams gainParams=new LinearLayout.LayoutParams(standardWidth(),-2);gainParams.gravity=Gravity.CENTER_HORIZONTAL;
+  int sliderHeight=Math.round(32*getResources().getDisplayMetrics().density);
+  int labelPadding=Math.round(3*getResources().getDisplayMetrics().density);
+  gainLabel.setPadding(0,labelPadding,0,0);
+  LinearLayout.LayoutParams gainParams=new LinearLayout.LayoutParams(standardWidth(),sliderHeight);gainParams.gravity=Gravity.CENTER_HORIZONTAL;
   lightsPanel.addView(gain,gainParams);
   Button overallPreview=new Button(this);
   overallPreview.setText(DirectText.get(this,"preview_overall"));
@@ -164,6 +167,7 @@ public final class RootAreasActivity extends Activity {
   gainLabel.setText(SetupStrings.get(this,"gain")+": "+DirectSmoothing.gain(this)+" %");
   DirectSmoothing.migrate(this);editedProfile=DirectSmoothing.profile(this);
   smoothingValue=new TextView(this);smoothingValue.setTextColor(Color.WHITE);smoothingValue.setTextSize(17);smoothingValue.setGravity(Gravity.CENTER);lightsPanel.addView(smoothingValue);
+  smoothingValue.setPadding(0,labelPadding,0,0);
   smoothing=new SeekBar(this);smoothing.setMax(DirectSmoothing.MAX-DirectSmoothing.MIN);smoothing.setKeyProgressIncrement(1);smoothing.setProgress(DirectSmoothing.load(this,editedProfile)-DirectSmoothing.MIN);
   android.view.View.OnKeyListener keepSliderFocus=(v,key,event)->{
    SeekBar bar=(SeekBar)v;
@@ -174,7 +178,7 @@ public final class RootAreasActivity extends Activity {
   };
   gain.setOnKeyListener(keepSliderFocus);
   smoothing.setOnKeyListener(keepSliderFocus);
-  LinearLayout.LayoutParams smoothingParams=new LinearLayout.LayoutParams(standardWidth(),(int)(44*getResources().getDisplayMetrics().density));smoothingParams.gravity=Gravity.CENTER_HORIZONTAL;lightsPanel.addView(smoothing,smoothingParams);
+  LinearLayout.LayoutParams smoothingParams=new LinearLayout.LayoutParams(standardWidth(),sliderHeight);smoothingParams.gravity=Gravity.CENTER_HORIZONTAL;lightsPanel.addView(smoothing,smoothingParams);
   smoothing.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar bar,int value,boolean user){smoothingValue.setText(smoothTitle()+String.format(getResources().getConfiguration().locale,"%.2f s",(value+DirectSmoothing.MIN)/100.0));
     smoothingNotice.setVisibility(value+DirectSmoothing.MIN!=DirectSmoothing.load(RootAreasActivity.this,editedProfile)||gain.getProgress()+50!=DirectSmoothing.gain(RootAreasActivity.this)
       ?android.view.View.VISIBLE:android.view.View.INVISIBLE);
@@ -352,6 +356,8 @@ public final class RootAreasActivity extends Activity {
   catch(android.content.pm.PackageManager.NameNotFoundException ignored){}
   final boolean hideWizard=legacy||!preview;
   if(hideWizard)labels=new String[]{legacy?SetupStrings.get(this,"legacy_native"):labels[0],labels[2],labels[3],labels[4],labels[5],labels[6],labels[7]};
+  final boolean showRoot=rootFeatures.hasSu();
+  if(!showRoot)labels=java.util.Arrays.copyOf(labels,labels.length-1);
   final int count=labels.length;
   nativeOptionBlocked=directBusy();
   advancedOptions=new ArrayAdapter<String>(this,android.R.layout.simple_list_item_1,labels){
@@ -359,7 +365,7 @@ public final class RootAreasActivity extends Activity {
    @Override public boolean isEnabled(int position){int item=hideWizard&&position>0?position+1:position;return ((item>1&&item!=3&&item!=5)||!nativeOptionBlocked)&&!(item==5&&probing);}
    @Override public android.view.View getView(int position,android.view.View item,android.view.ViewGroup parent){
     android.view.View row=super.getView(position,item,parent);
-    if(position==count-1){
+    if(showRoot&&position==count-1){
      ((TextView)row).setText(rootFeatures.title());
      InfoBadge.attach(row,14);
     }else row.setForeground(null);
@@ -393,7 +399,7 @@ public final class RootAreasActivity extends Activity {
   }).setNegativeButton(Strings.get(this,"back"),null).create();
   android.widget.ListView options=menu.getListView();
   options.setOnItemLongClickListener((parent,row,position,id)->{
-   if(position!=count-1)return false;
+   if(!showRoot||position!=count-1)return false;
    rootFeatures.help();return true;
   });
   options.setOnKeyListener((view,key,event)->{
@@ -532,17 +538,32 @@ public final class RootAreasActivity extends Activity {
    LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,-2,1);params.setMargins(gap,gap,gap,gap);row.addView(button,params);
   }
  }
+ private CheckBox profileOption(SharedPreferences tuning,String key,boolean defaultValue){
+  CheckBox option=new CheckBox(this);
+  option.setText(DirectText.get(this,key));option.setTextColor(Color.WHITE);
+  option.setChecked(tuning.getBoolean(key,defaultValue));
+  MenuStyle.apply(option);
+  option.setOnCheckedChangeListener((button,on)->tuning.edit().putBoolean(key,on).apply());
+  return option;
+ }
  private void showSourceOptions(){
   if(directBusy()){status.setText(DirectText.get(this,"busy"));return;}
   SharedPreferences tuning=getSharedPreferences("direct_tuning",0);
   LinearLayout layout=new MenuLayout(this);layout.setOrientation(LinearLayout.VERTICAL);
-  CheckBox airSource=new CheckBox(this);
-  airSource.setText(DirectText.get(this,"air_source"));
-  airSource.setTextColor(Color.WHITE);
-  airSource.setChecked(JointSpace.useAir(this));
-  airSource.setVisibility(airAvailable?android.view.View.VISIBLE:android.view.View.GONE);
-  MenuStyle.apply(airSource);
-  layout.addView(airSource);
+  Spinner pixels=new Spinner(this);
+  MenuStyle.apply(pixels);
+  String[] modes={"auto","measured","processed","air"};
+  String[] labels={SetupStrings.get(this,"pixels_auto"),"JointSpace / measured","JointSpace / processed","Ambilight Air"};
+  pixels.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,
+      airAvailable?labels:java.util.Arrays.copyOf(labels,3)));
+  int savedIndex=java.util.Arrays.asList(modes).indexOf(JointSpace.selected(this));
+  pixels.setSelection(JointSpace.useAir(this)?3:(savedIndex>=0&&savedIndex<3?savedIndex:0));
+  layout.addView(pixels);
+  CheckBox sleep=profileOption(tuning,AirProfiles.SLEEP,AirProfiles.DEFAULT_SLEEP);
+  CheckBox lounge=profileOption(tuning,AirProfiles.LOUNGE,AirProfiles.DEFAULT_LOUNGE);
+  TextView info=new TextView(this);info.setTextColor(Color.LTGRAY);
+  info.setText(DirectText.get(this,"air_profiles_help"));
+  layout.addView(sleep);layout.addView(lounge);layout.addView(info);
   CheckBox music=new CheckBox(this);
   music.setText(DirectText.get(this,"music_profile"));
   music.setTextColor(Color.WHITE);
@@ -550,6 +571,12 @@ public final class RootAreasActivity extends Activity {
   MenuStyle.apply(music);
   music.setOnCheckedChangeListener((b,on)->tuning.edit().putBoolean("music_profile",on).apply());
   layout.addView(music);
+  InfoBadge.attach(music,14);
+  HueLightPreview.attachHelp(music,"music_profile");
+  TextView musicHint=new TextView(this);
+  musicHint.setTextColor(Color.LTGRAY);
+  musicHint.setText(DirectText.get(this,"calibration_help_hint"));
+  layout.addView(musicHint);
   if(PhilipsStatus.enabled(this)){
    CheckBox detect=new CheckBox(this);
    detect.setText(DirectText.get(this,"music_auto"));
@@ -567,32 +594,29 @@ public final class RootAreasActivity extends Activity {
   TextView colorLabel=new TextView(this);colorLabel.setText(DirectText.get(this,"color_correction"));colorLabel.setTextColor(Color.WHITE);layout.addView(colorLabel);
   Spinner colorMode=new Spinner(this);MenuStyle.apply(colorMode);colorMode.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{DirectText.get(this,"color_off"),DirectText.get(this,"color_normal"),DirectText.get(this,"color_strong")}));int initialColorMode=tuning.getInt("color_mode",tuning.getBoolean("color_correction",true)?1:0);colorMode.setSelection(initialColorMode>=0&&initialColorMode<=2?initialColorMode:1);layout.addView(colorMode);
   TextView tuningHint=new TextView(this);tuningHint.setText(DirectText.get(this,"tuning_hint"));tuningHint.setTextColor(Color.LTGRAY);layout.addView(tuningHint);
-  Spinner pixels=new Spinner(this);
-  MenuStyle.apply(pixels);
-  String[] modes={"auto","measured","processed"};
-  pixels.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,
-      new String[]{SetupStrings.get(this,"pixels_auto"),"JointSpace / measured","JointSpace / processed"}));
-  pixels.setSelection(Math.max(0,java.util.Arrays.asList(modes).indexOf(JointSpace.selected(this))));
+  Runnable showSourceOptions=()->{
+   boolean useAir=pixels.getSelectedItemPosition()==3;
+   int airVisibility=useAir?android.view.View.VISIBLE:android.view.View.GONE;
+   sleep.setVisibility(airVisibility);lounge.setVisibility(airVisibility);info.setVisibility(airVisibility);
+   for(android.view.View view:new android.view.View[]{blendZones,compensateBorders,borderHint,colorLabel,colorMode,tuningHint})
+    view.setVisibility(useAir?android.view.View.GONE:android.view.View.VISIBLE);
+  };
+  showSourceOptions.run();
   pixels.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
    public void onNothingSelected(android.widget.AdapterView<?> parent){}
    public void onItemSelected(android.widget.AdapterView<?> parent,android.view.View v,int index,long id){
-    if(!modes[index].equals(JointSpace.selected(RootAreasActivity.this))){
-     tuning.edit().putString("pixels",modes[index]).apply();
-     zoneState="zones_pending";updateDirectStart();
+    if(index!=pixels.getSelectedItemPosition()||index<0||index>=modes.length)return;
+    boolean useAir=index==3;
+    if(useAir!=JointSpace.useAir(RootAreasActivity.this)
+        ||(!useAir&&!modes[index].equals(JointSpace.selected(RootAreasActivity.this)))){
+     SharedPreferences.Editor change=tuning.edit().putBoolean("use_air",useAir);
+     if(!useAir)change.putString("pixels",modes[index]);
+     change.apply();
+     if(!useAir)zoneState="zones_pending";
+     updateDirectStart();
     }
+    showSourceOptions.run();
    }
-  });
-  layout.addView(pixels,0);
-  Runnable showSourceOptions=()->{
-   int measuredVisibility=airSource.isChecked()?android.view.View.GONE:android.view.View.VISIBLE;
-   for(android.view.View view:new android.view.View[]{pixels,blendZones,compensateBorders,borderHint,colorLabel,colorMode,tuningHint})
-    view.setVisibility(measuredVisibility);
-
-  };
-  showSourceOptions.run();
-  airSource.setOnCheckedChangeListener((button,checked)->{
-   tuning.edit().putBoolean("use_air",checked).apply();
-   showSourceOptions.run();
   });
   blendZones.setOnCheckedChangeListener((button,checked)->tuning.edit().putBoolean("blend_zones",checked).apply());
   compensateBorders.setOnCheckedChangeListener((button,checked)->tuning.edit().putBoolean("compensate_borders",checked).apply());
@@ -601,7 +625,7 @@ public final class RootAreasActivity extends Activity {
   ScrollView scroll=new ScrollView(this);scroll.addView(layout);
   new android.app.AlertDialog.Builder(this).setTitle(DirectText.get(this,"source_options")).setView(scroll)
       .setPositiveButton(android.R.string.ok,null)
-      .setOnDismissListener(d->{if(!airAvailable&&UiStatus.paired(this)&&!isFinishing()&&!isDestroyed())probeZones();}).show();
+      .setOnDismissListener(d->{if(!JointSpace.useAir(this)&&UiStatus.paired(this)&&!isFinishing()&&!isDestroyed())probeZones();}).show();
  }
  private void styleActionButtons(LinearLayout parent,Button... buttons){
   int width=standardWidth();
@@ -765,12 +789,12 @@ public final class RootAreasActivity extends Activity {
    else if(!directBusy()&&!"zones_ready".equals(zoneState))probeZones();
    else if(RootSyncService.sessionActive())zoneState="zones_ready";
   }
-  if(RootRecovery.pending(this)&&!RootSessionGate.busy()&&!showingRecovery){
+  if(RootRecovery.pending(this)&&!RootSyncService.sessionActive()&&!RootSessionGate.busy()&&!showingRecovery){
    showingRecovery=true;startActivity(new Intent(this,RootRecoveryActivity.class));return;
   }
   showingRecovery=false;
   foreground=true;
-  if(!directBusy()&&bridgePicker!=null){String mac=DirectBridgeProfiles.current(this).getString("mac","");boolean changed=bridgeProfiles.isEmpty()||!bridgeProfiles.get(0).mac.equals(mac);refreshProfiles();if(changed)loadAreas();}stateHandler.removeCallbacks(stateRefresh);stateHandler.post(stateRefresh);stateHandler.removeCallbacks(nativeStatusRefresh);stateHandler.post(nativeStatusRefresh);restoreMainFocus();}
+  if(!directBusy()&&bridgePicker!=null){String mac=DirectBridgeProfiles.current(this).getString("mac","");boolean changed=bridgeProfiles.isEmpty()||!bridgeProfiles.get(0).mac.equals(mac)||!bridgeProfiles.get(0).host.equals(DirectBridgeProfiles.current(this).getString("host",""));refreshProfiles();if(changed)loadAreas();}stateHandler.removeCallbacks(stateRefresh);stateHandler.post(stateRefresh);stateHandler.removeCallbacks(nativeStatusRefresh);stateHandler.post(nativeStatusRefresh);restoreMainFocus();}
  @Override public void onWindowFocusChanged(boolean focused){
   super.onWindowFocusChanged(focused);
   if(focused&&airActivation!=null)airActivation.onWindowFocus();

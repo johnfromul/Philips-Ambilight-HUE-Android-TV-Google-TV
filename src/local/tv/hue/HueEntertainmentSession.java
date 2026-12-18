@@ -17,6 +17,7 @@ final class HueEntertainmentSession implements Closeable {
  private final String host,area;private final HueEntertainmentApi api;private final HueDtlsClient dtls;
  private EntertainmentAreaSelection verifiedSelection;
  private final EntertainmentLease lease;private byte[] key;private boolean started,closed;private int sequence;private long delivered;
+ void loungeWake(long now){dtls.loungeWake(now);}
  long delivered(){return delivered;}
 
  HueEntertainmentSession(Context activity,String host,String appKey,String clientKeyHex,String bridgeId,String areaId){
@@ -52,7 +53,7 @@ final class HueEntertainmentSession implements Closeable {
  private boolean sendFrame(Frame frame)throws Exception{
   if(!started||closed)throw new IllegalStateException("Session is not running");
   clock.awaitSlot();
-  try{byte[] bytes=frame.encode();long start=System.nanoTime();try{dtls.send(bytes);}catch(IOException lost){throw new Disconnected(lost);}clock.sent(start);delivered++;sequence=(sequence+1)&255;return true;}
+  try{byte[] bytes=frame.encode();long start=System.nanoTime();try{if(!dtls.send(bytes))return false;}catch(IOException lost){throw new Disconnected(lost);}clock.sent(start);delivered++;sequence=(sequence+1)&255;return true;}
   catch(Exception failure){try{close();}catch(Exception recovery){failure.addSuppressed(recovery);}throw failure;}
  }
  @Override public synchronized void close()throws IOException{

@@ -7,6 +7,15 @@ final class BridgeTransport {
  private final Map<String,String> schemes=new HashMap<>(),observed=new ConcurrentHashMap<>();private final Set<String> legacyVerified=new HashSet<>();
  BridgeTransport(Context c){this(c,false);}
  BridgeTransport(Context c,boolean requireHttps){this.requireHttps=requireHttps;context=c.getApplicationContext();activity=c instanceof Activity?(Activity)c:null;trust=c.getSharedPreferences("bridge_tls",0);}
+ String observedPin(String host){return observed.getOrDefault(host,"");}
+ // Only the already approved certificate of the original host may authenticate a move.
+ HttpsURLConnection verifyMove(String oldHost,String host)throws Exception{
+  String pin=trust.getString(oldHost,"");
+  if(pin.isEmpty()||!pin.equals(observedPin(host)))throw new java.io.IOException("No matching approved certificate");
+  HttpsURLConnection c=openHttps(host,"/auth/v1",pin,false,false);
+  configure(c);
+  return c;
+ }
  boolean requiresHttps(){return requireHttps;}
  private String scheme(String host)throws Exception{
   if(requireHttps||!trust.getString(host,"").isEmpty())return "https";

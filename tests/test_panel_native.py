@@ -63,6 +63,13 @@ class Probe {
   UiStatus.nativeOn=true;
   assert "On".equals(read().nativePower);
   NativeStopState s=new NativeStopState();
+  assert !s.retryStart("On","false",true,0);
+  assert !s.retryStart("On","false",true,14999);
+  assert s.retryStart("On","false",true,15000);
+  assert !s.retryStart("On","true",true,15001);
+  assert !s.retryStart("On","false",true,30002);
+  assert !s.retryStart("On","false",false,60002);
+  assert !s.retryStart("On","unknown",true,80000);
   assert !s.retry("Off","true",0);
   assert !s.retry("Off","true",14999);
   assert s.retry("Off","true",15000);

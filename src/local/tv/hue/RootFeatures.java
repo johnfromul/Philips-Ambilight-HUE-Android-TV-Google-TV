@@ -24,6 +24,7 @@ final class RootFeatures {
     private RootAccess.Status state = RootAccess.Status.UNCHECKED;
     private AlertDialog dialog;
     private Button check;
+    private CheckBox network;
     private TextView access, pro, notifications;
     private boolean closed;
     private PhilipsStatus lastRead;
@@ -36,7 +37,8 @@ final class RootFeatures {
 
     private String text(String key) { return SetupStrings.get(host,"root_"+key); }
     private boolean enabled() { return prefs.getBoolean("enabled", false); }
-    private boolean granted() { return state == RootAccess.Status.GRANTED; }
+    boolean hasSu(){return RootAccess.executable()!=null;}
+    boolean granted() { return state == RootAccess.Status.GRANTED; }
     CharSequence title() { return UiColors.marks((granted() ? "✓ " : "") + text("title")); }
     private boolean visible() { return dialog != null && dialog.isShowing(); }
 
@@ -72,6 +74,7 @@ final class RootFeatures {
     private void render() {
         refreshMenu.run();
         if (!visible()) return;
+        if(network!=null)network.setEnabled(granted()||network.isChecked());
         String status;
         switch (state) {
             case GRANTED: status = "✓ " + text("granted"); break;
@@ -138,6 +141,25 @@ final class RootFeatures {
             if(on)probe();
             else render();
         });
+        if(LoungeNetwork.supported(host)){
+            network=new CheckBox(host);
+            network.setText(text("lounge"));
+            network.setChecked(prefs.getBoolean(LoungeNetwork.OPTION,false));
+            network.setEnabled(granted()||network.isChecked());
+            MenuStyle.apply(network);
+            InfoBadge.attach(network,14);
+            network.setOnLongClickListener(v->{
+                new AlertDialog.Builder(host).setTitle(text("lounge")).setMessage(text("lounge_help"))
+                    .setPositiveButton(android.R.string.ok,null).show();
+                return true;
+            });
+            network.setOnCheckedChangeListener((b,on)->{
+                if(on&&!granted()){b.setChecked(false);return;}
+                prefs.edit().putBoolean(LoungeNetwork.OPTION,on).apply();
+                b.setEnabled(granted()||on);
+            });
+            box.addView(network);
+        }
         access = new TextView(host);
         pro = new TextView(host);
         notifications = new TextView(host);
@@ -181,7 +203,7 @@ final class RootFeatures {
             render();
             modules();
         });
-        dialog.setOnDismissListener(d -> { dialog = null; check = null; access = pro = notifications = null; });
+        dialog.setOnDismissListener(d -> { dialog = null; network=null; check = null; access = pro = notifications = null; });
         dialog.show();
     }
 

@@ -55,20 +55,21 @@ public class LightsActivity extends Activity {
  private int connectionFocus;
  private static final long BRIDGE_WAIT_MS=120000;
  private int countdownGeneration;
- private int discoveryGeneration;
+ private volatile int discoveryGeneration;
  private void stopCountdown(){countdownGeneration++;}
  private void countdown(String key,long deadline,Runnable expired){
   final int generation=++countdownGeneration;
   Runnable tick=new Runnable(){public void run(){if(closing||generation!=countdownGeneration)return;long remaining=Math.max(0,(deadline-android.os.SystemClock.elapsedRealtime()+999)/1000);status.setText(String.format(getResources().getConfiguration().locale,SetupStrings.get(LightsActivity.this,key),remaining));if(remaining==0){stopCountdown();expired.run();}else panel.postDelayed(this,Math.min(1000,Math.max(1,deadline-android.os.SystemClock.elapsedRealtime())));}};
   tick.run();
  }
- private boolean busy,closing,resolving;
+ private volatile boolean busy,closing;
+ private boolean resolving;
  private NsdManager nsd;
  private NsdManager.DiscoveryListener discovery;
  private interface Task {void run() throws Exception;}
  private static class HueError extends IOException {final int type;HueError(int type,String text){super(text);this.type=type;}}
  @Override public void onCreate(Bundle state) {
-  super.onCreate(state);connectionFocus=state==null?0:state.getInt("connection_focus",0);Diagnostics.init(this);Diagnostics.event("lifecycle","lights.create",""); prefs=getSharedPreferences("hue_bridge",MODE_PRIVATE);bridgeTransport=new BridgeTransport(this);
+  super.onCreate(state);connectionFocus=state==null?0:state.getInt("connection_focus",0);Diagnostics.init(this);Diagnostics.event("lifecycle","lights.create",""); prefs=getSharedPreferences("hue_bridge",MODE_PRIVATE);bridgeTransport=new BridgeTransport(this,directBridgeSetup());
   try(InputStream marker=getAssets().open("native-bridge-diagnostic.txt")){
    nativeBridgeDiagnostic=marker.read()!=-1;
   }catch(IOException ignored){}
@@ -765,7 +766,7 @@ public class LightsActivity extends Activity {
  private void discover() {
   if(discovery!=null){status.setText(Strings.get(this,"search_running"));return;}
   prefs.edit().putBoolean("discovery_searched",true).apply();findBridge.setText(FeatureStrings.get(this,"discover_again"));
-  discoveredHosts.clear();discoveredIds.clear();bridgeAdapter.clear();saveDiscoveredBridges();
+  checkedBridges.clear();discoveredHosts.clear();discoveredIds.clear();bridgeAdapter.clear();saveDiscoveredBridges();
   discoveryId=Diagnostics.id();Diagnostics.event(discoveryId,"bridge.discovery.begin","");
   final int searchGeneration=++discoveryGeneration;
   status.setText(Strings.get(this,"searching"));nsd=(NsdManager)getSystemService(NSD_SERVICE);
@@ -807,7 +808,17 @@ public class LightsActivity extends Activity {
   if(advertisedMatches(saved,advertisedId)||advertisedMatches(saved,s.getServiceName()))
    addDiscoveredBridge(generation,saved.details()+" · "+FeatureStrings.get(LightsActivity.this,"stored"),ip,advertisedId);
   else addDiscoveredBridge(generation,s.getServiceName(),ip,advertisedId);
-  worker.execute(()->{try{JSONObject info=(JSONObject)request(ip,"/api/config",null);String mac=normalize(info.optString("mac"));if(mac.length()!=12)return;String name=info.optString("name",s.getServiceName());String model=info.optString("modelid","");String configBridgeId=normalize(info.optString("bridgeid"));String detail=name+(model.isEmpty()?"":" · "+model)+(configBridgeId.isEmpty()?"":" · Bridge ID: "+configBridgeId)+" · MAC: "+mac;ui(()->addDiscoveredBridge(generation,detail,ip,mac));}catch(Exception e){Diagnostics.error(discoveryId,"bridge.discovery.candidate.error",e);}});});}
+  worker.execute(()->{try{JSONObject info=(JSONObject)request(ip,"/api/config",null);String mac=normalize(info.optString("mac"));if(mac.length()!=12)return;String name=info.optString("name",s.getServiceName());String model=info.optString("modelid","");String configBridgeId=normalize(info.optString("bridgeid"));String detail=name+(model.isEmpty()?"":" · "+model)+(configBridgeId.isEmpty()?"":" · Bridge ID: "+configBridgeId)+" · MAC: "+mac;ui(()->addDiscoveredBridge(generation,detail,ip,mac));
+   if(directBridgeSetup()&&generation==discoveryGeneration&&!busy&&!closing){
+    boolean moved=DirectAddressChange.update(LightsActivity.this,bridgeTransport,ip,mac,configBridgeId,model,
+        ()->generation!=discoveryGeneration||busy||closing);
+    if(moved)ui(()->{
+     checkedBridges.clear();
+     checkedBridges.put(ip,true);
+     if(discoveredHosts.contains(ip))bridgePicker.setSelection(discoveredHosts.indexOf(ip));
+     refreshPairStatus();
+    });
+   }}catch(Exception e){Diagnostics.error(discoveryId,"bridge.discovery.candidate.error",e);}});});}
  });}catch(RuntimeException e){resolving=false;Diagnostics.error(discoveryId,"bridge.discovery.resolve.error",e);resolveNext(generation);}}
  private void addDiscoveredBridge(int generation,String name,String ip,String id){if(generation!=discoveryGeneration||bridgeAdapter==null||hostInput==null)return;int index=discoveredIds.indexOf(id);if(index<0)index=discoveredHosts.indexOf(ip);String label=name+" · "+ip;if(index<0){discoveredIds.add(id);discoveredHosts.add(ip);bridgeAdapter.add(label);Diagnostics.event(discoveryId,"bridge.discovery.candidate.added","count="+discoveredHosts.size());}else{discoveredIds.set(index,id);discoveredHosts.set(index,ip);String old=bridgeAdapter.getItem(index);if(!label.equals(old)){bridgeAdapter.remove(old);bridgeAdapter.insert(label,index);}}saveDiscoveredBridges();refreshPairStatus();}
  private void saveDiscoveredBridges(){

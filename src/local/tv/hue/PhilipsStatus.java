@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
  * Never use a cached switch to authorize a session or change TV settings. */
 final class PhilipsStatus {
  private static final Pattern FORMAT=Pattern.compile(
-  "OK 577=([01]) 575=([01]) 120=([01]) 688=([01]) 689=([0-9]+) 699=[01] 695=[0-9]+ 1433=([01]) 1464=([0-9]+) batch_us=\\[[0-9]+, [0-9]+, [0-9]+\\]");
+  "OK 577=([01]) 575=([01]) 120=([01]) 688=([01]) 689=([0-9]+) 699=[01] 695=[0-9]+ 1433=([01]) 1464=([0-9]+)(?: mode=([0-9]{1,3}))? batch_us=\\[[0-9]+, [0-9]+, [0-9]+\\]");
  final boolean configured,air,hue,light;
  final int style,music;
  private static volatile PhilipsStatus recent;
@@ -22,7 +22,8 @@ final class PhilipsStatus {
  private PhilipsStatus(Matcher m){
   configured="1".equals(m.group(1));air="1".equals(m.group(2));
   hue="1".equals(m.group(3));light="1".equals(m.group(4));
-  style="1".equals(m.group(6))?-1:Integer.parseInt(m.group(5));
+  int live=m.group(8)==null?-1:Integer.parseInt(m.group(8));
+  style="1".equals(m.group(6))?(live<255?live:-1):Integer.parseInt(m.group(5));
   music=Integer.parseInt(m.group(7));
  }
  static PhilipsStatus parse(String line){

@@ -144,7 +144,7 @@ public class MainActivity extends Activity {
    String summary=DirectText.get(this,"native_bridge_configuration")+": "+UiStatus.configuredBridge(this)
        +"\n"+FeatureStrings.get(this,"tv_pairing")+": "+(UiStatus.paired(this)?"✓ "+FeatureStrings.get(this,"stored"):"✕ "+FeatureStrings.get(this,"not_ready"))
        +"\n"+FeatureStrings.get(this,"switch")+": "+("On".equals(value)?FeatureStrings.get(this,"state_on"):"Off".equals(value)?FeatureStrings.get(this,"state_off"):value)
-       +"\n"+FeatureStrings.get(this,"ambilight")+": "+ambilight+"\n"+UiStatus.nativeActiveLabel(this,nativeState)
+       +"\n"+FeatureStrings.get(this,"ambilight")+": "+ambilight+"\n"+("On".equals(value)&&"false".equals(nativeState)?SetupStrings.get(this,"native_unconfirmed"):UiStatus.nativeActiveLabel(this,nativeState))
        +(hint.isEmpty()?"":"\n"+hint)+directSummary();
    runOnUiThread(()->{
     statusReading=false;
@@ -159,10 +159,12 @@ public class MainActivity extends Activity {
     boolean stopping="Off".equals(value)&&active;
     boolean retryStop=nativeStop.retry(value,nativeState,android.os.SystemClock.elapsedRealtime());
     boolean blocked=directBusy();
-    onButton.setText(targetLabel.isEmpty()?Strings.get(this,"on"):String.format(SetupStrings.get(this,"native_start"),targetLabel));
+    boolean retryStart=nativeStop.retryStart(value,nativeState,!blocked&&configured&&supported&&!recoveryPending
+        &&"BSB002".equalsIgnoreCase(targetModel),android.os.SystemClock.elapsedRealtime());
+    onButton.setText(retryStart?SetupStrings.get(this,"native_retry_start"):targetLabel.isEmpty()?Strings.get(this,"on"):String.format(SetupStrings.get(this,"native_start"),targetLabel));
     offButton.setText(retryStop?DirectText.get(this,"retry_native_stop"):
         stopping?DirectText.get(this,"stopping"):Strings.get(this,"off"));
-    onButton.setEnabled(!blocked&&"Off".equals(value)&&!active&&!recoveryPending&&configured&&supported);
+    onButton.setEnabled(!blocked&&(retryStart||"Off".equals(value))&&!active&&!recoveryPending&&configured&&supported);
     offButton.setEnabled(!blocked&&(!stopping||retryStop)&&(requested||active));
    });
   });
@@ -188,9 +190,42 @@ public class MainActivity extends Activity {
    if(generation.get()!=token){Diagnostics.event(id,"observation.skipped","newer_request=true");return;}
    Diagnostics.event(id,"observation.begin","after_seconds="+seconds);
    Diagnostics.network(app,id);
-   try {String saved=new TvApiClient(app,id).getPower();Diagnostics.event(id,"observation.result","after_seconds="+seconds+" saved="+saved+" matches_request="+((desired?"On":"Off").equals(saved))+" native_active="+UiStatus.nativeActiveValue()+" ambilight="+new TvApiClient(app,id).getAmbilightPower());}
-   catch(Exception e){Diagnostics.error(id,"observation.error",e);}
+   try {
+    TvApiClient tv=new TvApiClient(app,id);
+    String saved=tv.getPower();
+    Diagnostics.event(id,"observation.result","after_seconds="+seconds+" saved="+saved+
+        " matches_request="+((desired?"On":"Off").equals(saved))+" native_active="+UiStatus.nativeActiveValue()+
+        " ambilight="+tv.getAmbilightPower());
+    if(desired&&"On".equals(saved)&&(seconds==10||seconds==30)&&generation.get()==token
+        &&"false".equals(UiStatus.nativeActiveValue()))
+     new Thread(()->checkV2(app,id,seconds,token),"HueV2Check").start();
+   }catch(Exception e){Diagnostics.error(id,"observation.error",e);}
   },seconds,java.util.concurrent.TimeUnit.SECONDS);
+ }
+ private static void checkV2(android.content.Context app,String id,int seconds,long token){
+  if(generation.get()!=token)return;
+  String mac=UiStatus.nativeMac(app);
+  if(!"BSB002".equals(UiStatus.bridgeModel(app,mac))||JointSpace.privateOnly(app))return;
+  String result="no_profile";
+  try{
+   String host;
+   try(NativeLink link=new NativeLink(app)){host=link.call(10);}
+   for(DirectBridgeProfiles.Profile profile:DirectBridgeProfiles.all(app)){
+    if(generation.get()!=token)return;
+    if(!mac.equals(profile.mac))continue;
+    if(!profile.host.equals(host)){result="address_mismatch";break;}
+    result="identity_unverified";
+    HueEntertainmentApi api=new HueEntertainmentApi(app,host,profile.token);
+    api.verifyBridge(mac);
+    if(generation.get()!=token)return;
+    result="authorization_unverified";
+    api.applicationId();
+    result="verified";break;
+   }
+  }catch(Exception e){if("no_profile".equals(result))result="unavailable";}
+  if(generation.get()!=token)return;
+  Diagnostics.event(id,"native.v2.check","after_seconds="+seconds+" result="+result+
+      " configured="+NativeBridgeSelection.hasLamps(app)+" native_active="+UiStatus.nativeActiveValue());
  }
  private void sync(boolean on) {
   if(SettingsBackup.hasInterruptedRestore(this)){startActivity(new Intent(this,BackupActivity.class));return;}
@@ -223,6 +258,7 @@ public class MainActivity extends Activity {
       return;
      }
     }
+    if(on&&"true".equals(UiStatus.nativeActiveValue()))throw new IllegalStateException("Already active");
     new TvApiClient(this,id).setPower(on,() -> notifyNative(on,id));
     observe(id,on,token);
     message=Strings.get(this,on?"on_ok":"off_ok");

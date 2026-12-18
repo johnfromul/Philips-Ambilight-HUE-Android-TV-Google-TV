@@ -50,6 +50,8 @@ class Retry { static class Power {
  static class JointSpace {static boolean useAir(Object o){return ((Retry)o).air;}}
  static class SystemClock {static long now=100; static long elapsedRealtime(){return now;}}
  boolean interactive(){return true;}
+ boolean loungeResume(){return false;}
+ boolean standbyBlocked(){return result.startsWith("standby")&&ms<600000;}
  boolean resumeRequested(Object o){return true;}
  void rememberResume(boolean b){}
  Object worker;
@@ -60,7 +62,7 @@ class Retry { static class Power {
  java.util.concurrent.atomic.AtomicBoolean stopRequested=new java.util.concurrent.atomic.AtomicBoolean();
  void waitForRetry(int delay)throws InterruptedException{
    ms+=delay;
-   if("manual".equals(result))stopRequested.set(true);
+   if("manual".equals(result)||"standbyStop".equals(result))stopRequested.set(true);
  }
  """ + part(service,'private static final String BRIDGE_LOST','private Thread worker') + part(service,'private boolean awaitAmbilight','new android.os.Handler(getMainLooper()).post(()->{worker=null;stopSelf();});') + """
    }
@@ -73,6 +75,25 @@ class Retry { static class Power {
      if(calls>1){stopRequested.set(true);return "done";}
      runningSince=0;
      if(!"lostDtls".equals(result))return "lostArea".equals(result)?BRIDGE_LOST:BRIDGE_BUSY;
+   }
+   if("standby".equals(result)){
+     if(ms<600000)throw new AssertionError("Blocked network retried");
+     stopRequested.set(true);return "done";
+   }
+   if(result.startsWith("loungeWake")){
+     if(calls==1){
+       runningSince=0;
+       loungeWake=250000;
+       SystemClock.now=loungeWake+(result.endsWith("Late")?20000:13122);
+       return result.endsWith("Bridge")?BRIDGE_LOST:AIR_FRAME_LOST;
+     }
+     if(ms!=(result.endsWith("Late")?5000:1000))throw new AssertionError("wake delay "+ms);
+     stopRequested.set(true);return "done";
+   }
+   if("resumeAir".equals(result)){
+     if(calls==2&&ms!=1000)throw new AssertionError("slow first Air rejoin");
+     if(calls==3){if(ms!=6000)throw new AssertionError("backoff missing");stopRequested.set(true);}
+     return AIR_FRAME_LOST;
    }
    if("stable".equals(result)||"flapping".equals(result)){
      if(reconnecting)throw new AssertionError("Air budget");
@@ -108,6 +129,16 @@ class Retry { static class Power {
  }
  public static void main(String[] args)throws Exception{
    assertLimits();
+   check("loungeWakeAir",0,2);
+   check("loungeWakeBridge",0,2);
+   check("loungeWakeLate",0,2);
+   SystemClock.now=100;
+   Retry standby=new Retry();standby.result="standby";standby.runRequestedSession(true,null);
+   if(standby.calls!=1||standby.ms!=600000)throw new AssertionError();
+   Retry cancel=new Retry();cancel.result="standbyStop";cancel.runRequestedSession(true,null);
+   if(cancel.calls!=0||cancel.ms!=2000)throw new AssertionError();
+   Retry wake=new Retry();wake.result="resumeAir";wake.runRequestedSession(true,null);
+   if(wake.calls!=3)throw new AssertionError();
    Retry a=new Retry();
    if(!a.awaitAmbilight()||a.ms!=9000)throw new AssertionError();
    for(String reason:new String[]{"manual","native"}){

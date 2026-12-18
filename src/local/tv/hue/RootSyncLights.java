@@ -67,6 +67,6 @@ final class RootSyncLights implements RootSyncCore.Lights {
    Diagnostics.event(preview==null?"direct":preview.operation,
        preview==null?"direct.colors.output":"calibration.frame.output",detail.toString());
   }
-  long now=android.os.SystemClock.elapsedRealtime();if(now-lastMeasure>=1000){lastMeasure=now;HueStreamV2Frame.Channel[] actual=EntertainmentMapping.channels(mapping,pixels);StringBuilder text=new StringBuilder("wall_ms=").append(System.currentTimeMillis()).append(" elapsed_ms=").append(now);for(int i=0;i<mapping.length;i++){EntertainmentMapping.Entry e=mapping[i];HueStreamV2Frame.Channel c=actual[i];text.append(" light=").append(lamps.get(e.pixelIndex-1).id).append(" channel=").append(c.id).append(" rgb=").append(c.red).append(',').append(c.green).append(',').append(c.blue);}android.util.Log.i("SpectrumDirect",text.toString());}
+  long now=android.os.SystemClock.elapsedRealtime();if(sent&&now-lastMeasure>=1000){lastMeasure=now;HueStreamV2Frame.Channel[] actual=EntertainmentMapping.channels(mapping,pixels);StringBuilder text=new StringBuilder("wall_ms=").append(System.currentTimeMillis()).append(" elapsed_ms=").append(now);for(int i=0;i<mapping.length;i++){EntertainmentMapping.Entry e=mapping[i];HueStreamV2Frame.Channel c=actual[i];text.append(" light=").append(lamps.get(e.pixelIndex-1).id).append(" channel=").append(c.id).append(" rgb=").append(c.red).append(',').append(c.green).append(',').append(c.blue);}android.util.Log.i("SpectrumDirect",text.toString());}
  }
 }

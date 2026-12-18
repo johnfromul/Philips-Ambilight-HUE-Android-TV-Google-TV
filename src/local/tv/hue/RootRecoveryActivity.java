@@ -37,7 +37,7 @@ public final class RootRecoveryActivity extends Activity {
    Exception failure=null;try{new RootRecovery(this).run();}catch(Exception e){failure=e;}
    final Exception result=failure;runOnUiThread(()->{
     if(isFinishing()||isDestroyed())return;running=false;
-    if(result==null&&!RootRecovery.pending(this)){setResult(RESULT_OK);finish();return;}
+    if(result==null&&!RootRecovery.pending(this)){RootSyncService.recoveryCompleted();setResult(RESULT_OK);finish();return;}
     retry.setEnabled(true);exit.setEnabled(true);
     status.setText(DirectText.get(this,"recover_failed"));retry.requestFocus();
    });

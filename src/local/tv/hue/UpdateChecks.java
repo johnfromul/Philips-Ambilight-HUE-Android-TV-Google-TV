@@ -226,8 +226,11 @@ final class UpdateChecks {
     private static void showDiagnostics(RootAreasActivity c){
         SharedPreferences p=prefs(c);
         String result=p.getString("result","");
+        String lastTag=p.getString("lastAutoTag",p.getString("available",""));
+        if("found".equals(result)&&!LaunchUpdates.newer(lastTag,c.installedVersion(),includeBeta(c,c.installedVersion())))
+            result="";
         String summary=AppUpdates.label(c,"last_auto")+": "+stamp(p.getLong("checkedAt",0))
-                +(result.isEmpty()?"":"\n"+AppUpdates.label(c,result)+("found".equals(result)?": "+p.getString("lastAutoTag",p.getString("available","")):""));
+                +(result.isEmpty()?"":"\n"+AppUpdates.label(c,result)+("found".equals(result)?": "+lastTag:""));
         if(!c.hasNotificationModule()){
             AlertDialog info=new AlertDialog.Builder(c).setTitle(AppUpdates.label(c,"diagnostics"))
                     .setMessage(summary).setNegativeButton(Strings.get(c,"back"),null).show();

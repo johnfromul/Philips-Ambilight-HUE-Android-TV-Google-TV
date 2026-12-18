@@ -15,7 +15,10 @@ public final class PhilipsRead {
         final int tv,acfg;
         Key(int tv,int acfg){this.tv=tv;this.acfg=acfg;}
     }
-    interface Reader {long read(Key key)throws Exception;}
+    interface Reader {
+        long read(Key key)throws Exception;
+        default int currentMode(){return -1;}
+    }
     static void validate(Key key,int status,long value)throws IOException {
         if(status!=0)throw new IOException("status="+status);
         if(value<0||value>Integer.MAX_VALUE)throw new IOException("range");
@@ -37,6 +40,11 @@ public final class PhilipsRead {
         }
         StringBuilder s=new StringBuilder("OK");
         for(int i=0;i<keys.length;i++)s.append(" ").append(keys[i].tv).append("=").append(values[i]);
+        // The saved manual submode is stale while AI controls the LEDs.
+        for(int i=0;i<keys.length;i++)if(keys[i]==Key.AI&&values[i]==1){
+            int mode=reader.currentMode();
+            if(mode>=0)s.append(" mode=").append(mode);
+        }
         return s+" batch_us="+Arrays.toString(us);
     }
     private static String property(String name)throws Exception {
@@ -67,6 +75,29 @@ public final class PhilipsRead {
             service=Class.forName("android.os.HwBinder").getMethod("getService",String.class,String.class,boolean.class)
                 .invoke(null,IFACE,"default",false);
             if(!binder.isInstance(service))throw new IOException("service unavailable");
+        }
+        // OLED909 build 3000669 only. The optional HAL status must never
+        // invalidate the independently checked native Hue switch.
+        @Override public int currentMode(){
+            final String iface="vendor.tpv.ambilightmanager.amb@1.0::IHAmbilightManager";
+            try{
+                Object hal=Class.forName("android.os.HwBinder").getMethod("getService",String.class,String.class,boolean.class)
+                        .invoke(null,iface,"default",false);
+                if(!binder.isInstance(hal))return -1;
+                Object req=create.newInstance();
+                try{
+                    Object reply=create.newInstance();
+                    try{
+                        token.invoke(req,iface);
+                        index.invoke(req,4); // AMBILIGHT_SETTING_MODE
+                        call.invoke(hal,60,req,reply,0); // getConfigValue
+                        verify.invoke(reply);
+                        if((Integer)readStatus.invoke(reply)!=0)return -1;
+                        int mode=(Integer)readStatus.invoke(reply);
+                        return mode>=0&&mode<255?mode:-1;
+                    }finally{release.invoke(reply);}
+                }finally{release.invoke(req);}
+            }catch(Exception unavailable){return -1;}
         }
         public long read(Key key)throws Exception{
             Object in=create.newInstance();

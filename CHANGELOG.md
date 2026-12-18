@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15-test40 (development preview)
+
+Added Air support for Ambisleep and Lounge Light, standby recovery, an optional app-only power exemption and Direct Bridge address checks. Improved light preview focus, source selection, native V2 diagnostics and the update screen. See the [release notes](docs/RELEASE-1.15-test40.md).
+
 ## 1.15-test39 (development preview)
 
 Includes internal test38. Added per-source and adaptive Music smoothing, Hue stream ownership checks, recovery after connection loss and optional read-only Philips status on OLED909. Improved previews, lamp names, native Bridge checks, stop handling and Magisk help. See the [release notes](docs/RELEASE-1.15-test39.md).

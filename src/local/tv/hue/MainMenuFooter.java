@@ -9,6 +9,10 @@ final class MainMenuFooter extends LinearLayout {
  private final TextView deviceDetails,credits;
  private final String versionLine;
  private String lastHint;
+ private boolean rooted;
+ void setRooted(boolean value){
+  if(rooted!=value){rooted=value;refreshDeviceDetails();}
+ }
  private final String deviceFirmware,deviceModel,deviceUnavailable;
 
  MainMenuFooter(Context context){
@@ -56,7 +60,10 @@ final class MainMenuFooter extends LinearLayout {
     }
    }
   }catch(RuntimeException ignored){}
-  deviceDetails.setText(deviceFirmware+"\n"+deviceModel+"\nIP: "+ip);
+  android.text.SpannableStringBuilder details=new android.text.SpannableStringBuilder(deviceFirmware);
+  if(rooted)details.append("  rooted",new android.text.style.ForegroundColorSpan(0xffffa640),
+      android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+  deviceDetails.setText(details.append("\n").append(deviceModel).append("\nIP: ").append(ip));
  }
  private static final class Firmware {
   static final String VALUE=detect();

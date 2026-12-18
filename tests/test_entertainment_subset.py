@@ -29,6 +29,7 @@ class BridgeTransport {
  static Map<Integer,Boolean> on = new HashMap<>();
 
  BridgeTransport(Context c, boolean https) {}
+ HttpsURLConnection verifyMove(String oldHost,String host)throws Exception{return (HttpsURLConnection)open(host,"/auth/v1");}
  static JSONObject ref(String id,String type) throws Exception {return new JSONObject().put("rid",id).put("rtype",type);}
  static JSONObject area(String id,int... ids) throws Exception {
   JSONArray channels=new JSONArray(), locations=new JSONArray(), members=new JSONArray();

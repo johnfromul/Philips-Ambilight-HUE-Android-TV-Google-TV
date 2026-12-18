@@ -31,6 +31,8 @@ final class UiStatus {
  }
  private static String lookupName(String host,String mac){java.net.HttpURLConnection c=null;try{if(!host.matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}"))return null;c=(java.net.HttpURLConnection)new java.net.URL("http://"+host+"/api/config").openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(2000);c.setReadTimeout(2000);try(java.io.InputStream in=c.getInputStream();java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){byte[] b=new byte[2048];int n;while((n=in.read(b))!=-1){out.write(b,0,n);if(out.size()>65536)return null;}org.json.JSONObject info=new org.json.JSONObject(out.toString("UTF-8"));if(!mac.equals(info.optString("mac").replace(":","").toLowerCase(java.util.Locale.ROOT)))return null;return info.optString("name",mac);}}catch(Exception e){return null;}finally{if(c!=null)c.disconnect();}}
  static String nativeActiveValue(){return property("odm.tpv.sys.HueIsActive");}
+ static String ambisleep(){return property("odm.tpv.sys.AmbiSleepService");}
+ static String lounge(){return property("odm.tpv.sys.LoungeMode");}
  static boolean panelOff(){return "true".equals(property("odm.tpv.sys.GreenMutePowerPress"));}
  private static String property(String key){
   Process p=null;try{p=new ProcessBuilder("/system/bin/getprop",key).start();if(!p.waitFor(2,TimeUnit.SECONDS))return "unknown";byte[] b=new byte[64];int n=p.getInputStream().read(b);String v=n<0?"":new String(b,0,n,"UTF-8").trim();return "true".equals(v)||"false".equals(v)?v:"unknown";}catch(InterruptedException e){Thread.currentThread().interrupt();return "unknown";}catch(Exception e){return "unknown";}finally{if(p!=null)p.destroy();}

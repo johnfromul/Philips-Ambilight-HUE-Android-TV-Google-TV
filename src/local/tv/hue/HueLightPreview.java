@@ -83,7 +83,17 @@ final class HueLightPreview {
   Object owner=new Object();
   try{RootSessionGate.claim(owner);}
   catch(IllegalStateException busy){message(activity,"preview_unavailable");return;}
+  View focus=activity.getCurrentFocus();
+  View trigger=controls.contains(focus)?focus:null;
   setPreviewing(true);
+  View fallback=activity.getCurrentFocus();
+  Runnable finish=()->{
+   setPreviewing(false);
+   if(trigger==null||activity.isFinishing()||activity.isDestroyed())return;
+   View current=activity.getCurrentFocus();
+   if(trigger.isAttachedToWindow()&&trigger.isShown()&&trigger.hasWindowFocus()
+       &&(current==null||current==fallback||current==trigger))trigger.requestFocus();
+  };
   Context context=activity.getApplicationContext();
   try{worker.execute(()->{
    String failure=null;
@@ -94,14 +104,14 @@ final class HueLightPreview {
    catch(Exception e){
     Diagnostics.error("lights","lights.preview.failed",e);
     failure=RootRecovery.pending(context)?"preview_restore_failed":"preview_unavailable";
-   }finally{RootSessionGate.release(owner);activity.runOnUiThread(()->setPreviewing(false));}
+   }finally{RootSessionGate.release(owner);activity.runOnUiThread(finish);}
    String result=failure;
    if(result!=null)activity.runOnUiThread(()->{
     if(!activity.isFinishing()&&!activity.isDestroyed())message(activity,result);
    });
   });}catch(java.util.concurrent.RejectedExecutionException closed){
    RootSessionGate.release(owner);
-   setPreviewing(false);
+   finish.run();
   }
  }
 

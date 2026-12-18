@@ -60,6 +60,10 @@ class LaunchHarness {
         assert !LaunchUpdates.newer(tag,"1.15-test37",true);
         assert !LaunchUpdates.newer(tag,"1.15-test38",true);
         assert !LaunchUpdates.newer("hue-notifications-v1.0.0",old,true);
+        assert LaunchUpdates.newer("v1.15-test40","1.15-test39",true);
+        assert !LaunchUpdates.newer("v1.15-test40","1.15-test39",false);
+        assert !LaunchUpdates.newer("v1.15-test40","1.15-test40",true);
+        assert !LaunchUpdates.newer("v1.15-test39","1.15-test40",true);
         assert LaunchUpdates.shouldPrompt(tag,"");
         assert !LaunchUpdates.shouldPrompt(tag,tag);
         assert !LaunchUpdates.shouldPrompt("",tag);
