@@ -16,7 +16,7 @@ On October 24, an old saved TV IP caused EHOSTUNREACH. After fixing that address
 
 ## Native integration
 
-The development build checks the bridge selected by Philips separately from the Direct Sync selection. A paired BSB003 or BSB004 requires a live response from the optional native bridge module in the Philips service. The module probe runs under the regular app UID. It sends a package-scoped request with the bridge address, model, MAC, Bridge ID and certificate fingerprint. Pairing keys stay out of the request. The notification module is independent.
+The development build checks the bridge selected by Philips separately from the Direct Sync selection. A paired BSB003 or BSBXXX requires a live response from the optional native bridge module in the Philips service. The module probe runs under the regular app UID. It sends a package-scoped request with the bridge address, model, MAC, Bridge ID and certificate fingerprint. Pairing keys stay out of the request. The notification module is independent.
 
 The native menu refreshes this check while visible. Start, native setup and boot recovery check again. If the module does not confirm the Pro, use Direct Sync. Stopping native sync remains available. A normal V2 start needs no module. Switching the Philips configuration between paired bridges requires a separate confirmation while sync is off and leaves it off. A V2 with no compatible lamps can be selected, but cannot start sync.
 
