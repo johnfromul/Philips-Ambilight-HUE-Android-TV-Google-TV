@@ -1,11 +1,15 @@
-# Philips TPM231WW Ambilight + Hue — Android TV / Google TV
+# Ambilight + Hue for Philips Android TV and Google TV
 
-Ambilight + Hue setup and control for compatible **Philips TPM231WW TVs running Android TV / Google TV**, with native Philips integration and experimental Direct Sync. **Titan OS is not supported.** The platform name and model year alone do not establish compatibility.
+Control Hue lights from compatible Philips TVs running **Android TV or Google TV**. The available modes depend on the TV firmware and app version. **Titan OS is not supported.**
 
-[Download version 1.12](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/releases/tag/v1.12) · [Development preview 1.14z](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/releases/tag/v1.14z) · [Installation and pairing](docs/INSTALL.md) · [Technical notes](docs/TECHNICAL.md) · [Build from source](docs/BUILD.md)
+Direct Sync in the 1.15 preview has been tested on the POS901F (QM161E), OLED808 and OLED909 (TPM231WW). See [Compatibility](docs/COMPATIBILITY.md) for the scope of each test.
+
+[Download version 1.12](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/tag/v1.12) · [Development preview 1.15-test40](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/tag/v1.15-test40) · [Installation and pairing](docs/INSTALL.md) · [Technical notes](docs/TECHNICAL.md) · [Build from source](docs/BUILD.md)
+
+> **Updating from 1.15-test40 or an earlier preview?** The built-in updater may reject download links after the repository rename. Once a newer build is available, stop sync and install its APK from [Releases](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases) over the existing app to keep your settings. You only need to do this once.
 
 > [!IMPORTANT]
-> **Using root for Philips status checks in [1.15-test39](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/releases/tag/v1.15-test39)? We strongly recommend turning off Magisk’s access notifications for Ambilight + Hue.** On our OLED909 with Magisk 31.1, the app checks that it still has root access about every five seconds during Direct Sync. Magisk can show a pop-up each time, even over a film or live TV.
+> **Using root for Philips status checks in [1.15-test39](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/tag/v1.15-test39)? We strongly recommend turning off Magisk’s access notifications for Ambilight + Hue.** On our OLED909 with Magisk 31.1, the app checks that it still has root access about every five seconds during Direct Sync. Magisk can show a pop-up each time, even over a film or live TV.
 >
 > In **Magisk → SuperUser**, select the **Ambilight + Hue** app name (`local.tv.hue`). Switch off **Notifications** for this app only. Leave **Superuser access** and **Logging** enabled. This keeps the root checks working and leaves Google TV update notifications unchanged. If you use the app without root, you can skip this step.
 
@@ -18,7 +22,7 @@ Ambilight + Hue setup and control for compatible **Philips TPM231WW TVs running 
 
 ## Development preview 1.14z
 
-[Download the 1.14z prerelease](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/releases/tag/v1.14z) · [Changes in 1.14z](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/blob/v1.14z/docs/RELEASE-1.14z.md) · [Air setup](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/blob/v1.14z/docs/AIR-SETUP.md)
+[Download the 1.14z prerelease](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/tag/v1.14z) · [Changes in 1.14z](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/blob/v1.14z/docs/RELEASE-1.14z.md) · [Air setup](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/blob/v1.14z/docs/AIR-SETUP.md)
 
 The 1.14z preview adds local Ambilight Air pairing without a proxy, QR-based TV pairing, settings backup and a manual update check. Version 1.12 remains the stable release. The stable setup instructions below apply to version 1.12.
 
@@ -26,7 +30,7 @@ The 1.14z preview adds local Ambilight Air pairing without a proxy, QR-based TV 
 >
 > With the app's Accessibility helper enabled, the Philips channel list can scroll by itself during live DVB-S2 viewing on the tested OLED909. The 1.14y test build can enable Air for Direct Sync with the helper off. The public 1.14z preview also pairs with the TV using a QR code without Accessibility. The channel list behaved normally with the helper off. If you enable the optional remote-control assistance in the Philips Air wizard, turn it off after setup.
 
-[Download the updated 1.14z preview](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/releases/tag/v1.14z-air-status). Direct Sync infers that Ambilight Air is enabled when the running session uses Air, the TV sends fresh colour frames, and the Hue Bridge reports our Entertainment session as active. The indicator shows an unknown switch state when any of those signals is unavailable.
+[Download the updated 1.14z preview](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/tag/v1.14z-air-status). Direct Sync infers that Ambilight Air is enabled when the running session uses Air, the TV sends fresh colour frames, and the Hue Bridge reports our Entertainment session as active. The indicator shows an unknown switch state when any of those signals is unavailable.
 
 ## What it does
 

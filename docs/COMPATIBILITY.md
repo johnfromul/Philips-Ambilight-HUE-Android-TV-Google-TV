@@ -1,6 +1,14 @@
 # Compatibility
 
-This project targets compatible Philips TPM231WW TVs running **Android TV / Google TV** and containing the original Philips Hue provider, LinkService, native HueService and TV API. Titan OS is excluded: this Android APK is not a Titan OS application. A model year, shared product branding or platform name alone is not enough to declare support.
+Compatibility depends on the Philips Android TV or Google TV firmware and the selected sync mode. Titan OS is unsupported.
+
+## Direct Sync · 1.15 previews
+
+Direct Sync has been tested on the OLED808 and OLED909 (TPM231WW) and the 55POS901F/12 (QM161E). On the POS901F running QM161E.0.26.70.1, test40 used JointSpace measured in Automatic mode and stopped Direct Sync when the original Philips Ambilight + Hue was enabled. These results apply to the tested configurations.
+
+## Philips native integration · 1.12
+
+The original setup uses the Philips Hue provider, LinkService, native HueService and TV API on compatible TPM231WW TVs.
 
 | TV | Firmware | Evidence |
 | --- | --- | --- |
