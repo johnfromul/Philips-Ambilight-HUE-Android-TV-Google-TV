@@ -1,8 +1,12 @@
-# Philips TPM231WW Ambilight + Hue — Android TV / Google TV
+# Ambilight + Hue for Philips Android TV and Google TV
 
-Ambilight + Hue setup and control for compatible **Philips TPM231WW TVs running Android TV / Google TV**, with native Philips integration and experimental Direct Sync. **Titan OS is not supported.** The platform name and model year alone do not establish compatibility.
+Control Hue lights from compatible Philips TVs running **Android TV or Google TV**. The available modes depend on the TV firmware and app version. **Titan OS is not supported.**
 
-[Download version 1.12](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/releases/tag/v1.12) · [Development preview 1.15-test40](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/releases/tag/v1.15-test40) · [Installation and pairing](docs/INSTALL.md) · [Technical notes](docs/TECHNICAL.md) · [Build from source](docs/BUILD.md)
+Direct Sync in the 1.15 preview has been tested on the POS901F (QM161E), OLED808 and OLED909 (TPM231WW). See [Compatibility](docs/COMPATIBILITY.md) for the scope of each test.
+
+[Download version 1.12](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/tag/v1.12) · [Development preview 1.15-test40](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/tag/v1.15-test40) · [Installation and pairing](docs/INSTALL.md) · [Technical notes](docs/TECHNICAL.md) · [Build from source](docs/BUILD.md)
+
+> **Updating from 1.15-test40 or an earlier preview?** The built-in updater may reject download links after the repository rename. Once a newer build is available, stop sync and install its APK from [Releases](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases) over the existing app to keep your settings. You only need to do this once.
 
 ![Ambilight + Hue artwork](artwork/ambilight-hue-approved.png)
 
@@ -13,7 +17,7 @@ Ambilight + Hue setup and control for compatible **Philips TPM231WW TVs running 
 
 ## Development preview 1.15-test40
 
-[Download test40](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/releases/tag/v1.15-test40) · [Changes and upgrade instructions](docs/RELEASE-1.15-test40.md)
+[Download test40](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/tag/v1.15-test40) · [Changes and upgrade instructions](docs/RELEASE-1.15-test40.md)
 
 > [!IMPORTANT]
 > **Using root for Philips status checks? We strongly recommend turning off Magisk’s access notifications for Ambilight + Hue.** On our OLED909 with Magisk 31.1, the app checks that it still has root access about every five seconds during Direct Sync. Magisk can show a pop-up each time, even over a film or live TV.
@@ -28,7 +32,7 @@ Test40 uses one Direct Sync source selector, keeps focus after light previews an
 
 Open **Advanced settings → Check for updates → Update diagnostics** to see the last automatic check. With the notification module active, you can also use **Test notification** and schedule background checks.
 
-For compatible rooted Philips TVs, the optional [Google TV notifications Magisk module 1.0.0](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/releases/tag/hue-notifications-v1.0.0) adds the app to the Philips notification list. Read the [compatibility checks, test scope and removal instructions](google-tv-notifications/README.md) before installing.
+For compatible rooted Philips TVs, the optional [Google TV notifications Magisk module 1.0.0](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/tag/hue-notifications-v1.0.0) adds the app to the Philips notification list. Read the [compatibility checks, test scope and removal instructions](google-tv-notifications/README.md) before installing.
 
 > **Live TV channel scrolling with Accessibility enabled**
 >

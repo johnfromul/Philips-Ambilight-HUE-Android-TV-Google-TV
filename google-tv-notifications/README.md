@@ -1,6 +1,6 @@
 # Ambilight + Hue notifications for Philips Google TV
 
-[Download the Magisk module](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/releases/tag/hue-notifications-v1.0.0) · [Check a TV without root](STOCK-TV.md) · [Request for TP Vision](OEM-REQUEST.md)
+[Download the Magisk module](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/tag/hue-notifications-v1.0.0) · [Check a TV without root](STOCK-TV.md) · [Request for TP Vision](OEM-REQUEST.md)
 
 This optional module lets the Google TV dashboard consider update notifications from `local.tv.hue`. On the reference OLED909, an unread update produced a blue counter beside Settings and a blue dot on the card. Selecting it opened the app to review the update. Google TV controls whether a card appears, its colour and when the indicator clears.
 
@@ -10,7 +10,7 @@ This optional module lets the Google TV dashboard consider update notifications 
 
 - Reference TV: Philips 65OLED909/12 running Android 14, TPM231WW_R.201.100.228.214, Google TV Launcher 1.0.1041211748, Philips Leanback Customizer 2.5 (15) and Magisk 31.1.
 - The installer requires Android 14, platform TPM231WW_R, Google TV for user 0 and matching Customizer APK and active XML hashes. Other models, launcher versions and Android users are unverified. A model number alone cannot confirm compatibility.
-- Use [Ambilight + Hue 1.15-test36](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/releases/tag/v1.15-test36) for the diagnostic button. Scheduled notifications first appeared in 1.15-test32. The module cannot add the updater to an older app.
+- Use [Ambilight + Hue 1.15-test36](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/tag/v1.15-test36) for the diagnostic button. Scheduled notifications first appeared in 1.15-test32. The module cannot add the updater to an older app.
 - The module requires an existing Magisk installation. It has no Zygisk, LSPosed or Frida dependency. It neither grants notification permission nor installs updates.
 
 **Scope of the list entry.** The tested launcher compares package name prefixes. Adding `local.tv.hue` can also admit notifications from other installed packages whose names begin with that string. The list applies to the package across channels. Only install this module if that scope is acceptable.

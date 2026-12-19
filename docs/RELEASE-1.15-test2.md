@@ -37,4 +37,4 @@ Tests used a Philips **65OLED909/12**, Android 14, firmware `TPM231WW_R.201.100.
 
 Timing depends on how quickly the TV, colour source and Bridge become available. OLED808 and additional Bridge models can be checked separately with the same procedures.
 
-[Direct Sync setup](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/blob/v1.15-test2/docs/DIRECT-SYNC.md) · [Ambilight Air setup](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/blob/v1.15-test2/docs/AIR-SETUP.md) · [Diagnostics](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/blob/v1.15-test2/docs/DIAGNOSTICS.md)
+[Direct Sync setup](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/blob/v1.15-test2/docs/DIRECT-SYNC.md) · [Ambilight Air setup](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/blob/v1.15-test2/docs/AIR-SETUP.md) · [Diagnostics](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/blob/v1.15-test2/docs/DIAGNOSTICS.md)

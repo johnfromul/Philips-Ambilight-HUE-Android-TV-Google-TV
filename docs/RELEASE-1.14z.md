@@ -11,6 +11,6 @@ Experimental prerelease for compatible Philips TPM231WW Android TV / Google TV d
 
 First-time Air pairing and sustained streaming to two Hue lights were tested on the owner's 65OLED909/12 with firmware TPM231WW_R.201.100.228.214. Air after a full TV restart, Wi-Fi and this build on OLED808 remain to be verified. The in-app update check was tested against GitHub. Installation of a newer release through that check remains to be tested.
 
-[Air setup guide](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/blob/v1.14z/docs/AIR-SETUP.md) · [Direct Sync guide](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/blob/v1.14z/docs/DIRECT-SYNC.md) · [Historical Accessibility issue and workaround](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/blob/v1.14x/docs/DIRECT-SYNC.md#known-issues)
+[Air setup guide](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/blob/v1.14z/docs/AIR-SETUP.md) · [Direct Sync guide](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/blob/v1.14z/docs/DIRECT-SYNC.md) · [Historical Accessibility issue and workaround](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/blob/v1.14x/docs/DIRECT-SYNC.md#known-issues)
 
 Install over the existing app with `adb install -r ambilight-hue-1.14z_ambi_air.apk`.

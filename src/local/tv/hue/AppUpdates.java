@@ -22,7 +22,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
 final class AppUpdates {
-    private static final String REPO = "johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV";
+    private static final String REPO = "johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV";
     private static final String API = "https://api.github.com/repos/" + REPO;
     private static final String DOWNLOAD = "https://github.com/" + REPO + "/releases/download/";
     private static final int LIMIT = 64 * 1024 * 1024;

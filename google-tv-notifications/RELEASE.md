@@ -6,9 +6,9 @@ This optional Magisk module adds `local.tv.hue` to the Philips Google TV notific
 
 1. Download **Ambilight-Hue-GoogleTV-Notifications-1.0.0-Magisk.zip** and verify it against **SHA256SUMS.txt**. Install the intact ZIP from Magisk.
 2. Reboot and check the module’s **Action** status. Once enabled and verified, reboot again to refresh Google TV.
-3. In [test36](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/releases/tag/v1.15-test36) allow notifications and use **Advanced settings → Check for updates → Update diagnostics → Test notification**. Check Home before opening the panel. Enable an automatic interval for actual update alerts.
+3. In [test36](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/tag/v1.15-test36) allow notifications and use **Advanced settings → Check for updates → Update diagnostics → Test notification**. Check Home before opening the panel. Enable an automatic interval for actual update alerts.
 4. To undo, remove the module in Magisk and reboot.
 
 **Verification** — A separate test copy on the OLED909 produced the blue count, unread dot, native card and working OK action. This release's installer rebuilt the signed resource overlay for the public package in a temporary directory on that TV. Activation and visual confirmation for the public package are still pending.
 
-[Installation, compatibility and source](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/tree/hue-notifications-v1.0.0/google-tv-notifications) · [Check a stock TV without root](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/blob/hue-notifications-v1.0.0/google-tv-notifications/STOCK-TV.md)
+[Installation, compatibility and source](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/tree/hue-notifications-v1.0.0/google-tv-notifications) · [Check a stock TV without root](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/blob/hue-notifications-v1.0.0/google-tv-notifications/STOCK-TV.md)

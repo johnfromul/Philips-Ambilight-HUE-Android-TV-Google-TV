@@ -2,7 +2,7 @@
 
 Ambilight + Hue already posts an Android TV notification with [TvExtender](https://developer.android.com/reference/android/app/Notification.TvExtender) and a review action. On a stock TV, the closest test of the actual delivery path takes a minute and needs no newer release.
 
-1. Open **Advanced settings → Check for updates → Update diagnostics** in [test36](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/releases/tag/v1.15-test36). If notifications are blocked, enable them for Ambilight + Hue. If the TV reports missing system alerts, check [Google TV notification access](https://support.google.com/googletv/answer/10070482?hl=en) for Google TV itself.
+1. Open **Advanced settings → Check for updates → Update diagnostics** in [test36](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/tag/v1.15-test36). If notifications are blocked, enable them for Ambilight + Hue. If the TV reports missing system alerts, check [Google TV notification access](https://support.google.com/googletv/answer/10070482?hl=en) for Google TV itself.
 2. Select **Test notification** and return Home. Check for an unread indicator beside Settings. Open the dashboard and look for the Ambilight + Hue card. Note whether OK opens the update check. Android can accept the notification even if the launcher never displays it.
 3. For a real update, select Daily, Weekly or Monthly and choose whether to include beta releases. After a scheduled check finds an eligible new version, the app also displays the version in its main menu.
 
