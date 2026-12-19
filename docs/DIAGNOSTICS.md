@@ -2,11 +2,17 @@
 
 Launcher 1.7 and later record each On/Off request with a random correlation ID, wall-clock timestamp, monotonic timestamp, elapsed durations and network transport flags. Events distinguish TCP connect, TLS handshake, request write, status/header/body reads, Digest challenges, HTTP status, saved switch verification and native service notification. Failures record exception types, categories, cause chains and bounded stack frames. Raw exception messages are omitted because they can contain credentials or response data.
 
-Private JSON-lines files rotate at 64 KiB, retaining up to three files (192 KiB). They survive activity closure and process restarts, but not uninstall, data clearing or a TV wipe. Android logcat receives the same events. A write failure is reported to logcat and never prevents a power request.
+In the 1.15 preview, private JSON-lines files rotate at 1 MiB, retaining up to ten files (10 MiB). They survive activity closure and process restarts, but not uninstall, data clearing or a TV wipe. Android logcat receives the same events. A write failure is reported to logcat and never prevents a power request.
 
 After a power attempt, read-only checks sample the saved native switch at 2, 10, 30 and 60 seconds. Times are target delays; slow requests can delay later samples. A newer request cancels remaining older samples. Checks continue after closing the activity while its process remains alive. Android process termination can end monitoring. These checks **do not establish actual lamp synchronization**; they help identify unexpected switch changes. These observational checks never write settings or restart services. In 1.8, the preceding explicit button command has its own bounded recovery: up to two state writes, each followed by a service notification and up to two reads on fresh TLS connections. Socket timeouts are capped by the remaining command budget (30 seconds), with a 3-second normal read timeout for GET. Certificate/authentication failures are not retried as transient failures.
 
-The success message explicitly says that actual light response is unverified. Errors show a diagnostic ID rather than potentially sensitive exception text.
+## Native Mode in test44
+
+The saved Hue switch and the Philips service activity flag are separate signals. A successful write or an accepted service intent only confirms the request. Check the lights as well as the status line.
+
+- Follow a manual restart by its request ID and `restart_v2=true`. The `native.v2.restart` steps bracket the OFF command, settling time, inactivity check, identity recheck, Bridge release and ON command. `native.v2.identity` records successful identity checks and a light count. If a step fails, inspect `native.v2.restart.failed` and `request.error`. A failure after OFF can leave the switch off.
+- For Save–Pair–Sync, look for `setup.commit.ok` and `setup.native.start.observed`. The first records saved settings. The second reports activity at the end of the identity watch. Check `observation.result` for later changes. A rollback cancels pending observations for the abandoned setup.
+- A timeout in the separate Ambilight lookup now produces `observation.ambilight.error`. The Hue result is retained with `ambilight=unknown`. At 10 and 30 seconds, if V2 is enabled but inactive, `native.v2.check` compares the stored address with the app profile and checks the app’s authenticated Bridge access. This cannot confirm the Philips service’s own connection.
 
 ## Collect immediately after a problem
 

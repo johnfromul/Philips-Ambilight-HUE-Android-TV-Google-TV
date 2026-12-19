@@ -4,11 +4,11 @@ Control Hue lights from compatible Philips TVs running **Android TV or Google TV
 
 Direct Sync in the 1.15 preview has been tested on the POS901F (QM161E), OLED808 and OLED909 (TPM231WW). See [Compatibility](docs/COMPATIBILITY.md) for the scope of each test.
 
-[Download version 1.12](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/tag/v1.12) · [Development preview 1.15-test43](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/tag/v1.15-test43) · [Installation and pairing](docs/INSTALL.md) · [Technical notes](docs/TECHNICAL.md) · [Build from source](docs/BUILD.md)
+[Download version 1.12](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/tag/v1.12) · [Development preview 1.15-test44](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/tag/v1.15-test44) · [Installation and pairing](docs/INSTALL.md) · [Technical notes](docs/TECHNICAL.md) · [Build from source](docs/BUILD.md)
 
-> **Updating from test41 or test42?** Open **Advanced settings → Check for updates**, enable **Include beta releases** and check for updates. Confirm installation and reopen the app once. If Direct Sync was running, test43 will try to resume it with the same Bridge and lights.
+> **Updating from test41, test42 or test43?** Open **Advanced settings → Check for updates**, enable **Include beta releases** and check for updates. Confirm installation and reopen the app once. If Direct Sync was running, test44 will try to resume it with the same Bridge and lights.
 >
-> **From test40 or earlier previews**, [download test43](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/download/v1.15-test43/Ambilight-Hue-1.15-test43.apk) and install it over the existing app to keep your settings. Those builds still check APK links against the old repository name.
+> **From test40 or earlier previews**, [download test44](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/download/v1.15-test44/Ambilight-Hue-1.15-test44.apk) and install it over the existing app to keep your settings. Those builds still check APK links against the old repository name.
 
 ![Ambilight + Hue artwork](artwork/ambilight-hue-approved.png)
 
@@ -17,16 +17,18 @@ Direct Sync in the 1.15 preview has been tested on the POS901F (QM161E), OLED808
 - **johnfromul** — project author
 - **Toengel** — co-author · [Toengel’s Philips blog](https://toengel.net/philipsblog) · [Support Toengel via PayPal](https://www.paypal.me/PhilipsToengel)
 
-## Development preview 1.15-test43
+## Development preview 1.15-test44
 
-[Download test43](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/tag/v1.15-test43) · [Changes and upgrade instructions](docs/RELEASE-1.15-test43.md)
+[Download test44](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/tag/v1.15-test44) · [Changes and upgrade instructions](docs/RELEASE-1.15-test44.md)
 
 > [!IMPORTANT]
 > **Using root for Philips status checks? We strongly recommend turning off Magisk’s access notifications for Ambilight + Hue.** On our OLED909 with Magisk 31.1, the app checks that it still has root access about every five seconds during Direct Sync. Magisk can show a pop-up each time, even over a film or live TV.
 >
 > In **Magisk → SuperUser**, select the **Ambilight + Hue** app name (`local.tv.hue`). Switch off **Notifications** for this app only. Leave **Superuser access** and **Logging** enabled. This keeps the root checks working and leaves Google TV update notifications unchanged. If you use the app without root, you can skip this step.
 
-Test43 restores a confirmed Direct Sync session when you reopen the app after an update. A manual stop is respected. For updates started in test43, the app verifies the APK, pauses Direct Sync and releases the Entertainment area before Android asks for confirmation. If you cancel, the app tries to restart the session. Reopen the app if Android deferred the restart.
+Test44 adds a manual restart for a configured Hue Bridge V2 when the native switch is on but Philips reports no active sync. Saving the existing light selection now explicitly requests a start and returns to Native Mode after you dismiss the result. The status shows the saved switch separately from confirmed activity. The OLED909 checks used a Bridge Pro with the compatible module. The V2 restart still needs a hardware test with compatible lights.
+
+Since test43, the app can restore a confirmed Direct Sync session when you reopen the app after an update. A manual stop is respected. For updates started in test43 or later, the app verifies the APK, pauses Direct Sync and releases the Entertainment area before Android asks for confirmation. If you cancel, the app tries to restart the session. Reopen the app if Android deferred the restart.
 
 The stable setup instructions below apply to version 1.12.
 

@@ -48,7 +48,9 @@ public class LightsActivity extends Activity {
  private String bridgeName="";
  private BridgeTransport bridgeTransport;
  private String host,token,bridgeMac,clientKey;
- private boolean showingLights;
+ private boolean showingLights,leavingSetup;
+ private Button saveButton;
+ private final List<LinearLayout> lampRows=new ArrayList<>();
  private boolean nativeBridgeDiagnostic;
  private Runnable afterTvPairing;
  private static final int TV_PAIRING=141;
@@ -77,7 +79,7 @@ public class LightsActivity extends Activity {
  }
  private void base(String title) {
   stopCountdown();
-  choices.clear(); positions.clear();brightness.clear();controls.clear();
+  choices.clear(); positions.clear();brightness.clear();controls.clear();lampRows.clear();saveButton=null;
   panel=new MenuLayout(this);panel.setOrientation(LinearLayout.VERTICAL);
   panel.setPadding(72,32,72,40); panel.setBackgroundColor(Color.rgb(25,38,65));
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.addView(panel);setContentView(scroll);
@@ -164,7 +166,7 @@ public class LightsActivity extends Activity {
   super.onActivityResult(request,result,data);
   if(request!=TV_PAIRING)return;
   busy=false;
-  for(Button control:controls)control.setEnabled(true);
+  setControlsBusy(false);
   if(hostInput!=null)hostInput.setEnabled(true);
   Runnable continuation=afterTvPairing;
   afterTvPairing=null;
@@ -254,7 +256,7 @@ public class LightsActivity extends Activity {
   stopDiscovery();
   busy=true;
   afterTvPairing=continuation;
-  for(Button control:controls)control.setEnabled(false);
+  setControlsBusy(true);
   if(hostInput!=null)hostInput.setEnabled(false);
   status.setText(SetupStrings.get(this,"tv_qr_wait"));
   startActivityForResult(new android.content.Intent(this,QrPairingActivity.class),TV_PAIRING);
@@ -302,16 +304,34 @@ public class LightsActivity extends Activity {
       normalize(info.optString("bridgeid")),info.optString("modelid")))
    throw new IOException("Bridge identity changed after loading lights");
  }
+ // Keep the focused Save button enabled for the TV remote, but swallow activations.
+ // The row also contains preview ImageButtons and Spinners outside the button list.
+ private void setControlsBusy(boolean locked){
+  if(locked&&saveButton!=null)saveButton.requestFocus();
+  for(Button control:controls){
+   if(control==saveButton)control.setClickable(!locked);
+   else control.setEnabled(!locked);
+  }
+  for(LinearLayout row:lampRows){
+   for(int i=0;i<row.getChildCount();i++){
+    android.view.View item=row.getChildAt(i);
+    item.setEnabled(!locked);
+   }
+  }
+ }
  private void task(String message,Task work) {
   if(busy)return;
   final android.view.View focused=getCurrentFocus(),originalPanel=panel;
-  busy=true;for(Button b:controls)b.setEnabled(false);if(hostInput!=null)hostInput.setEnabled(false);
+  busy=true;setControlsBusy(true);if(hostInput!=null)hostInput.setEnabled(false);
   if(bridgePicker!=null)bridgePicker.setEnabled(false);
   status.setText(message);
   worker.execute(() -> {
    String id=Diagnostics.id();diagnosticId.set(id);Diagnostics.event(id,"lights.task.begin","");Diagnostics.network(this,id);
    try {work.run();Diagnostics.event(id,"lights.task.ok","");}catch(Exception e){Diagnostics.error(id,"lights.task.error",e);ui(() -> status.setText(bridgeTransport.requiresHttps()&&(e instanceof ConnectException||e instanceof NoRouteToHostException||e instanceof javax.net.ssl.SSLException)?DirectText.get(this,"https_unavailable")+" ("+id+")":Strings.get(this,"operation_failed",id)));}
-   finally {Diagnostics.event(id,"lights.task.end","");diagnosticId.remove();ui(() -> {stopCountdown();for(Button b:controls)b.setEnabled(true);if(hostInput!=null)hostInput.setEnabled(true);
+   finally {Diagnostics.event(id,"lights.task.end","");diagnosticId.remove();ui(() -> {stopCountdown();
+    if(leavingSetup)return;
+    if(panel==originalPanel)setControlsBusy(false);
+    if(hostInput!=null)hostInput.setEnabled(true);
     if(bridgePicker!=null)bridgePicker.setEnabled(true);
     busy=false;refreshPairStatus();
     if(panel==originalPanel&&focused!=null&&focused.isShown()&&focused.isEnabled())focused.requestFocus();
@@ -495,6 +515,7 @@ public class LightsActivity extends Activity {
   for(int id:ids) {
    JSONObject lamp=lamps.optJSONObject(String.valueOf(id));
    LinearLayout lampRow=new MenuLayout(this);lampRow.setOrientation(LinearLayout.HORIZONTAL);lampRow.setGravity(Gravity.CENTER_VERTICAL);panel.addView(lampRow,new LinearLayout.LayoutParams(-1,108));
+   lampRows.add(lampRow);
    CheckBox box=new CheckBox(this);box.setText(lamp.optString("name",Strings.get(this,"light",id))+"  (ID "+id+")");
    box.setChecked(selected.containsKey(id)&&(!selected.get(id).containsKey("DraftSelected")||selected.get(id).getAsInteger("DraftSelected")==1));box.setFocusable(true);MenuStyle.addLampName(lampRow,box);choices.put(id,box);box.setOnCheckedChangeListener((b,checked)->persistDraft());
    ContentValues row=selected.get(id);
@@ -507,8 +528,8 @@ public class LightsActivity extends Activity {
   int hidden=0;for(int id:selected.keySet())if(!choices.containsKey(id))hidden++;
   status.setText(Strings.get(this,"compatible",ids.size())+(hidden>0?Strings.get(this,"hidden",hidden):""));
   if(ids.isEmpty())text(Strings.get(this,"no_lights"),18);
-  Button save=button(SetupStrings.get(this,trialAvailable()?"trial_run":"save"),this::save);
-  save.setEnabled(!ids.isEmpty()||allowEmptySwitch());
+  saveButton=button(SetupStrings.get(this,trialAvailable()?"trial_run":"save"),this::save);
+  saveButton.setEnabled(!ids.isEmpty()||allowEmptySwitch());
   button(Strings.get(this,"back"),this::back);
   if(!choices.isEmpty())choices.values().iterator().next().requestFocus();
  }
@@ -565,14 +586,14 @@ public class LightsActivity extends Activity {
    if(UiStatus.pro(loadedModel)){
     if(busy)return;
     busy=true;
-    for(Button control:controls)control.setEnabled(false);
+    setControlsBusy(true);
     worker.execute(()->{
      boolean confirmed=NativeBridgeSelection.prepareSave(this,host,bridgeMac,loadedModel);
      if(!confirmed)selectionUnavailable(true);
      ui(()->{
       busy=false;
       if(confirmed)startTvPairing(()->writeConfiguration(rows,true,false));
-      else for(Button control:controls)control.setEnabled(true);
+      else setControlsBusy(false);
      });
     });
     return;
@@ -649,8 +670,17 @@ public class LightsActivity extends Activity {
   });
  }
 
+ private void returnToNativeMenu(String message,boolean saved){
+  leavingSetup=true;
+  status.setText(message);
+  if(saved)getSharedPreferences("light_drafts",0).edit().remove(bridgeMac).apply();
+  setResult(RESULT_OK);
+  new AlertDialog.Builder(this).setMessage(message)
+      .setPositiveButton(android.R.string.ok,(dialog,which)->finish())
+      .setOnCancelListener(dialog->finish()).show();
+ }
+
  private void writeConfiguration(Map<Integer,ContentValues> rows,boolean newlyPaired,boolean trial){
-  for(CheckBox box:choices.values())box.setEnabled(false);
   task(Strings.get(this,"saving"),()->{
    SharedPreferences recovery=getSharedPreferences("native_setup_recovery",0);JSONObject snapshot=null;
    boolean switchWhileOff=switchingNativeBridge()&&!trial;
@@ -662,17 +692,16 @@ public class LightsActivity extends Activity {
      ui(()->status.setText(SetupStrings.get(this,"check_model")));
      return;
     }
-    if(needsModule&&!trial)RootSessionGate.claim(gate);
+    if(!trial)RootSessionGate.claim(gate);
     if(recovery.contains("snapshot"))throw new IOException("Recovery required");
     if(trial&&(!trialAvailable()||RootSyncService.sessionActive()||RootRecovery.pending(this)||RootSessionGate.busy())){
      throw new IOException("Bridge trial unavailable while synchronization is running");
     }
     checkBridge(host,bridgeMac);boolean initialMatch=tvMac().equals(nativeMacAtLoad)&&readSelection().equals(nativeRowsAtLoad);Diagnostics.event(diagnosticId.get(),"setup.baseline.checked","matches="+initialMatch+" switching="+!bridgeMac.equals(nativeMacAtLoad));if(!initialMatch)throw new IOException("Native configuration changed");
-    TvApiClient api=new TvApiClient(this);String power=api.getPower();if(!"On".equals(power)&&!"Off".equals(power))throw new IOException("Unknown power state");
+    TvApiClient api=new TvApiClient(this,diagnosticId.get());String power=api.getPower();if(!"On".equals(power)&&!"Off".equals(power))throw new IOException("Unknown power state");
     if(!"Off".equals(power)||"true".equals(UiStatus.nativeActiveValue())){
      Diagnostics.event(diagnosticId.get(),"setup.blocked","reason=native_sync_not_stopped");
-     ui(()->new AlertDialog.Builder(this).setMessage(FeatureStrings.get(this,"native_setup_stop_first"))
-         .setPositiveButton("OK",null).show());
+     ui(()->returnToNativeMenu(FeatureStrings.get(this,"native_setup_stop_first"),false));
      return;
     }
     if(!trial&&(RootSyncService.sessionActive()||RootRecovery.pending(this)))throw new IOException("Direct sync or recovery is active");
@@ -706,7 +735,10 @@ public class LightsActivity extends Activity {
      if(trial)Diagnostics.event(diagnosticId.get(),"setup.trial.backup.ok",
          "previous_ip="+snapshot.getString("ip")+" target_ip="+host+" target_mac="+bridgeMac);
      try{
-      Diagnostics.event(diagnosticId.get(),"setup.native.stop.begin","");api.setPower(false,()->NativeLink.notifyService(this,false));
+      final String checkId=diagnosticId.get();
+      final long observation=NativeObservation.begin();
+      Diagnostics.event(checkId,"setup.native.stop.begin","");
+      api.setPower(false,()->NativeLink.notifyService(this,false,checkId));
       long earliestStart=android.os.SystemClock.elapsedRealtime()+5000;
       link.awaitFree();Diagnostics.event(diagnosticId.get(),"setup.native.stop.free","");
       link.clear("HueLampsInfo");link.clear("HueGroupInfo");link.clear("HueBridgeInfo");
@@ -723,9 +755,10 @@ public class LightsActivity extends Activity {
       if(!switchWhileOff){
        if(pro&&!NativeBridgeSelection.prepareSave(this,host,bridgeMac,loadedModel))
         throw new IOException("Bridge Pro confirmation expired");
-       api.setPower(true);
+       api.setPower(true,()->NativeLink.notifyService(this,true,checkId));
+       if(!trial)NativeObservation.observe(this,checkId,true,observation);
       }
-      final String checkId=diagnosticId.get();Diagnostics.event(checkId,"setup.native.identity.watch.begin","");
+      Diagnostics.event(checkId,"setup.native.identity.watch.begin","");
       BridgeSwitchGuard.verify(new BridgeSwitchGuard.Probe(){
        private String observedAddress,observedMac;
        public String address()throws Exception{return observedAddress=link.call(10);}
@@ -749,17 +782,22 @@ public class LightsActivity extends Activity {
       if(!recovery.edit().clear().commit())throw new IOException("Commit marker failed");
       initial=readSelection();nativeRowsAtLoad=initial;nativeMacAtLoad=bridgeMac;
       prefs.edit().putString("configured_name",bridgeName).putString("configured_mac",bridgeMac).putString("configured_host",host).commit();
-      getSharedPreferences("light_drafts",0).edit().remove(bridgeMac).commit();
-      Diagnostics.event(diagnosticId.get(),"setup.commit.ok","lamps="+rows.size());ui(()->{String message=(newlyPaired?SetupStrings.get(this,"tv_qr_success")+"\n":"")+(switchWhileOff?SetupStrings.get(this,"saved_off"):SetupStrings.get(this,"native_saved")+"\n"+UiStatus.nativeActiveLabel(this,observedActivity));status.setText(message);new AlertDialog.Builder(this).setMessage(message).setPositiveButton("OK",(d,w)->connectionScreen()).show();});
+      Diagnostics.event(checkId,"setup.commit.ok","lamps="+rows.size());
+      ui(()->{
+       String message=(newlyPaired?SetupStrings.get(this,"tv_qr_success")+"\n":"")
+           +(switchWhileOff?SetupStrings.get(this,"saved_off"):SetupStrings.get(this,"native_saved")
+           +"\n"+UiStatus.nativeActiveLabel(this,observedActivity));
+       returnToNativeMenu(message,true);
+      });
      }catch(Exception e){
+      NativeObservation.begin(); // Cancel checks for the configuration being rolled back.
       Diagnostics.error(diagnosticId.get(),"setup.commit.failed",e);
       try{Diagnostics.event(diagnosticId.get(),"setup.rollback.begin","identity_mismatch="+(e instanceof BridgeSwitchGuard.Mismatch));restoreSnapshot(link,api,snapshot);if(!recovery.edit().clear().commit())throw new IOException("Rollback marker");Diagnostics.event(diagnosticId.get(),"setup.rollback.complete","");String id=diagnosticId.get();boolean mismatch=e instanceof BridgeSwitchGuard.Mismatch;ui(()->{String message=mismatch?FeatureStrings.get(this,"switch_mismatch"):SetupStrings.get(this,"failed_restored")+id;status.setText(message);if(mismatch)new AlertDialog.Builder(this).setMessage(message+"\n"+Strings.get(this,"operation_failed",id)).setPositiveButton("OK",null).show();});}
       catch(Exception rollback){Diagnostics.error(diagnosticId.get(),"setup.rollback.failed",rollback);String id=diagnosticId.get();ui(()->{connectionScreen();status.setText(SetupStrings.get(this,"recovery")+id);});}
      }
     }
    }finally{
-    if(needsModule&&!trial)RootSessionGate.release(gate);
-    ui(()->{for(CheckBox box:choices.values())box.setEnabled(true);});
+    if(!trial)RootSessionGate.release(gate);
    }
   });
  }
@@ -835,7 +873,7 @@ public class LightsActivity extends Activity {
  private void stopDiscovery(){discoveryGeneration++;resolveQueue.clear();resolving=false;stopCountdown();if(discovery!=null){try{nsd.stopServiceDiscovery(discovery);}catch(RuntimeException ignored){Diagnostics.error(discoveryId,"bridge.discovery.stop.error",ignored);}discovery=null;}}
  private String nativeSignature(){return nativeMacAtLoad+":"+String.valueOf(nativeRowsAtLoad);}
  private void persistDraft(){
-  if(!showingLights||bridgeMac==null||initial==null)return;
+  if(!showingLights||leavingSetup||bridgeMac==null||initial==null)return;
   try{JSONObject draft=new JSONObject().put("native",nativeSignature());JSONArray rows=new JSONArray();for(Map.Entry<Integer,CheckBox> e:choices.entrySet()){int id=e.getKey();if(!positions.containsKey(id)||!brightness.containsKey(id))continue;ContentValues original=initial.get(id);JSONObject row=new JSONObject().put("LampID",id).put("Angle",positions.get(id)).put("Brightness",brightness.get(id).getSelectedItemPosition()+1).put("Placement",original==null?1:original.getAsInteger("Placement")).put("ConfigureStatus",1).put("DraftSelected",e.getValue().isChecked()?1:0);rows.put(row);}draft.put("rows",rows);getSharedPreferences("light_drafts",0).edit().putString(bridgeMac,draft.toString()).apply();}catch(Exception e){Diagnostics.error("draft","draft.save.failed",e);}
  }
  private Map<Integer,ContentValues> restoreDraft(String mac,Map<Integer,ContentValues> saved){

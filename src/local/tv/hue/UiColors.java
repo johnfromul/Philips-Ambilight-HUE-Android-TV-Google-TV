@@ -12,5 +12,24 @@ final class UiColors {
   };
  }
  static CharSequence marks(String value){SpannableString text=new SpannableString(value);for(int i=0;i<value.length();i++){char ch=value.charAt(i);if(ch=='✓'||ch=='✕')text.setSpan(new ForegroundColorSpan(ch=='✓'?GREEN:RED),i,i+1,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);}return text;}
- static CharSequence summary(Context c,String value){SpannableString text=new SpannableString(marks(value));int end=value.indexOf('\n');if(end<0)end=value.length();text.setSpan(new ForegroundColorSpan(YELLOW),0,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);String prefix=FeatureStrings.get(c,"switch")+": ";int from=value.indexOf(prefix);if(from>=0){int start=from+prefix.length(),to=value.indexOf('\n',start);if(to<0)to=value.length();String state=value.substring(start,to);if(state.equals(FeatureStrings.get(c,"state_on"))||state.equals(FeatureStrings.get(c,"state_off")))text.setSpan(new ForegroundColorSpan(state.equals(FeatureStrings.get(c,"state_on"))?GREEN:RED),from,to,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);}return text;}
+ // The stored switch is neutral. Only a confirmed service state is green.
+ static CharSequence nativeSummary(Context c,String summary,NativeStopState.State state,String extra){
+  int color=Color.WHITE;
+  String label;
+  switch(state){
+   case OFF: label=SetupStrings.get(c,"native_off");break;
+   case STARTING: label=DirectText.get(c,"starting");color=YELLOW;break;
+   case STOPPING: label=DirectText.get(c,"stopping");color=YELLOW;break;
+   case ACTIVE: label=FeatureStrings.get(c,"active");color=GREEN;break;
+   case INACTIVE: label=SetupStrings.get(c,"native_unconfirmed");color=Color.rgb(255,166,78);break;
+   case ERROR: label=SetupStrings.get(c,"native_read_error");color=RED;break;
+   case UNPAIRED: return marks(summary+extra);
+   default: label=FeatureStrings.get(c,"service_unknown");color=YELLOW;
+  }
+  SpannableString text=new SpannableString(marks(summary+"\n"+label+extra));
+  int start=summary.length()+1;
+  text.setSpan(new ForegroundColorSpan(color),start,start+label.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+  text.setSpan(new ForegroundColorSpan(YELLOW),0,summary.indexOf('\n'),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+  return text;
+ }
 }

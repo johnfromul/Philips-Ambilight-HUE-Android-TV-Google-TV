@@ -21,6 +21,11 @@ final class NativeLink implements AutoCloseable {
  String call(int code,String...args)throws Exception{
   Parcel in=Parcel.obtain(),out=Parcel.obtain();try{in.writeInterfaceToken("org.droidtv.ambihue.LinkServiceAccess");for(String s:args)in.writeString(s);if(!ready.get().transact(code,in,out,0))throw new IOException("Native transaction unavailable");out.readException();return code==4||code==7||code==10?out.readString():null;}finally{in.recycle();out.recycle();}
  }
+ static void notifyService(Context c,boolean on,String id){
+  Diagnostics.event(id,"native_service.notify.begin","desired="+(on?"On":"Off"));
+  notifyService(c,on);
+  Diagnostics.event(id,"native_service.notify.accepted","actual_light_sync=unverified");
+ }
  static void notifyService(Context c,boolean on){ComponentName n=c.startForegroundService(new Intent().setComponent(new ComponentName("org.droidtv.alhuewizard","org.droidtv.ambihue.HueService")).setAction("org.droidtv.ambihue.HueService."+(on?"ALHUEON":"ALHUEOFF")));if(n==null)throw new IllegalStateException("Native Hue service unavailable");}
  void awaitFree()throws Exception{long until=SystemClock.elapsedRealtime()+8000;while(true){Parcel in=Parcel.obtain(),out=Parcel.obtain();int status;try{in.writeInterfaceToken("org.droidtv.ambihue.LinkServiceAccess");if(!ready.get().transact(3,in,out,0))throw new IOException("Bridge status unavailable");out.readException();status=out.readInt();}finally{in.recycle();out.recycle();}if(status==2)return;if(SystemClock.elapsedRealtime()>=until)throw new IOException("Bridge is busy");Thread.sleep(150);}}
  JSONArray rows(String table)throws Exception{

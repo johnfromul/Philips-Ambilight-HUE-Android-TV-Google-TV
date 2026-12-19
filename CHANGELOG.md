@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15-test44 (development preview)
+
+Added a guarded OFF/ON restart for inactive native V2 sessions, an explicit Philips start request after saving and independent status diagnostics. Fixed remote focus and return to Native Mode after saving. See the [release notes](docs/RELEASE-1.15-test44.md).
+
 ## 1.15-test43 (development preview)
 
 Reopening the app after an update can now restore a previously active Direct Sync session. Starting with test43, the updater pauses active streaming before installation and attempts to resume it if you cancel. Manual stops remain in effect. See the [release notes](docs/RELEASE-1.15-test43.md).
