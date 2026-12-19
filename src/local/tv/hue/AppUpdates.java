@@ -203,7 +203,7 @@ final class AppUpdates {
                         || !sameSigner(installed, candidate, modern)) {
                     throw new IOException("APK identity, signature or version mismatch");
                 }
-                submit(activity, apk);
+                submit(activity, apk, code(candidate));
             } finally {
                 apk.delete();
             }
@@ -222,7 +222,7 @@ final class AppUpdates {
         return android.os.Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
     }
 
-    private static void submit(Activity activity, File apk) throws IOException {
+    private static void submit(Activity activity, File apk, long target) throws IOException {
         PackageInstaller installer = activity.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(
                 PackageInstaller.SessionParams.MODE_FULL_INSTALL);
@@ -237,12 +237,15 @@ final class AppUpdates {
                 transfer(input, output, LIMIT);
                 session.fsync(output);
             }
-            Intent callback = new Intent(activity, UpdateInstallReceiver.class);
+            UpdateSync.prepare(activity, id, target);
+            Intent callback = new Intent(activity, UpdateInstallReceiver.class).putExtra(UpdateSync.EXTRA,id);
             int flags = PendingIntent.FLAG_UPDATE_CURRENT;
             if (android.os.Build.VERSION.SDK_INT >= 31) flags |= PendingIntent.FLAG_MUTABLE;
             session.commit(PendingIntent.getBroadcast(activity, id, callback, flags).getIntentSender());
         } catch (IOException | RuntimeException error) {
-            installer.abandonSession(id);
+            try { installer.abandonSession(id); }
+            catch (RuntimeException failure) { error.addSuppressed(failure); }
+            UpdateSync.cancelled(activity,id);
             throw error;
         }
     }

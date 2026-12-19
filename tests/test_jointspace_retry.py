@@ -64,7 +64,7 @@ class Retry { static class Power {
    ms+=delay;
    if("manual".equals(result)||"standbyStop".equals(result))stopRequested.set(true);
  }
- """ + part(service,'private static final String BRIDGE_LOST','private Thread worker') + part(service,'private boolean awaitAmbilight','new android.os.Handler(getMainLooper()).post(()->{worker=null;stopSelf();});') + """
+ """ + part(service,'private static final String BRIDGE_LOST','private Thread worker') + part(service,'private boolean awaitAmbilight','new android.os.Handler(getMainLooper()).post(()->{') + """
    }
  }
  String runSession(ResultReceiver activation,boolean reconnecting){

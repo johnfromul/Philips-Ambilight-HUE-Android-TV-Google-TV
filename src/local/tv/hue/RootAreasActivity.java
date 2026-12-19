@@ -57,6 +57,7 @@ public final class RootAreasActivity extends Activity {
  private int mainStatusIndex;
  private boolean notificationModule,launchPending,offerPending,foreground;
  private String installedVersion="";
+ private android.content.pm.PackageInfo installedPackage;
  private ScrollView screen;
  private Button lightsEntry;
  private int focusedAction=2;
@@ -89,7 +90,7 @@ public final class RootAreasActivity extends Activity {
   Diagnostics.init(this);
   try{
    android.content.pm.PackageInfo app=getPackageManager().getPackageInfo(getPackageName(),0);
-   installedVersion=app.versionName;
+   installedPackage=app;installedVersion=app.versionName;
    Diagnostics.event("app","app.open","version="+app.versionName+" api="+android.os.Build.VERSION.SDK_INT);
   }catch(android.content.pm.PackageManager.NameNotFoundException ignored){}
   AirCapability.updateHelper(this);
@@ -822,14 +823,15 @@ public final class RootAreasActivity extends Activity {
   if(!initialLanguage.equals(getSharedPreferences("app_language",0).getString("language",""))){recreate();return;}
   rootFeatures.resume();
   footer.refreshDeviceDetails();
+  boolean resumingUpdate=UpdateSync.onOpen(this,installedPackage);
   airAvailable=AirCapability.available(this);
   Diagnostics.event("air","air.capability","available="+airAvailable);
-  if(!airAvailable){
+  if(!resumingUpdate&&!airAvailable){
    if(!UiStatus.paired(this))zoneState="zones_pending";
    else if(!directBusy()&&!"zones_ready".equals(zoneState))probeZones();
    else if(RootSyncService.sessionActive())zoneState="zones_ready";
   }
-  if(RootRecovery.pending(this)&&!RootSyncService.sessionActive()&&!RootSessionGate.busy()&&!showingRecovery){
+  if(!resumingUpdate&&RootRecovery.pending(this)&&!RootSyncService.sessionActive()&&!RootSessionGate.busy()&&!showingRecovery){
    showingRecovery=true;startActivity(new Intent(this,RootRecoveryActivity.class));return;
   }
   showingRecovery=false;

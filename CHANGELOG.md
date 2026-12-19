@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15-test43 (development preview)
+
+Reopening the app after an update can now restore a previously active Direct Sync session. Starting with test43, the updater pauses active streaming before installation and attempts to resume it if you cancel. Manual stops remain in effect. See the [release notes](docs/RELEASE-1.15-test43.md).
+
 ## 1.15-test42 (development preview)
 
 Back returns to the parent menu with the previous selection highlighted. Manual update checks keep the update menu open. The app now handles installation permission and Ambilight Air setup results separately. See the [release notes](docs/RELEASE-1.15-test42.md).

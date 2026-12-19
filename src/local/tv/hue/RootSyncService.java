@@ -20,6 +20,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class RootSyncService extends Service {
  static final String START="local.tv.hue.root.START", STOP="local.tv.hue.root.STOP";
  static final String RESUME="local.tv.hue.root.RESUME";
+ static final String PAUSE_UPDATE="local.tv.hue.root.PAUSE_UPDATE", RESUME_UPDATE="local.tv.hue.root.RESUME_UPDATE";
+ private volatile ResultReceiver updateReply;
+ private int updateSession=-1;
  static final String RESUME_PREFS="direct_resume";
  static final String AIR_ACTIVATION="local.tv.hue.root.AIR_ACTIVATION";
  private static volatile String state="off";
@@ -94,17 +97,35 @@ public final class RootSyncService extends Service {
  @Override public IBinder onBind(Intent intent){return null;}
  @Override public int onStartCommand(Intent intent,int flags,int id){
   String action=intent==null?"":intent.getAction();
+  if(PAUSE_UPDATE.equals(action)){
+   ResultReceiver reply=intent.getParcelableExtra("reply");
+   int session=intent.getIntExtra(UpdateSync.EXTRA,-1);
+   if(reply==null||worker==null||stopRequested.get()||!UpdateSync.arm(this,session,UpdateSync.target(intent))){
+    if(reply!=null)reply.send(0,null);
+    if(worker==null)stopSelf();
+    return START_NOT_STICKY;
+   }
+   updateSession=session;
+   updateReply=reply;
+   stopRequested.set(true);
+   synchronized(retrySignal){retrySignal.notifyAll();}
+   Diagnostics.event("update","update.sync.pausing","session="+session);
+   return START_NOT_STICKY;
+  }
   if(STOP.equals(action)){
    stopRequested.set(true);
    synchronized(retrySignal){retrySignal.notifyAll();}
-   rememberResume(false);
+   UpdateSync.clear(getSharedPreferences(RESUME_PREFS,0).edit()).putBoolean("requested",false).commit();
    if(worker==null)stopSelf();
    return START_NOT_STICKY;
   }
   boolean manual=START.equals(action);
-  boolean resume=(intent==null||RESUME.equals(action))&&resumeRequested(this);
+  boolean update=RESUME_UPDATE.equals(action)&&worker==null
+      &&UpdateSync.consume(this,intent.getIntExtra(UpdateSync.EXTRA,-1));
+  boolean resume=update||((intent==null||RESUME.equals(action))&&resumeRequested(this));
   if(!manual&&!resume){if(worker==null)stopSelf();return START_NOT_STICKY;}
   if(worker!=null)return START_STICKY;
+  if(manual&&UpdateSync.pending(this))UpdateSync.clear(getSharedPreferences(RESUME_PREFS,0).edit()).commit();
   NotificationManager notifications=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);
   String channel="root_sync";
   android.content.Context localized=AppLanguage.wrap(this);
@@ -115,10 +136,25 @@ public final class RootSyncService extends Service {
    .setContentTitle("Ambilight + Hue").setContentText(DirectText.get(localized,"option")).setContentIntent(pending).setOngoing(true).build();
   startForeground(4201,notification);
   Diagnostics.init(this);
-  if(resume)Diagnostics.event("direct","direct.resume.trigger",intent==null?"service_restart":"boot");
+  if(resume)Diagnostics.event("direct","direct.resume.trigger",update?"update":intent==null?"service_restart":"boot");
   retryKey="";retryNumber=0;stopRequested.set(false);failureKey="sync_failed";state="starting";
   ResultReceiver activation=manual?intent.getParcelableExtra(AIR_ACTIVATION):null;
-  worker=new Thread(()->runRequestedSession(resume,activation),"root-sync");
+  worker=new Thread(()->{
+   if(update&&RootRecovery.pending(this)){
+    // A previous build may have been replaced mid-stream. Do not write
+    // old light states over native Philips sync or an unknown TV state.
+    try{
+     if(!"Off".equals(DirectStatus.whileWaiting(this,"update",false).nativePower))
+      throw new IllegalStateException("Native synchronization is active");
+    }catch(Exception unavailable){
+     Diagnostics.error("update","update.sync.recovery_blocked",unavailable);
+     rememberResume(false);state="recovery";failureKey="recovery";
+     new android.os.Handler(getMainLooper()).post(()->{worker=null;stopSelf();});
+     return;
+    }
+   }
+   runRequestedSession(resume,activation);
+  },"root-sync");
   worker.start();
   return START_STICKY;
  }
@@ -426,7 +462,18 @@ public final class RootSyncService extends Service {
    if(!stopRequested.get())rememberResume(false);
    if(RootRecovery.pending(this)){state="recovery";failureKey="recovery";}
    else if(!"error".equals(state))state="off";
-   new android.os.Handler(getMainLooper()).post(()->{worker=null;stopSelf();});
+   new android.os.Handler(getMainLooper()).post(()->{
+    worker=null;
+    ResultReceiver reply=updateReply;
+    int session=updateSession;
+    updateReply=null;
+    updateSession=-1;
+    stopSelf();
+    if(reply!=null){
+     reply.send(1,null);
+     UpdateSync.afterPause(this,session);
+    }
+   });
   }
  }
  private String runSession(ResultReceiver activation,boolean reconnecting){
@@ -586,7 +633,7 @@ public final class RootSyncService extends Service {
    if(monitorThread!=null)monitorThread.interrupt();
    reader.close();
    if(engine!=null)try{
-    engine.stop(!"error".equals(state));
+    engine.stop(updateReply==null&&!"error".equals(state));
     Diagnostics.event(diagnosticId,"direct.cleanup.completed","recovery_pending="+RootRecovery.pending(this));
    }catch(Exception e){
     Diagnostics.error(diagnosticId,"direct.cleanup.error",e);

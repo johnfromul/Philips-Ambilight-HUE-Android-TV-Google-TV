@@ -7,6 +7,7 @@ import android.content.Intent;
 public final class DirectBootReceiver extends BroadcastReceiver {
  @Override public void onReceive(Context context,Intent intent){
   if(!Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction()))return;
+  if(UpdateSync.pending(context))return;
   boolean direct=RootSyncService.resumeRequested(context);
   if(!direct&&(JointSpace.privateOnly(context)||!UiStatus.paired(context)))return;
   Intent start=direct
