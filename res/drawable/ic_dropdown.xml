@@ -1,0 +1,9 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="34dp" android:height="24dp"
+    android:viewportWidth="34" android:viewportHeight="24"
+    android:autoMirrored="true" android:tint="@color/dropdown_tint">
+    <!-- The trailing space keeps the stroke clear of the yellow focus border. -->
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="2.6"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M6,9 L13,16 L20,9" />
+</vector>

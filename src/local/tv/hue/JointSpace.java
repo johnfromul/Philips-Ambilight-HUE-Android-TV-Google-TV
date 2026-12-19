@@ -97,6 +97,10 @@ final class JointSpace {
       ||measured.lit==0&&processed.lit>0))return "processed";
   return measured.usable()?"measured":null;
  }
+ static boolean blackDuringProbe(String source,Sample measured,Sample processed){
+  return "processed".equals(source)&&processed.usable()&&processed.lit==0
+      &&measured.usable()&&measured.lit>0;
+ }
  static String probe(Context c)throws Exception{
   TvApiClient api=new TvApiClient(c);
   api.limitOperationTime(8000);
@@ -113,7 +117,7 @@ final class JointSpace {
   String source=choose(selected(c),measured,processed);
   if(source==null)throw new IOException("No readable colour source");
   c.getSharedPreferences("zone_probe",0).edit().putString("source",source).apply();
-  processedBlack="processed".equals(source)&&processed.lit==0&&measured.lit>0;
+  processedBlack=blackDuringProbe(source,measured,processed);
   if(processedBlack)
    Diagnostics.event("zones","probe.processed_black","measured_nonblack="+measured.lit);
   Diagnostics.event("zones","probe.selected","mode="+selected(c)+" source="+source);

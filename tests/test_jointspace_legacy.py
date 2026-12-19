@@ -39,7 +39,12 @@ public class Harness {
   m.lit=4;m.changes=0;p.lit=0;p.changes=0;
   check("measured".equals(JointSpace.choose("auto",m,p)));
   check("processed".equals(JointSpace.choose("processed",m,p)));
-  m.lit=0;
+  check(JointSpace.blackDuringProbe("processed",m,p));
+  check(!JointSpace.blackDuringProbe("measured",m,p));
+  p.lit=1;check(!JointSpace.blackDuringProbe("processed",m,p));p.lit=0;
+  m.frames=1;check(!JointSpace.blackDuringProbe("processed",m,p));m.frames=4;
+  p.frames=0;check(!JointSpace.blackDuringProbe("processed",m,p));p.frames=4;
+  m.lit=0;check(!JointSpace.blackDuringProbe("processed",m,p));
   MainMenuFooter.legacy=true;
   m.changes=0; p.changes=2;
   check("measured".equals(JointSpace.choose("auto",m,p)));

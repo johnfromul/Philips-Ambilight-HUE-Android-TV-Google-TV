@@ -39,5 +39,16 @@ final class MenuStyle {
   states.addState(new int[]{android.R.attr.state_focused},shape(v,Color.rgb(40,105,170),Color.YELLOW));
   states.addState(new int[]{},shape(v,Color.rgb(48,55,68),0));
   v.setBackgroundTintList(null);v.setBackground(states);
+  if(v instanceof android.widget.Spinner)showDropdown(v);
+ }
+ // Menu backgrounds replace Android's spinner arrow. Keep this one inside the
+ // existing view so the remote still has a single focus target.
+ static void showDropdown(View v){
+  int id=v.getResources().getIdentifier("ic_dropdown","drawable",v.getContext().getPackageName());
+  android.graphics.drawable.Drawable arrow=v.getContext().getDrawable(id);
+  int end=Math.max(v.getPaddingEnd(),arrow.getIntrinsicWidth());
+  v.setPaddingRelative(v.getPaddingStart(),v.getPaddingTop(),end,v.getPaddingBottom());
+  v.setForegroundGravity(android.view.Gravity.END|android.view.Gravity.CENTER_VERTICAL);
+  v.setForeground(arrow);
  }
 }

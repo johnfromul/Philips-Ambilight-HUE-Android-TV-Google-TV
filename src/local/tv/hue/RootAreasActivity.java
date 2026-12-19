@@ -15,6 +15,7 @@ import android.widget.TextView;
 import android.widget.CheckBox;
 import android.widget.SeekBar;
 import android.view.Gravity;
+import android.view.View;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -230,11 +231,12 @@ public final class RootAreasActivity extends Activity {
   });
   Button language=new Button(this);
   String[] languages=languageLabels();
-  language.setText(DirectText.get(this,"language")+": "+languages[Math.max(0,languageIndex())]+"  ▾");
+  language.setText(DirectText.get(this,"language")+": "+languages[Math.max(0,languageIndex())]);
   language.setOnClickListener(v->showLanguages());
   Button advanced=new Button(this);advanced.setText(DirectText.get(this,"advanced_settings"));
   advanced.setOnClickListener(v->showAdvanced());
   for(Button button:new Button[]{load,pairTv,openLights,start,save,stop,language,lightsBack,bridgeSetup,advanced}){button.setAllCaps(false);button.setFocusableInTouchMode(true);MenuStyle.apply(button);}
+  MenuStyle.showDropdown(language);
   airSettings.setAllCaps(false);airSettings.setFocusableInTouchMode(true);
   addActionRow(layout,bridgeSetup,pairTv,airSettings);
   addActionRow(layout,start,stop,openLights);
@@ -559,6 +561,9 @@ public final class RootAreasActivity extends Activity {
   int savedIndex=java.util.Arrays.asList(modes).indexOf(JointSpace.selected(this));
   pixels.setSelection(JointSpace.useAir(this)?3:(savedIndex>=0&&savedIndex<3?savedIndex:0));
   layout.addView(pixels);
+  TextView sourceHint=new TextView(this);
+  sourceHint.setTextColor(Color.LTGRAY);
+  layout.addView(sourceHint);
   CheckBox sleep=profileOption(tuning,AirProfiles.SLEEP,AirProfiles.DEFAULT_SLEEP);
   CheckBox lounge=profileOption(tuning,AirProfiles.LOUNGE,AirProfiles.DEFAULT_LOUNGE);
   TextView info=new TextView(this);info.setTextColor(Color.LTGRAY);
@@ -596,6 +601,12 @@ public final class RootAreasActivity extends Activity {
   TextView tuningHint=new TextView(this);tuningHint.setText(DirectText.get(this,"tuning_hint"));tuningHint.setTextColor(Color.LTGRAY);layout.addView(tuningHint);
   Runnable showSourceOptions=()->{
    boolean useAir=pixels.getSelectedItemPosition()==3;
+   sourceHint.setVisibility(useAir?View.GONE:View.VISIBLE);
+   if(!useAir){
+    int index=pixels.getSelectedItemPosition();
+    sourceHint.setText(DirectText.get(this,index==2?"source_processed_hint":
+        index==1?"source_measured_hint":"source_auto_hint"));
+   }
    int airVisibility=useAir?android.view.View.VISIBLE:android.view.View.GONE;
    sleep.setVisibility(airVisibility);lounge.setVisibility(airVisibility);info.setVisibility(airVisibility);
    for(android.view.View view:new android.view.View[]{blendZones,compensateBorders,borderHint,colorLabel,colorMode,tuningHint})
@@ -689,7 +700,9 @@ public final class RootAreasActivity extends Activity {
    else if(running||"starting".equals(state))sourceLabel+=" · "+DirectText.get(this,"air_awaiting_stream");
   }else{
    sourceLabel=airAvailable||"zones_ready".equals(zoneState)?"JointSpace / "+JointSpace.resolved(this):"JointSpace";
-   if(running&&JointSpace.processedBlack)sourceLabel+=" · "+DirectText.get(this,"processed_black");
+   if((running||"zones_ready".equals(zoneState))&&JointSpace.processedBlack
+       &&"processed".equals(JointSpace.resolved(this)))
+    sourceLabel+=" · "+DirectText.get(this,"processed_black");
    if(!airAvailable)sourceLabel+=" · "+SetupStrings.get(this,zoneState);
   }
   String syncLabel=running?"✓ "+DirectText.get(this,"direct_running"):

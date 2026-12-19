@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15-test41 (development preview)
+
+Added dropdown arrows, localised JointSpace guidance and an earlier warning when processed returns only black. The updater now uses the renamed GitHub repository. Install test41 manually over test40. See the [release notes](docs/RELEASE-1.15-test41.md).
+
 ## 1.15-test40 (development preview)
 
 Added Air support for Ambisleep and Lounge Light, standby recovery, an optional app-only power exemption and Direct Bridge address checks. Improved light preview focus, source selection, native V2 diagnostics and the update screen. See the [release notes](docs/RELEASE-1.15-test40.md).

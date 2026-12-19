@@ -4,9 +4,9 @@ Control Hue lights from compatible Philips TVs running **Android TV or Google TV
 
 Direct Sync in the 1.15 preview has been tested on the POS901F (QM161E), OLED808 and OLED909 (TPM231WW). See [Compatibility](docs/COMPATIBILITY.md) for the scope of each test.
 
-[Download version 1.12](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/tag/v1.12) · [Development preview 1.15-test40](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/tag/v1.15-test40) · [Installation and pairing](docs/INSTALL.md) · [Technical notes](docs/TECHNICAL.md) · [Build from source](docs/BUILD.md)
+[Download version 1.12](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/tag/v1.12) · [Development preview 1.15-test41](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/tag/v1.15-test41) · [Installation and pairing](docs/INSTALL.md) · [Technical notes](docs/TECHNICAL.md) · [Build from source](docs/BUILD.md)
 
-> **Updating from 1.15-test40 or an earlier preview?** The built-in updater may reject download links after the repository rename. Once a newer build is available, stop sync and install its APK from [Releases](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases) over the existing app to keep your settings. You only need to do this once.
+> **Updating from test40 or an earlier preview?** Stop sync and [download the test41 APK](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/download/v1.15-test41/Ambilight-Hue-1.15-test41.apk). Install it manually over the existing app to keep your settings. Older builds check download links against the former repository name. Test41 uses the new address for future updates.
 
 ![Ambilight + Hue artwork](artwork/ambilight-hue-approved.png)
 
@@ -15,16 +15,16 @@ Direct Sync in the 1.15 preview has been tested on the POS901F (QM161E), OLED808
 - **johnfromul** — project author
 - **Toengel** — co-author · [Toengel’s Philips blog](https://toengel.net/philipsblog) · [Support Toengel via PayPal](https://www.paypal.me/PhilipsToengel)
 
-## Development preview 1.15-test40
+## Development preview 1.15-test41
 
-[Download test40](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/tag/v1.15-test40) · [Changes and upgrade instructions](docs/RELEASE-1.15-test40.md)
+[Download test41](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/tag/v1.15-test41) · [Changes and upgrade instructions](docs/RELEASE-1.15-test41.md)
 
 > [!IMPORTANT]
 > **Using root for Philips status checks? We strongly recommend turning off Magisk’s access notifications for Ambilight + Hue.** On our OLED909 with Magisk 31.1, the app checks that it still has root access about every five seconds during Direct Sync. Magisk can show a pop-up each time, even over a film or live TV.
 >
 > In **Magisk → SuperUser**, select the **Ambilight + Hue** app name (`local.tv.hue`). Switch off **Notifications** for this app only. Leave **Superuser access** and **Logging** enabled. This keeps the root checks working and leaves Google TV update notifications unchanged. If you use the app without root, you can skip this step.
 
-Test40 uses one Direct Sync source selector, keeps focus after light previews and adds checks for inactive native V2 sessions. You can install over test39 with **Include beta releases** enabled. The stable setup instructions below apply to version 1.12.
+Test41 adds dropdown arrows and explains the JointSpace colour sources. If the check finds colour in measured and only black in processed, the app warns you before you start Direct Sync with processed. You can still select it manually. The stable setup instructions below apply to version 1.12.
 
 **Ambilight Air** can now follow Ambisleep (on by default) and Lounge Light in standby (off by default). Start Direct Sync before starting the effect. Android can block the Hue connection in standby. On our OLED909 a separate, optional root setting kept the app online while the TV's Low Power Standby remained enabled. It grants the app a temporary power exemption and can increase standby consumption. See [Lounge setup, limits and Bridge address changes](docs/DIRECT-SYNC.md#ambilight-air-in-test40).
 
