@@ -2,7 +2,7 @@
 
 **Experimental build for physical testing on older Philips Android TVs, starting with the 55POS901F.** Android TV 8.0 (API 26) is the installation minimum. Actual support depends on the TV firmware.
 
-[Download the signed test APK](https://raw.githubusercontent.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/legacy-support/release/Ambilight-Hue-1.15-legacy5.apk) · [Setup, testing and diagnostic commands](docs/LEGACY-TEST.md) · [Checksum](release/SHA256SUMS-1.15-legacy5.txt)
+[Download the signed test APK](https://raw.githubusercontent.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/legacy-support/release/Ambilight-Hue-1.15-legacy5.apk) · [Setup, testing and diagnostic commands](docs/LEGACY-TEST.md) · [Checksum](release/SHA256SUMS-1.15-legacy5.txt)
 
 ## Testing the update from legacy4 to legacy5
 
@@ -24,7 +24,7 @@ This branch adds PIN pairing and JointSpace colour input for TVs without Ambilig
 
 Ambilight + Hue setup and control for compatible **Philips TPM231WW TVs running Android TV / Google TV**, with native Philips integration and experimental Direct Sync. **Titan OS is not supported.** The platform name and model year alone do not establish compatibility.
 
-[Download version 1.12](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/releases/tag/v1.12) · [Development preview 1.15-test2](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/releases/tag/v1.15-test2) · [Installation and pairing](docs/INSTALL.md) · [Technical notes](docs/TECHNICAL.md) · [Build from source](docs/BUILD.md)
+[Download version 1.12](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/tag/v1.12) · [Development preview 1.15-test2](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/tag/v1.15-test2) · [Installation and pairing](docs/INSTALL.md) · [Technical notes](docs/TECHNICAL.md) · [Build from source](docs/BUILD.md)
 
 ![Ambilight + Hue artwork](artwork/ambilight-hue-approved.png)
 
@@ -35,7 +35,7 @@ Ambilight + Hue setup and control for compatible **Philips TPM231WW TVs running 
 
 ## Development preview 1.15-test2
 
-[Download the prerelease](https://github.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/releases/tag/v1.15-test2) · [Release notes and test results](docs/RELEASE-1.15-test2.md) · [Air setup](docs/AIR-SETUP.md) · [Direct Sync](docs/DIRECT-SYNC.md)
+[Download the prerelease](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/tag/v1.15-test2) · [Release notes and test results](docs/RELEASE-1.15-test2.md) · [Air setup](docs/AIR-SETUP.md) · [Direct Sync](docs/DIRECT-SYNC.md)
 
 This preview requires HTTPS for Direct Sync, exposes TV pairing in the Direct Sync screen, and restores either synchronization mode after a full reboot when it was left on. **Wipe** can optionally open the Philips settings for a separate Ambilight Air reset. Version 1.12 remains the stable release. The stable setup instructions below apply to 1.12.
 

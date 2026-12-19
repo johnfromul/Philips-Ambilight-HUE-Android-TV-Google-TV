@@ -6,7 +6,7 @@ import java.util.Properties;
 
 /** The Android version code determines upgrade order, including across beta/stable releases. */
 final class LegacyUpdates {
- static final String BASE="https://raw.githubusercontent.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/legacy-support/release/";
+ static final String BASE="https://raw.githubusercontent.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/legacy-support/release/";
  final String version,sha256,channel;
  final int code;
  private LegacyUpdates(Properties p,String channel)throws IOException{

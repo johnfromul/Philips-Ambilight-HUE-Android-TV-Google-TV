@@ -1,6 +1,6 @@
 # Testing Direct Sync on older Philips Android TVs
 
-[Download 1.15-legacy5](https://raw.githubusercontent.com/johnfromul/Philips-TPM231WW-Ambilight-HUE-Android-TV/legacy-support/release/Ambilight-Hue-1.15-legacy5.apk) · [SHA-256](../release/SHA256SUMS-1.15-legacy5.txt)
+[Download 1.15-legacy5](https://raw.githubusercontent.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/legacy-support/release/Ambilight-Hue-1.15-legacy5.apk) · [SHA-256](../release/SHA256SUMS-1.15-legacy5.txt)
 
 ## Testing the update from legacy4 to legacy5
 
