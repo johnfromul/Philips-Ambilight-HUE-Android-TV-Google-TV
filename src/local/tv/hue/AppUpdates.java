@@ -101,10 +101,8 @@ final class AppUpdates {
                 .setTitle(label(activity, "check"))
                 .setView(scroll)
                 .setNegativeButton(Strings.get(activity, "back"), null).create();
-        check.setOnClickListener(v -> {
-            menu.dismiss();
-            check(activity);
-        });
+        // Keep the focused button under the progress and result dialogs.
+        check.setOnClickListener(v -> check(activity));
         permission.setOnLongClickListener(v -> {
             new AlertDialog.Builder(activity).setTitle(title).setMessage(label(activity, "permission_help"))
                     .setPositiveButton(android.R.string.ok, null).show();

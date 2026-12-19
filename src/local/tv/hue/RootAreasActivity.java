@@ -47,7 +47,9 @@ public final class RootAreasActivity extends Activity {
  private boolean nativeSyncOn,nativeStatusReading;
  private boolean airAvailable,probing;
  private String zoneState="zones_pending";
+ private android.app.AlertDialog advancedMenu;
  private ArrayAdapter<String> advancedOptions;
+ private Button advanced;
  private RootFeatures rootFeatures;
  private boolean nativeOptionBlocked;
  private LinearLayout lightRows;
@@ -233,8 +235,8 @@ public final class RootAreasActivity extends Activity {
   String[] languages=languageLabels();
   language.setText(DirectText.get(this,"language")+": "+languages[Math.max(0,languageIndex())]);
   language.setOnClickListener(v->showLanguages());
-  Button advanced=new Button(this);advanced.setText(DirectText.get(this,"advanced_settings"));
-  advanced.setOnClickListener(v->showAdvanced());
+  advanced=new Button(this);advanced.setText(DirectText.get(this,"advanced_settings"));
+  advanced.setOnClickListener(v->showAdvanced(-1));
   for(Button button:new Button[]{load,pairTv,openLights,start,save,stop,language,lightsBack,bridgeSetup,advanced}){button.setAllCaps(false);button.setFocusableInTouchMode(true);MenuStyle.apply(button);}
   MenuStyle.showDropdown(language);
   airSettings.setAllCaps(false);airSettings.setFocusableInTouchMode(true);
@@ -305,7 +307,11 @@ public final class RootAreasActivity extends Activity {
   refreshProfiles();refreshBridgePicker();loadAreas();restoreMainFocus();
   notificationModule=UpdateChecks.reconcile(this);
   if(state==null)handleLaunch(getIntent());
-  else offerPending=state.getBoolean("offer_update");
+  else{
+   offerPending=state.getBoolean("offer_update");
+   // Backup restore or reset can recreate the host with a new configuration.
+   if(state.containsKey("advanced_position"))showAdvanced(state.getInt("advanced_position"));
+  }
   if(android.os.Build.VERSION.SDK_INT<29&&state==null&&
       checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)!=android.content.pm.PackageManager.PERMISSION_GRANTED&&
       !getSharedPreferences("diagnostics_downloads",0).getBoolean("asked",false)){
@@ -348,7 +354,8 @@ public final class RootAreasActivity extends Activity {
   super.onRequestPermissionsResult(code,names,results);
   if(code==730)Diagnostics.event("storage","diagnostics.permission","granted="+(results.length>0&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED));
  }
- private void showAdvanced(){
+ private void showAdvanced(int restoreItem){
+  if(advancedMenu!=null||isFinishing()||isDestroyed())return;
   String[] labels={DirectText.get(this,"native_mode"),SetupStrings.get(this,"native_wizard"),
       AppUpdates.label(this,"check"),SetupStrings.get(this,"backup_menu"),FeatureStrings.get(this,"identity_title"),
       DirectText.get(this,"source_options"),DirectText.get(this,"calibration_direct_menu"),rootFeatures.title().toString()};
@@ -376,9 +383,18 @@ public final class RootAreasActivity extends Activity {
     return row;
    }
   };
-  android.app.AlertDialog menu=new android.app.AlertDialog.Builder(this).setTitle(DirectText.get(this,"advanced_settings")).setAdapter(advancedOptions,(dialog,item)->{
-   if(hideWizard&&item>0)item++;
+  // A Builder item callback dismisses the dialog. Let the ListView handle
+  // clicks so the parent and its current selection survive child screens.
+  android.app.AlertDialog menu=new android.app.AlertDialog.Builder(this)
+      .setTitle(DirectText.get(this,"advanced_settings")).setAdapter(advancedOptions,null)
+      .setNegativeButton(Strings.get(this,"back"),null).create();
+  advancedMenu=menu;
+  android.widget.ListView options=menu.getListView();
+  options.setOnItemClickListener((parent,row,position,id)->{
+   if(advancedMenu!=menu||!advancedOptions.isEnabled(position))return;
+   int item=hideWizard&&position>0?position+1:position;
    if(item<=1&&directBusy())return;
+   options.setSelection(position);
    switch(item){
     case 0:openNative(false);break;
     case 1:openNative(true);break;
@@ -394,12 +410,11 @@ public final class RootAreasActivity extends Activity {
      else{
       status.setText("");
       new android.app.AlertDialog.Builder(this).setMessage(DirectText.get(this,"calibration_start"))
-          .setPositiveButton(android.R.string.ok,(d,w)->{if(lightsPanel.getParent()==screen)showLights(false);restoreMainFocus();}).show();
+          .setPositiveButton(android.R.string.ok,null).show();
      }
      break;
    }
-  }).setNegativeButton(Strings.get(this,"back"),null).create();
-  android.widget.ListView options=menu.getListView();
+  });
   options.setOnItemLongClickListener((parent,row,position,id)->{
    if(!showRoot||position!=count-1)return false;
    rootFeatures.help();return true;
@@ -410,8 +425,18 @@ public final class RootAreasActivity extends Activity {
    options.setSelection(count-1);
    return true;
   });
-  menu.setOnShowListener(dialog->{options.requestFocus();options.setSelection(nativeOptionBlocked?(hideWizard?1:2):0);});
-  menu.setOnDismissListener(dialog->advancedOptions=null);
+  menu.setOnShowListener(dialog->{
+   options.requestFocus();
+   int preferred=restoreItem>=0&&restoreItem<count&&advancedOptions.isEnabled(restoreItem)
+       ?restoreItem:(nativeOptionBlocked?(hideWizard?1:2):0);
+   options.setSelection(preferred);
+  });
+  menu.setOnDismissListener(dialog->{
+   if(advancedMenu!=menu)return;
+   advancedMenu=null;
+   advancedOptions=null;
+   if(!isFinishing()&&!isDestroyed())advanced.requestFocus();
+  });
   menu.show();
  }
  private static final String[] LANGUAGE_CODES={"","cs","en","de","fr","es","pl"};
@@ -435,7 +460,7 @@ public final class RootAreasActivity extends Activity {
  }
 
  private String pendingUpdateAsset,pendingUpdateTag;
- private static final int UPDATE_PERMISSION=412, MANAGE_INSTALL_PERMISSION=413;
+ private static final int UPDATE_PERMISSION=414, MANAGE_INSTALL_PERMISSION=413;
  private void openInstallPermissionSettings(int request){
   startActivityForResult(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
       android.net.Uri.parse("package:"+getPackageName())),request);
@@ -477,7 +502,8 @@ public final class RootAreasActivity extends Activity {
     if(isDestroyed()||isFinishing())return;
     probing=false;refreshPositions();zoneState=ok?"zones_ready":"zones_failed";
     updateDirectStart();refreshIndicators(RootSyncService.state());
-    if(!ok&&hasWindowFocus())new android.app.AlertDialog.Builder(this)
+    if(advancedOptions!=null)advancedOptions.notifyDataSetChanged();
+    if(!ok&&(hasWindowFocus()||(advancedMenu!=null&&advancedMenu.getWindow().getDecorView().hasWindowFocus())))new android.app.AlertDialog.Builder(this)
         .setMessage(SetupStrings.get(this,"zones_failed"))
         .setNegativeButton(Strings.get(this,"back"),null)
         .setPositiveButton(DirectText.get(this,"native_mode"),(d,w)->openNative(false)).show();
@@ -659,6 +685,7 @@ public final class RootAreasActivity extends Activity {
   if(mainPanel.getParent()!=screen||actions==null)return;
   mainPanel.post(()->{
    if(mainPanel.getParent()!=screen||isDestroyed())return;
+   if(advancedMenu!=null){advanced.requestFocus();return;}
    if(DirectBridgeProfiles.currentProfile(this)==null&&bridgeSetup.isEnabled()&&bridgeSetup.requestFocus())return;
    if(focusedAction>=0&&focusedAction<actions.length&&actions[focusedAction].isEnabled()&&actions[focusedAction].requestFocus())return;
    if(stop.isEnabled()&&stop.requestFocus())return;
@@ -813,7 +840,15 @@ public final class RootAreasActivity extends Activity {
   if(focused&&airActivation!=null)airActivation.onWindowFocus();
   if(focused)updateLaunchNotice();
  }
- @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);state.putBoolean("offer_update",offerPending);state.putInt("focused_action",focusedAction);state.putString("update_asset",pendingUpdateAsset);state.putString("update_tag",pendingUpdateTag);}
+ @Override protected void onSaveInstanceState(Bundle state){
+  super.onSaveInstanceState(state);
+  state.putBoolean("offer_update",offerPending);
+  state.putInt("focused_action",focusedAction);
+  if(advancedMenu!=null&&advancedMenu.isShowing())
+   state.putInt("advanced_position",Math.max(0,advancedMenu.getListView().getSelectedItemPosition()));
+  state.putString("update_asset",pendingUpdateAsset);
+  state.putString("update_tag",pendingUpdateTag);
+ }
  @Override protected void onPause(){
   foreground=false;
   if(airActivation!=null)airActivation.onPause();
@@ -1108,5 +1143,15 @@ public final class RootAreasActivity extends Activity {
   bridgePicker.setEnabled(false);
   status.setText(DirectText.get(this,"starting"));
  }
- @Override protected void onDestroy(){if(rootFeatures!=null)rootFeatures.close();acceptAirActivation=false;if(airActivation!=null)airActivation.close();stateHandler.removeCallbacks(stateRefresh);stateHandler.removeCallbacks(nativeStatusRefresh);nativeStatusWorker.shutdown();worker.shutdown();super.onDestroy();}
+ @Override protected void onDestroy(){
+  if(advancedMenu!=null){advancedMenu.setOnDismissListener(null);advancedMenu.dismiss();advancedMenu=null;advancedOptions=null;}
+  if(rootFeatures!=null)rootFeatures.close();
+  acceptAirActivation=false;
+  if(airActivation!=null)airActivation.close();
+  stateHandler.removeCallbacks(stateRefresh);
+  stateHandler.removeCallbacks(nativeStatusRefresh);
+  nativeStatusWorker.shutdown();
+  worker.shutdown();
+  super.onDestroy();
+ }
 }

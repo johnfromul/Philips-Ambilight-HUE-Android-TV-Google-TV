@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15-test42 (development preview)
+
+Back returns to the parent menu with the previous selection highlighted. Manual update checks keep the update menu open. The app now handles installation permission and Ambilight Air setup results separately. See the [release notes](docs/RELEASE-1.15-test42.md).
+
 ## 1.15-test41 (development preview)
 
 Added dropdown arrows, localised JointSpace guidance and an earlier warning when processed returns only black. The updater now uses the renamed GitHub repository. Install test41 manually over test40. See the [release notes](docs/RELEASE-1.15-test41.md).
