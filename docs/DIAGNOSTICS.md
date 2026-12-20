@@ -6,6 +6,10 @@ In the 1.15 preview, private JSON-lines files rotate at 1 MiB, retaining up to t
 
 After a power attempt, read-only checks sample the saved native switch at 2, 10, 30 and 60 seconds. Times are target delays; slow requests can delay later samples. A newer request cancels remaining older samples. Checks continue after closing the activity while its process remains alive. Android process termination can end monitoring. These checks **do not establish actual lamp synchronization**; they help identify unexpected switch changes. These observational checks never write settings or restart services. In 1.8, the preceding explicit button command has its own bounded recovery: up to two state writes, each followed by a service notification and up to two reads on fresh TLS connections. Socket timeouts are capped by the remaining command budget (30 seconds), with a 3-second normal read timeout for GET. Certificate/authentication failures are not retried as transient failures.
 
+## Native Mode in test50
+
+After a rejected Pro selection, look for `setup.switch.blocked` with `reason=module_unconfirmed`. On the next V2 start with both Bridges connected, a redirect can still produce `native.discovery.risk`. A subsequent `native.v2.warm.verified` confirms that the saved V2 session passed the checks again. A new Philips service or changed Bridge can still require a fresh connection.
+
 ## Native Mode in test49
 
 - On affected builds the app samples V2 ownership and service activity for up to 45 seconds. After a continuous hold of at least 5.2 seconds it checks the Bridge and service identity. A successful `native.v2.warm.saved` ends the watch early. If the window expires, look for `native.v2.watch.expired`. Expiry alone cannot establish what the lamps are doing.

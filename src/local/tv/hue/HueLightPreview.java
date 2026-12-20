@@ -26,7 +26,13 @@ final class HueLightPreview {
   controls.add(view);
   setAvailable(view,!previewing);
  }
+ private static final java.util.Set<View> saving=java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+ static void lockForSave(View view,boolean locked){
+  if(locked)saving.add(view);else saving.remove(view);
+  setAvailable(view,!previewing);
+ }
  private static void setAvailable(View view,boolean enabled){
+  enabled=enabled&&!saving.contains(view);
   view.setEnabled(enabled);
   view.setAlpha(enabled?1f:0.45f);
  }

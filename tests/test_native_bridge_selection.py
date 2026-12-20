@@ -124,7 +124,21 @@ class Harness {
    assert c.calls==before;
   }
   c.reply=2;assert !NativeBridgeSelection.confirmed(c,mac,"BSB004");
+  int[] cleared={0};
+  Runnable invalidate=()->cleared[0]++;
+  JSONObject.saved="BSB003";
+  c.reply=0;
+  assert !NativeBridgeSelection.prepareSelection(c,"192.168.1.9",mac,"BSB003",true,invalidate);
+  assert cleared[0]==0;
+  c.reply=-1;
+  assert NativeBridgeSelection.prepareSelection(c,"192.168.1.9",mac,"BSB003",false,invalidate);
+  assert cleared[0]==0;
+  assert NativeBridgeSelection.prepareSelection(c,"192.168.1.9",mac,"BSB003",true,invalidate);
+  assert cleared[0]==1;
   JSONObject.saved="BSB002";
+  c.reply=0;
+  assert !NativeBridgeSelection.prepareSelection(c,"192.168.1.9",mac,"BSB002",true,invalidate);
+  assert cleared[0]==2;
   c.reply=0;assert !NativeBridgeSelection.prepareSave(c,"192.168.1.9",mac,"BSB002");
   c.reply=-1;assert NativeBridgeSelection.prepareSave(c,"192.168.1.9",mac,"BSB002");
   assert NativeSelectionPolicy.emptySwitch(true,false,true,"BSB002");

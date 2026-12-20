@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15-test50 (development preview)
+
+Preserved the V2 confirmation when a Pro switch is rejected, disabled lamp controls during native saves and updated the German translations. See the [release notes](docs/RELEASE-1.15-test50.md).
+
 ## 1.15-test49 (development preview)
 
 Extended native V2 connection checks for slow starts, delayed manual retry and added status messages for automatic recovery and lamp response. Removed duplicate dialog text in native setup. See the [release notes](docs/RELEASE-1.15-test49.md).

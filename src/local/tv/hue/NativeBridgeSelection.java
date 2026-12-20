@@ -40,6 +40,17 @@ final class NativeBridgeSelection {
   return !host.isEmpty()&&request(c,mac,model,host);
  }
 
+ // Pro preparation only checks support. A rejected request leaves V2 intact.
+ // V2 preparation itself may write the target, even if its reply times out.
+ static boolean prepareSelection(Context c,String host,String mac,String model,
+                                 boolean switching,Runnable invalidate){
+  boolean readOnly=UiStatus.pro(model);
+  if(switching&&!readOnly)invalidate.run();
+  if(!prepareSave(c,host,mac,model))return false;
+  if(switching&&readOnly)invalidate.run();
+  return true;
+ }
+
  private static boolean request(Context c,String mac,String model,String expectedHost){
   try{
    if(JointSpace.privateOnly(c))return false;

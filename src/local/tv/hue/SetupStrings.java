@@ -35,42 +35,42 @@ final class SetupStrings {
   TEXT.put("native_discovery",new String[]{
    "Služba Philips se může při hledání V2 zaseknout na jiném můstku. Aplikace proto nativní synchronizaci nespustila.",
    "The Philips service can stall on another Bridge while looking for V2. The app skipped native sync.",
-   "Bei der Suche nach V2 kann der Philips-Dienst an einer anderen Bridge hängen bleiben. Die App hat die native Synchronisierung daher nicht gestartet.",
+   "Bei der Suche nach einer Hue-Bridge V2 kann der Philips-Dienst an einer anderen Hue-Bridge hängen bleiben. Die App hat die native Synchronisierung daher nicht gestartet.",
    "La recherche de V2 par le service Philips peut se bloquer sur un autre pont. L’appli n’a donc pas lancé la synchronisation native.",
    "El servicio Philips puede bloquearse en otro puente al buscar V2. La aplicación no inició la sincronización nativa.",
    "Podczas wyszukiwania V2 usługa Philips może się zatrzymać na innym mostku. Aplikacja nie uruchomiła synchronizacji natywnej."});
   TEXT.put("native_v2_help",new String[]{
    "Po studeném startu TV nebo restartu Androidu či služby Philips může být nutné postup zopakovat. Po běžném probuzení obvykle není potřeba.\n\n1. Odpojte od sítě pouze Bridge Pro. V2 nechte připojený.\n2. Pokud se služba zasekla, restartujte TV. Spusťte nativní synchronizaci s V2.\n3. Jakmile světla začnou reagovat, počkejte 20 s a připojte Pro zpět.\n\nPřímá synchronizace s V2 funguje i s oběma můstky.",
    "After a cold start or a restart of Android or the Philips service, you may need to repeat these steps. Normal standby usually keeps the connection.\n\n1. Disconnect only Bridge Pro from the network. Leave V2 online.\n2. If the service stalled, restart the TV. Start native sync with V2.\n3. Once the lights respond, wait 20 seconds and reconnect Pro.\n\nDirect Sync with V2 works with both Bridges online.",
-   "Nach einem Kaltstart oder Neustart von Android oder des Philips-Dienstes können diese Schritte erneut nötig sein. Nach normalem Standby meist nicht.\n\n1. Nur die Bridge Pro vom Netzwerk trennen. V2 verbunden lassen.\n2. Falls der Dienst hängt, den TV neu starten. Native Synchronisierung mit V2 starten.\n3. Sobald die Lampen reagieren, 20 Sekunden warten und Pro wieder verbinden.\n\nDie direkte Synchronisierung mit V2 funktioniert auch mit beiden Bridges.",
+   "Nach einem Kaltstart bzw. Neustart von Android oder des Philips-Dienstes können diese Schritte erneut nötig sein. Nach normalem Standby meist nicht.\n\n1. Nur die Hue-Bridge Pro vom Netzwerk trennen. Hue-Bridge V2 verbunden lassen.\n2. Falls der Philips Dienst hängt, den TV neu starten. Native Synchronisierung mit Hue-Bridge V2 starten.\n3. Sobald die Lampen reagieren, 20 Sekunden warten und Hue-Bridge Pro wieder verbinden.\n\nDie direkte Synchronisierung mit einer Hue-Bridge V2 funktioniert auch, wenn beide Bridges verbunden sind.",
    "Après un démarrage à froid ou un redémarrage d’Android ou du service Philips, il peut être nécessaire de répéter ces étapes. C’est rarement le cas après une veille normale.\n\n1. Déconnectez uniquement le pont Pro du réseau. Laissez V2 connecté.\n2. Si le service est bloqué, redémarrez le téléviseur. Lancez la synchronisation native avec V2.\n3. Quand les lampes réagissent, attendez 20 s et reconnectez Pro.\n\nLa synchronisation directe avec V2 fonctionne avec les deux ponts connectés.",
    "Tras un arranque en frío o un reinicio de Android o del servicio Philips, puede que tengas que repetir estos pasos. Tras el modo de espera normal no suele ser necesario.\n\n1. Desconecta de la red solo el puente Pro. Deja V2 conectado.\n2. Si el servicio se bloqueó, reinicia el televisor. Inicia la sincronización nativa con V2.\n3. Cuando las luces respondan, espera 20 s y vuelve a conectar Pro.\n\nLa sincronización directa con V2 funciona con ambos puentes conectados.",
    "Po zimnym starcie lub ponownym uruchomieniu Androida albo usługi Philips może być konieczne powtórzenie tych kroków. Po zwykłym czuwaniu zazwyczaj nie trzeba tego robić.\n\n1. Odłącz od sieci tylko mostek Pro. Pozostaw V2 w sieci.\n2. Jeśli usługa się zawiesiła, uruchom telewizor ponownie. Włącz synchronizację natywną z V2.\n3. Gdy lampy zareagują, odczekaj 20 s i podłącz Pro ponownie.\n\nSynchronizacja bezpośrednia z V2 działa z oboma mostkami w sieci."});
   TEXT.put("native_boot_blocked",new String[]{
    "Po restartu aplikace přeskočila spuštění V2. Otevřete nativní režim.",
    "The app skipped V2 after restart. Open Native Mode for details.",
-   "V2 wurde nach dem Neustart nicht gestartet. Details im nativen Modus.",
+   "Hue-Bridge V2 wurde nach dem Neustart nicht gestartet. Details dazu sind im Nativen Modus zu finden.",
    "V2 n’a pas démarré après le redémarrage. Ouvrez le mode natif.",
    "V2 no se inició tras el reinicio. Abre el modo nativo.",
    "Po restarcie pominięto V2. Otwórz tryb natywny."});
   TEXT.put("native_boot_hint",new String[]{
    "Po restartu aplikace přeskočila spuštění V2 kvůli jinému můstku. Vypněte synchronizaci. Pro postup podržte OK.",
    "The app skipped V2 after restart because of another Bridge. Turn sync off. Hold OK for instructions.",
-   "Die App hat V2 nach dem Neustart wegen einer anderen Bridge nicht gestartet. Synchronisierung ausschalten. Für Hilfe OK gedrückt halten.",
+   "Die App hat die Hue-Bridge V2 nach dem Neustart wegen einer anderen Bridge nicht gestartet. Bitte Synchronisierung ausschalten. Für Hilfe OK gedrückt halten.",
    "Après le redémarrage, l’appli a ignoré V2 à cause d’un autre pont. Désactivez la synchronisation. Maintenez OK pour obtenir de l’aide.",
    "La aplicación omitió V2 tras el reinicio por otro puente. Desactiva la sincronización. Mantén pulsado OK para ver los pasos.",
    "Po restarcie aplikacja pominęła V2 z powodu innego mostka. Wyłącz synchronizację. Przytrzymaj OK, aby zobaczyć instrukcje."});
   TEXT.put("native_dynamic",new String[]{
    "Na vybraném světle běží dynamická scéna Hue. V aplikaci Hue ji zastavte nebo nastavte statickou barvu a spusťte nativní synchronizaci znovu.",
    "A selected light is playing a dynamic Hue scene. Stop the scene or set a static colour in the Hue app, then start native sync again.",
-   "Eine ausgewählte Lampe spielt eine dynamische Hue-Szene ab. Beenden Sie die Szene oder wählen Sie in der Hue App eine feste Farbe. Starten Sie dann die native Synchronisierung erneut.",
+   "Eine ausgewählte Lampe spielt eine dynamische Hue-Szene ab. Szene bitte beenden oder in der Philips Hue-App eine statische Farbe wählen. Dann die native Synchronisierung erneut starten.",
    "Une lampe sélectionnée utilise une scène Hue dynamique. Arrêtez la scène ou choisissez une couleur fixe dans l’appli Hue, puis relancez la synchronisation native.",
    "Una luz seleccionada reproduce una escena dinámica de Hue. Detén la escena o elige un color fijo en la aplicación Hue y vuelve a iniciar la sincronización nativa.",
    "Na wybranej lampie działa dynamiczna scena Hue. Zatrzymaj ją lub ustaw stały kolor w aplikacji Hue i ponownie uruchom synchronizację natywną."});
   TEXT.put("native_v2_title",new String[]{
    "Nativní režim s V2 a Bridge Pro",
    "Native Mode with V2 and Bridge Pro",
-   "Nativer Modus mit V2 und Bridge Pro",
+   "Nativer Modus mit V2 und Bridge Pro im selben Netzwerk",
    "Mode natif avec V2 et Bridge Pro",
    "Modo nativo con V2 y Bridge Pro",
    "Tryb natywny z V2 i Bridge Pro"});
@@ -83,7 +83,7 @@ final class SetupStrings {
   TEXT.put("native_restarting",new String[]{"Restartuji synchronizaci V2…","Restarting V2 sync…","V2-Synchronisierung wird neu gestartet …","Redémarrage de la synchronisation V2…","Reiniciando la sincronización V2…","Ponowne uruchamianie synchronizacji V2…"});
   TEXT.put("native_off",new String[]{"Nativní synchronizace je vypnutá.","Native sync is off.","Native Synchronisierung ist ausgeschaltet.","Synchronisation native désactivée.","Sincronización nativa desactivada.","Synchronizacja natywna wyłączona."});
   TEXT.put("native_read_error",new String[]{"Nelze zjistit stav přepínače synchronizace na TV.","Unable to read the TV’s sync switch.","Der Synchronisierungsschalter des Fernsehers konnte nicht abgefragt werden.","Impossible de lire l’état de la synchronisation sur le téléviseur.","No se puede consultar el estado de sincronización del televisor.","Nie można odczytać stanu przełącznika synchronizacji telewizora."});
-  TEXT.put("native_retry_start",new String[]{"Znovu spustit synchronizaci V2","Restart V2 sync","V2-Synchronisierung erneut starten","Réessayer la synchronisation V2","Reintentar sincronización V2","Ponów synchronizację V2"});
+  TEXT.put("native_retry_start",new String[]{"Znovu spustit synchronizaci V2","Restart V2 sync","Hue-Bridge V2-Synchronisierung erneut starten","Réessayer la synchronisation V2","Reintentar sincronización V2","Ponów synchronizację V2"});
   TEXT.put("native_unconfirmed",new String[]{"Zapnutí uloženo. Služba Philips zatím nehlásí aktivní synchronizaci.","Switch is on. The Philips service has not confirmed sync yet.","Eingeschaltet. Der Philips-Dienst meldet noch keine aktive Synchronisierung.","Activé. Le service Philips ne confirme pas encore la synchronisation.","Activado. El servicio Philips aún no confirma la sincronización.","Włączono. Usługa Philips nie potwierdziła jeszcze synchronizacji."});
   TEXT.put("root_check",new String[]{"Ověřit přístup root", "Check root access", "Root-Zugriff prüfen", "Vérifier l’accès root", "Comprobar acceso root", "Sprawdź dostęp root"});
   TEXT.put("root_unchecked",new String[]{"Nalezeno su · přístup neověřen", "su found · access unchecked", "su gefunden · Zugriff ungeprüft", "su trouvé · accès non vérifié", "su encontrado · acceso sin verificar", "Wykryto su · dostęp niesprawdzony"});

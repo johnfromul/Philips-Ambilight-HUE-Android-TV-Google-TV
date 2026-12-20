@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.tv.hue" android:versionCode="126" android:versionName="1.15-test49">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.tv.hue" android:versionCode="127" android:versionName="1.15-test50">
  <permission android:name="local.tv.hue.permission.NATIVE_BRIDGE_SELECTION" android:protectionLevel="signature"/>
  <uses-permission android:name="local.tv.hue.permission.NATIVE_BRIDGE_SELECTION"/>
  <uses-permission android:name="android.permission.INTERNET"/>

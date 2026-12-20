@@ -304,19 +304,29 @@ public class LightsActivity extends Activity {
       normalize(info.optString("bridgeid")),info.optString("modelid")))
    throw new IOException("Bridge identity changed after loading lights");
  }
- // Keep the focused Save button enabled for the TV remote, but swallow activations.
- // The row also contains preview ImageButtons and Spinners outside the button list.
+ // During a save give focus to the status, never to the first bulb.
  private void setControlsBusy(boolean locked){
-  if(locked&&saveButton!=null)saveButton.requestFocus();
+  if(saveButton!=null&&locked){
+   status.setFocusableInTouchMode(true);
+   status.requestFocus();
+  }
   for(Button control:controls){
+   control.setEnabled(!locked);
    if(control==saveButton)control.setClickable(!locked);
-   else control.setEnabled(!locked);
   }
   for(LinearLayout row:lampRows){
+   row.setAlpha(locked?0.45f:1f);
    for(int i=0;i<row.getChildCount();i++){
     android.view.View item=row.getChildAt(i);
-    item.setEnabled(!locked);
+    if(item instanceof ImageButton)HueLightPreview.lockForSave(item,locked);
+    else item.setEnabled(!locked);
    }
+  }
+  if(saveButton!=null&&!locked){
+   saveButton.setEnabled(!choices.isEmpty()||allowEmptySwitch());
+   saveButton.requestFocus();
+   status.setFocusableInTouchMode(false);
+   status.setFocusable(false);
   }
  }
  private void task(String message,Task work) {
@@ -666,7 +676,7 @@ public class LightsActivity extends Activity {
   Diagnostics.event("native","setup.switch.blocked","reason=module_unconfirmed");
   ui(()->{
    String message=pro?SetupStrings.get(this,"pro_unconfirmed"):FeatureStrings.get(this,"switch_blocked");
-   status.setText(message);
+   status.setText("");
    new AlertDialog.Builder(this).setMessage(message)
        .setPositiveButton(android.R.string.ok,(dialog,which)->{if(pro)finish();}).show();
   });
@@ -719,9 +729,9 @@ public class LightsActivity extends Activity {
     if(unsafeDiscovery&&(!"Off".equals(api.getPower())||"true".equals(UiStatus.nativeActiveValue())
         ||!tvMac().equals(nativeMacAtLoad)||!readSelection().equals(nativeRowsAtLoad)))
      throw new IOException("Native configuration changed during discovery");
-    if(switchWhileOff||trial)NativeWarmStart.forget(this);
     if(needsModule){
-     if(!NativeBridgeSelection.prepareSave(this,host,bridgeMac,loadedModel)){
+     if(!NativeBridgeSelection.prepareSelection(this,host,bridgeMac,loadedModel,
+          switchWhileOff||trial,()->NativeWarmStart.forget(this))){
       selectionUnavailable(pro);
       return;
      }

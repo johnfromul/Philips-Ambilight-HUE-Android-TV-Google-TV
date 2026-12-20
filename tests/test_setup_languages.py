@@ -39,6 +39,10 @@ public class LanguageHarness {
    if(SetupStrings.positions(c).length!=10)throw new AssertionError("native angle count");
   }
   java.util.Locale.setDefault(java.util.Locale.GERMAN);
+  if(!SetupStrings.get(c,"native_v2_title").endsWith("im selben Netzwerk")
+     ||!SetupStrings.get(c,"native_retry_start").startsWith("Hue-Bridge V2")
+     ||!FeatureStrings.get(c,"active").startsWith("Nativer Philips Hue-Dienst"))
+   throw new AssertionError("German native wording");
   if(!SetupStrings.get(c,"save").startsWith("Speichern"))throw new AssertionError("German save");
   java.util.Locale.setDefault(java.util.Locale.FRENCH);
   if(!SetupStrings.get(c,"recovery").startsWith("L’enregistrement"))throw new AssertionError("French recovery");
