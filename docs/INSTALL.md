@@ -1,34 +1,33 @@
-# Installation and setup
+# Installation and setup for 1.15
 
-Use a compatible Philips TV with its original Ambilight + Hue components and a reachable Hue Bridge with color lights. The verified model, firmware and kernel are in the README. Version 1.12 completes setup on the TV without a computer or root. Android API 26 or newer is required.
+Use a compatible Philips Android TV or Google TV running Android 8 or later. Connect the TV and Hue Bridge to the same local network and enable Ambilight. See [Compatibility](COMPATIBILITY.md) for tested models.
 
 ## Install or update
 
-Download the APK from the latest GitHub release and sideload it using your normal TV installer. An ADB example follows; substitute your TV address and actual connection port:
+[Download the latest stable APK](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/latest/download/Ambilight-Hue-latest.apk) and open it with your TV installer. Stop sync before a manual update. Keep the existing app installed to preserve its data. From test41 through test50, you can also use **Advanced settings → Check for updates**. Confirm the Android installer and reopen the app.
+
+If you already use ADB, you can install the downloaded APK from a computer. Replace the example address and port with your TV’s details.
 
 ```sh
-export TV_HOST=192.0.2.10
-export TV_SERIAL="$TV_HOST:5555"
+export TV_SERIAL=192.0.2.10:5555
 adb connect "$TV_SERIAL"
-adb -s "$TV_SERIAL" install -r release/Ambilight-Hue-1.12.apk
-adb -s "$TV_SERIAL" shell am start -W -n local.tv.hue/.MainActivity
+adb -s "$TV_SERIAL" install -r Ambilight-Hue-latest.apk
+adb -s "$TV_SERIAL" shell am start -W -n local.tv.hue/.RootAreasActivity
 ```
 
-192.0.2.10 is a documentation placeholder. If wireless debugging requires a pairing port, use `adb pair` first. Updating with the same signing certificate preserves data. Uninstalling or clearing app data erases launcher credentials, drafts and recovery snapshots.
+## Direct Sync
 
-## First setup, entirely on the TV
+1. Turn off the original Philips Hue synchronisation. On the main screen find your Bridge, check its identity and follow the certificate and pairing prompts. Press the physical Bridge button when requested.
+2. Pair the app with your TV. Follow the Philips QR and Android capture prompts when offered.
+3. Open **Advanced settings → Direct sync colour source**. Choose [Ambilight Air](AIR-SETUP.md) and complete its separate pairing, or use JointSpace and check the available TV colours.
+4. Create an Entertainment area in the Philips Hue mobile app. Open **Light settings** on the TV, load the areas, choose lights and positions and save. Start Direct Sync. See the [Direct Sync guide](DIRECT-SYNC.md) for smoothing, standby and recovery.
 
-Open **Set up Bridge and bulbs**. Follow its buttons in this order:
+## Native mode
 
-1. **Find bridge on network**. In stable 1.12 the search stops at the first reachable candidate. In development 1.13 it collects candidates for up to 120 seconds; choose one from the dropdown showing name, IP and identifier. You can also enter its IPv4 address manually. With multiple Bridges, check the selected address; discovery is not a multi-Bridge chooser.
-2. **Pair Hue Bridge**. Press the physical Bridge button when the yellow, bold prompt appears. The app waits up to 120 seconds with a countdown and requests both a username and client key. A success dialog returns to the setup menu when you press OK.
-3. **App pairing**. Enable **Ambilight + Hue pairing** in the TV's Accessibility settings when prompted, then return. This step prepares authorization; you do not need to press App pairing again after granting permission. The actual TV pairing completes when you save the lights.
-4. **Load compatible lights**. Select one to ten color lights. Open each position control to use the graphical TV diagram. Use remote arrows and OK to confirm a position, or Back to cancel. L1 is at the lower left, L4 at the upper left, then Top, R4 through R1 on the right, and Bottom. This is viewed facing the TV. Set brightness from 1 to 10.
-5. Enable the TV's own Ambilight, then choose **Save and start synchronization**. If TV API credentials are absent and you completed the permission step, the app automatically requests and reads the Philips TV PIN, verifies pairing, saves the configuration and starts the native Philips Hue service. Keep the system PIN prompt open; closing it cancels authorization. A final dialog reports the successful pairing (when newly performed) and configuration save. Verify actual light response visually.
-
-TV API pairing and Bridge pairing are separate authorizations. The short-lived Philips PIN prompt may flash briefly because the explicitly enabled helper reads it automatically. No manual PIN entry or computer is needed. The helper listens only to selected system packages and reads the specifically named pairing prompt during an active pairing attempt; it does not click controls or log the PIN. You may disable it after successful pairing. Normal synchronization does not require it.
-
-The native service receives both Bridge credentials and the configured lamp records. It sets its own configuration flag during startup; the app does not need direct access to the restricted Philips settings library. Root and the optional native wizard repair are not required for this path on the tested TV. The **Original Philips wizard** is available under **Advanced options** in development version 1.13.
+1. Stop Direct Sync and open **Advanced settings → Native mode**. Existing users can check the configured Bridge and start with their current selection. Older TVs may open the original Philips wizard.
+2. For a new V2 setup, open the Bridge and lamp configuration. Search for the Bridge or enter the address manually. Pair the Bridge and the app with the TV. These are separate authorisations.
+3. Load compatible lights, select up to ten colour lights, then assign positions and brightness. Choose **Save – Pair – Sync** and wait for confirmation. If you are switching between supported Bridges, saving the new selection leaves sync off. Start it from the native menu.
+4. Check that the lights follow Ambilight. The saved switch and the Philips service report describe different stages of startup. If discovery is blocked with two Bridges online, hold **OK** on Start for instructions. See the [1.15 release notes](RELEASE-1.15.md).
 
 ## Saved settings and drafts
 
@@ -61,8 +60,6 @@ The TV displays a short-lived PIN. The pairing helper stores private state in ig
 
 The computer helper accepts the TV's self-signed certificate. The Android app pins its certificate fingerprint after initial local pairing and always uses 127.0.0.1:1926. The provisioner requires Android DUMP permission through ADB shell; ordinary apps cannot use it. Never publish provisioning payloads or private app data.
 
-## Advanced options in development 1.13
+## App backup and reset
 
-The original Philips wizard is under Advanced options. Reset requires explicit confirmation. It clears this app’s native Hue configuration, keys, drafts and TV API credentials, while leaving authorizations on the Bridge intact. It is not a Bridge factory reset or a general TV reset. The native records are backed up before reset and verified after clearing; if a native write fails, restoration is attempted. An interrupted reset keeps recovery data, including the TV API credentials required for restoration. A reset of existing native setup requires working TV API authorization. Without TV API credentials, reset is permitted only when native Bridge and lamp records are already empty. The helper’s Accessibility permission is managed separately in TV settings.
-
-Indicators distinguish saved authorizations, Accessibility readiness, authenticated native On/Off and the native service’s active flag (when readable). None is a direct optical measurement. Public Bridge names may be cached. mDNS discovery is not evidence that a Bridge Pro supports the native TV protocol.
+Stop sync before backing up, restoring or clearing settings. Backups can include pairing data. Keep them private. Clearing app data removes local setup information. A reset does not revoke authorisations stored on the Bridge. The optional Air reset opens the TV’s own settings. If recovery is pending, complete it before starting a new setup.

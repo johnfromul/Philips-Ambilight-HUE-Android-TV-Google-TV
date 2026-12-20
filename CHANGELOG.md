@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15 (stable)
+
+Adds Direct Sync with Ambilight Air or JointSpace and Hue Entertainment, expands TV and Bridge support, improves pairing and native V2 recovery, and adds backup, calibration and in-app updates. See [all changes since 1.12 and upgrade instructions](docs/RELEASE-1.15.md).
+
 ## 1.15-test50 (development preview)
 
 Preserved the V2 confirmation when a Pro switch is rejected, disabled lamp controls during native saves and updated the German translations. See the [release notes](docs/RELEASE-1.15-test50.md).

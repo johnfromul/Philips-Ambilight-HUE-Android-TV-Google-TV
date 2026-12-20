@@ -1,6 +1,6 @@
-# Direct Hue synchronization (experimental)
+# Direct Sync
 
-Direct Sync sends colours to a Hue Entertainment area. In test40, stop sync and open **Advanced settings → Direct Sync colour source**. Select Automatic, measured, processed or Ambilight Air where available. Keep TV Ambilight enabled and native Hue synchronization disabled.
+Direct Sync sends colours to a Hue Entertainment area. In 1.15, stop sync and open **Advanced settings → Direct Sync colour source**. Select Automatic, measured, processed or Ambilight Air where available. Keep TV Ambilight enabled and native Hue synchronization disabled.
 
 - [Set up Ambilight Air](AIR-SETUP.md) or use the TV API for measured colours. Pair the app with the TV from the Direct Sync screen before starting.
 - Pair the Bridge over HTTPS and approve its certificate when prompted. Select the paired Bridge and save the Entertainment area and lights in **Light settings**. Set position, brightness and transition smoothing there. Stop Direct Sync before editing lights or switching Bridges.
@@ -20,7 +20,7 @@ Direct Sync infers that Ambilight Air is enabled when the running session uses A
 
 The 1.14z preview supports Air setup and normal synchronization with the helper off.
 
-## Ambilight Air in test40
+## Ambilight Air in 1.15
 
 On a compatible TV, select **Ambilight Air** under the Direct Sync colour source.
 The two options below apply to an existing Direct Sync session. They do not
