@@ -47,7 +47,33 @@ run("javac", "-cp", os.pathsep.join(str(p) for p in [android, *dependencies]), "
 run(bt / "aapt2", "compile", "--dir", root / "res", "-o", out / "resources.zip")
 run(bt / "aapt2", "link", "-I", android, "--manifest", manifest, "-A", assets, "-o", out / "base.apk", out / "resources.zip")
 run(bt / "d8", "--min-api", "26", "--lib", android, "--output", out / "dex", *sorted((out / "classes").rglob("*.class")), *dependencies)
+# The service continuity check uses only public libc calls from API 26.
+# Use an NDK if configured, otherwise use Clang and the SDK's Android libc stubs.
+def build_epoch():
+    targets = {"armeabi-v7a": "armv7a-linux-androideabi", "arm64-v8a": "aarch64-linux-android",
+               "x86": "i686-linux-android", "x86_64": "x86_64-linux-android"}
+    ndk = os.environ.get("ANDROID_NDK_HOME")
+    src = root / "native" / "hue_epoch.c"
+    for abi, triple in targets.items():
+        dest = out / "lib" / abi
+        dest.mkdir(exist_ok=True, parents=True)
+        so = dest / "libhueepoch.so"
+        opts = ["-Os", "-fPIC", "-Wall", "-Wextra", "-Werror"]
+        if ndk:
+            clang = next(Path(ndk).glob("toolchains/llvm/prebuilt/*/bin/clang"))
+            run(clang, "--target="+triple+"26", *opts, "-shared", "-Wl,-z,max-page-size=16384",
+                "-Wl,-z,defs,-soname,"+so.name, src, "-o", so)
+        else:
+            obj = dest / "hue_epoch.o"
+            run(os.environ.get("CLANG","clang"), "--target="+triple+"26", *opts,
+                "-ffreestanding", "-c", src, "-o", obj)
+            run(bt / "lld", "-flavor", "gnu", "-shared", "-z", "now", "-z", "relro", "-z",
+                "defs", "-z", "max-page-size=16384", "-soname", so.name, obj,
+                bt / "renderscript/lib/intermediates" / abi / "libc.so", "-o", so)
+        yield so
 with zipfile.ZipFile(out / "base.apk", "a") as archive:
+    for so in build_epoch():
+        archive.write(so, so.relative_to(out).as_posix(), compress_type=zipfile.ZIP_DEFLATED)
     for dex in sorted((out / "dex").glob("*.dex")):
         archive.write(dex, dex.name)
 run(bt / "zipalign", "-f", "-p", "4", out / "base.apk", out / "aligned.apk")

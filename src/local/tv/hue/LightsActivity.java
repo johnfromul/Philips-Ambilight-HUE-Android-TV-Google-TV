@@ -511,7 +511,8 @@ public class LightsActivity extends Activity {
  private void showLights(JSONObject lamps,List<Integer> ids,Map<Integer,ContentValues> selected) {
   stopDiscovery();hostInput=null;initial=selected;
   showingLights=true;base(Strings.get(this,"select_title"));
-  text(SetupStrings.get(this,"select"),18);
+  boolean saveOnly=switchingNativeBridge()&&!trialAvailable();
+  text(SetupStrings.get(this,saveOnly?"switch_select":"select"),18);
   for(int id:ids) {
    JSONObject lamp=lamps.optJSONObject(String.valueOf(id));
    LinearLayout lampRow=new MenuLayout(this);lampRow.setOrientation(LinearLayout.HORIZONTAL);lampRow.setGravity(Gravity.CENTER_VERTICAL);panel.addView(lampRow,new LinearLayout.LayoutParams(-1,108));
@@ -528,7 +529,7 @@ public class LightsActivity extends Activity {
   int hidden=0;for(int id:selected.keySet())if(!choices.containsKey(id))hidden++;
   status.setText(Strings.get(this,"compatible",ids.size())+(hidden>0?Strings.get(this,"hidden",hidden):""));
   if(ids.isEmpty())text(Strings.get(this,"no_lights"),18);
-  saveButton=button(SetupStrings.get(this,trialAvailable()?"trial_run":"save"),this::save);
+  saveButton=button(SetupStrings.get(this,trialAvailable()?"trial_run":saveOnly?"switch_save":"save"),this::save);
   saveButton.setEnabled(!ids.isEmpty()||allowEmptySwitch());
   button(Strings.get(this,"back"),this::back);
   if(!choices.isEmpty())choices.values().iterator().next().requestFocus();
@@ -632,6 +633,7 @@ public class LightsActivity extends Activity {
        "restored_ip="+diagnosticIp(snapshot.optString("ip"))+" power=Off");
   }else{
    boolean on="On".equals(snapshot.getString("power"));
+   if(on&&NativeDiscovery.blocked(this,diagnosticId.get()))return;
    api.setPower(on,()->NativeLink.notifyService(this,on));
   }
  }
@@ -705,6 +707,19 @@ public class LightsActivity extends Activity {
      return;
     }
     if(!trial&&(RootSyncService.sessionActive()||RootRecovery.pending(this)))throw new IOException("Direct sync or recovery is active");
+    boolean risk=!switchWhileOff&&NativeDiscovery.blocked(this,diagnosticId.get(),loadedModel);
+    NativeWarmStart.Permit permit=risk&&!trial&&bridgeMac.equals(nativeMacAtLoad)
+        ?NativeWarmStart.verify(this,diagnosticId.get(),bridgeMac):null;
+    boolean unsafeDiscovery=risk&&permit==null;
+    if(unsafeDiscovery&&trial){
+     ui(()->returnToNativeMenu(SetupStrings.get(this,"native_discovery"),false));
+     return;
+    }
+    final boolean saveOnly=switchWhileOff||unsafeDiscovery;
+    if(unsafeDiscovery&&(!"Off".equals(api.getPower())||"true".equals(UiStatus.nativeActiveValue())
+        ||!tvMac().equals(nativeMacAtLoad)||!readSelection().equals(nativeRowsAtLoad)))
+     throw new IOException("Native configuration changed during discovery");
+    if(switchWhileOff||trial)NativeWarmStart.forget(this);
     if(needsModule){
      if(!NativeBridgeSelection.prepareSave(this,host,bridgeMac,loadedModel)){
       selectionUnavailable(pro);
@@ -748,15 +763,20 @@ public class LightsActivity extends Activity {
       // LinkService can report an idle bridge before HueService registers its
       // settings observer. Allow a cold service to initialize before the On write.
       long wait=earliestStart-android.os.SystemClock.elapsedRealtime();
-      if(!switchWhileOff&&wait>0){
+      if(!saveOnly&&wait>0){
        Diagnostics.event(diagnosticId.get(),"setup.native.start.settle","wait_ms="+wait);
        Thread.sleep(wait);
       }
-      if(!switchWhileOff){
+      if(!saveOnly){
        if(pro&&!NativeBridgeSelection.prepareSave(this,host,bridgeMac,loadedModel))
         throw new IOException("Bridge Pro confirmation expired");
-       api.setPower(true,()->NativeLink.notifyService(this,true,checkId));
-       if(!trial)NativeObservation.observe(this,checkId,true,observation);
+       if(!trial)NativeSession.capture(this,checkId,observation);
+       if(permit!=null)permit.setPower(api,observation);
+       else api.setPower(true,()->NativeLink.notifyService(this,true,checkId));
+       if(!trial){
+        NativeObservation.observe(this,checkId,true,observation);
+        NativeSession.watch(this,checkId,observation);
+       }
       }
       Diagnostics.event(checkId,"setup.native.identity.watch.begin","");
       BridgeSwitchGuard.verify(new BridgeSwitchGuard.Probe(){
@@ -771,7 +791,7 @@ public class LightsActivity extends Activity {
        }
       },host,bridgeMac);
       String observedActivity=UiStatus.nativeActiveValue();
-      if(switchWhileOff&&(!"Off".equals(api.getPower())||"true".equals(observedActivity)))throw new IOException("Native sync changed during save");
+      if(saveOnly&&(!"Off".equals(api.getPower())||"true".equals(observedActivity)))throw new IOException("Native sync changed during save");
       Diagnostics.event(checkId,"setup.native.start.observed","active="+observedActivity);
       if(trial){
        Diagnostics.event(checkId,"setup.trial.awaiting_restore","target_ip="+host);
@@ -785,7 +805,7 @@ public class LightsActivity extends Activity {
       Diagnostics.event(checkId,"setup.commit.ok","lamps="+rows.size());
       ui(()->{
        String message=(newlyPaired?SetupStrings.get(this,"tv_qr_success")+"\n":"")
-           +(switchWhileOff?SetupStrings.get(this,"saved_off"):SetupStrings.get(this,"native_saved")
+           +(unsafeDiscovery?SetupStrings.get(this,"native_selection_saved")+"\n"+SetupStrings.get(this,"native_discovery"):saveOnly?SetupStrings.get(this,"saved_off"):SetupStrings.get(this,"native_saved")
            +"\n"+UiStatus.nativeActiveLabel(this,observedActivity));
        returnToNativeMenu(message,true);
       });

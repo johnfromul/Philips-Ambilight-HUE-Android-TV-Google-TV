@@ -332,8 +332,10 @@ public final class RootAreasActivity extends Activity {
   offerPending=false;
   if(UpdateChecks.OPEN_UPDATE.equals(intent.getAction()))AppUpdates.check(this);
  }
+ static final String SHOW_DIRECT="local.tv.hue.SHOW_DIRECT";
  @Override protected void onNewIntent(Intent intent){
   super.onNewIntent(intent);
+  if(SHOW_DIRECT.equals(intent.getAction())&&advancedMenu!=null)advancedMenu.dismiss();
   setIntent(intent);
   handleLaunch(intent);
  }

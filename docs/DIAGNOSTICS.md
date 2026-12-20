@@ -6,7 +6,14 @@ In the 1.15 preview, private JSON-lines files rotate at 1 MiB, retaining up to t
 
 After a power attempt, read-only checks sample the saved native switch at 2, 10, 30 and 60 seconds. Times are target delays; slow requests can delay later samples. A newer request cancels remaining older samples. Checks continue after closing the activity while its process remains alive. Android process termination can end monitoring. These checks **do not establish actual lamp synchronization**; they help identify unexpected switch changes. These observational checks never write settings or restart services. In 1.8, the preceding explicit button command has its own bounded recovery: up to two state writes, each followed by a service notification and up to two reads on fresh TLS connections. Socket timeouts are capped by the remaining command budget (30 seconds), with a 3-second normal read timeout for GET. Certificate/authentication failures are not retried as transient failures.
 
-## Native Mode in test44
+## Native Mode in test47
+
+- Check `native.discovery.risk` before diagnosing a failed V2 start. A redirect or a missing Bridge name can stall Philips discovery before any streaming attempt.
+- `native.v2.warm.saved` records a confirmed V2 session. Look for `native.v2.warm.verified`, `native.v2.warm.denied` or `native.v2.warm.cancelled` on subsequent requests. Restarting the app and restarting the Philips service have different effects.
+- `native.v2.lease` reports whether Philips holds the Bridge (0) or has released it (2). If an acquired Bridge is released while activity stays true, look for `native.v2.transport.retry` and `native.v2.transport.result`.
+- After Off, check `native.stop.recover` and `native.stop.rechecked` for a stale service flag. Check `native.restore.verified`, `native.restore.complete` or `native.restore.skipped` for the outcome of light restoration.
+
+## Native Mode since test44
 
 The saved Hue switch and the Philips service activity flag are separate signals. A successful write or an accepted service intent only confirms the request. Check the lights as well as the status line.
 

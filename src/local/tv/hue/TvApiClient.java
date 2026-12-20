@@ -61,25 +61,34 @@ final class TvApiClient {
  }
  void setPower(boolean on)throws Exception {setPower(on,null);}
 
- void setPower(boolean on,Runnable notifyService) throws Exception {
+ interface Preflight {void check()throws Exception;}
+ private Preflight beforePowerOn;
+ void setPower(boolean on,Runnable notifyService)throws Exception {setPower(on,notifyService,null);}
+ void setPower(boolean on,Runnable notifyService,Preflight guard) throws Exception {
+  beforePowerOn=on?guard:null;
   deadline=android.os.SystemClock.elapsedRealtime()+30000;
   try {
    PowerController.apply(new PowerController.Transport(){
     public void write(boolean value)throws Exception {exchange("POST",new JSONObject().put("power",value?"On":"Off").toString());}
     public String read()throws Exception {return getPower();}
     public boolean hasNativeNotification(){return notifyService!=null;}
-    public void notifyService(boolean value){if(notifyService!=null)notifyService.run();}
+    public void notifyService(boolean value)throws Exception {
+     if(beforePowerOn!=null)beforePowerOn.check();
+     if(notifyService!=null)notifyService.run();
+    }
     public void pause()throws Exception {budget(1000);Thread.sleep(Math.min(500,budget(500)));}
     public void event(String stage,String detail){Diagnostics.event(operation,stage,detail);}
     public void failure(String stage,Exception e){Diagnostics.error(operation,stage,e);}
    },on);
-  }finally {close();deadline=Long.MAX_VALUE;}
+  }finally {beforePowerOn=null;close();deadline=Long.MAX_VALUE;}
  }
  private String exchange(String method,String body)throws Exception {
   return exchange(method,body,"/6/HueLamp/power");
  }
  private String exchange(String method,String body,String uri)throws Exception {
-  close();challenge=null;readTimeout="GET".equals(method)?3000:9000;
+  close();challenge=null;
+  boolean stopping="/6/HueLamp/power".equals(uri)&&"POST".equals(method)&&"Off".equals(new JSONObject(body).optString("power"));
+  readTimeout=("GET".equals(method)||stopping)?3000:9000;
   try {connect();return request(method,body,uri);}
   catch(Exception e){Diagnostics.error(operation,stage+".error",e);throw e;}
   finally {close();}
@@ -169,6 +178,7 @@ final class TvApiClient {
    if(body!=null)headers+="Content-Type: application/json\r\nContent-Length: "+bytes.length+"\r\n";
    ByteArrayOutputStream packet=new ByteArrayOutputStream();
    packet.write((headers+"\r\n").getBytes("UTF-8"));packet.write(bytes);
+   if(beforePowerOn!=null&&"POST".equals(method)&&"/6/HueLamp/power".equals(uri))beforePowerOn.check();
    // Philips can acknowledge an empty command if headers/body arrive in separate TLS records.
    OutputStream output=session.getOutputStream();output.write(packet.toByteArray());output.flush();
    trace(method+".status.read");

@@ -105,6 +105,7 @@ final class SettingsBackup {
  }
 
  private static void apply(Context context,NativeLink link,JSONObject backup)throws Exception{
+  context.getSharedPreferences("native_v2_continuity",0).edit().clear().apply();
   if((link==null)!=(backup.getInt("version")==2))throw new IOException("Incompatible backup scope");
   if(link!=null){
    JSONObject nativeState=backup.getJSONObject("native");

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15-test47 (development preview)
+
+Added checks for stalled Philips discovery and support for restarting a verified native V2 session with a second Bridge online. Added a single retry after early V2 transport loss, improved stopping and light restoration, and clarified Bridge switching. Includes the internal test45 and test46 changes. See the [release notes and cold-start limitation](docs/RELEASE-1.15-test47.md).
+
 ## 1.15-test44 (development preview)
 
 Added a guarded OFF/ON restart for inactive native V2 sessions, an explicit Philips start request after saving and independent status diagnostics. Fixed remote focus and return to Native Mode after saving. See the [release notes](docs/RELEASE-1.15-test44.md).

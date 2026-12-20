@@ -46,6 +46,16 @@ public class PacketHarness {
   }
   String retry=new String(socket.output.records.get(1),"UTF-8");
   if(!retry.contains("Authorization: Digest "))throw new AssertionError("Digest retry missing");
+  // Session can expire between the two attempts. Never send the second packet then.
+  TvApiClient check=new TvApiClient(new android.content.Context());
+  FakeSocket probe=new FakeSocket();session.set(check,probe);
+  Field guard=TvApiClient.class.getDeclaredField("beforePowerOn");guard.setAccessible(true);
+  int[] count={0};
+  guard.set(check,(TvApiClient.Preflight)()->{if(++count[0]==2)throw new IOException("changed");});
+  try {request.invoke(check,"POST",body);throw new AssertionError("Expired proof accepted");}
+  catch(InvocationTargetException e){if(!"changed".equals(e.getCause().getMessage()))throw e;}
+  if(probe.output.records.size()!=1)throw new AssertionError("Unexpected second POST");
+
  }
 }'''
   }

@@ -32,6 +32,10 @@ final class NativeBridgeSelection {
   return UiStatus.pro(model)&&request(c,mac,model,null)&&mac.equals(UiStatus.nativeMac(c));
  }
 
+ static boolean moduleHandles(Context c,String mac,String model){
+  return UiStatus.pro(model)&&request(c,mac,model,null);
+ }
+
  static boolean prepareSave(Context c,String host,String mac,String model){
   return !host.isEmpty()&&request(c,mac,model,host);
  }

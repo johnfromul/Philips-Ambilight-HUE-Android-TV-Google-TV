@@ -62,11 +62,22 @@ final class HueLightRestorer {
    .put("brightness",checked.brightness).put("mode",checked.mode).put("x",checked.x).put("y",checked.y).put("mirek",checked.mirek).toString();
  }
  private static String safeState(String value){return value!=null&&value.matches("[A-Za-z0-9_-]{1,48}")?value:"other";}
+ boolean matchesSnapshot(int id,String raw)throws Exception{
+  JSONObject saved=new JSONObject(raw);
+  if(saved.getInt("version")!=1||saved.getInt("id")!=id)throw new IOException("Wrong snapshot");
+  JSONObject light=api.light(uuid(saved.getString("uuid")));
+  if(!("/lights/"+id).equals(light.optString("id_v1")))throw new IOException("Light changed");
+  if("streaming".equals(light.optString("mode")))throw new IOException("Light still streaming");
+  return matches(light,api.legacy(id).getJSONObject("state"),decode(saved));
+ }
+ private static HueV2RestorePlan.Snapshot decode(JSONObject saved)throws Exception{
+  return new HueV2RestorePlan.Snapshot(true,saved.getBoolean("on"),saved.getDouble("brightness"),saved.getString("mode"),saved.getDouble("x"),saved.getDouble("y"),saved.getInt("mirek"),"no_effect","none",false);
+ }
  void restore(int id,String raw)throws Exception {
   JSONObject saved=new JSONObject(raw);
   if(saved.getInt("version")!=1||saved.getInt("id")!=id)throw new IOException("Snapshot does not match light");
   String uuid=uuid(saved.getString("uuid"));
-  HueV2RestorePlan.Snapshot state=new HueV2RestorePlan.Snapshot(true,saved.getBoolean("on"),saved.getDouble("brightness"),saved.getString("mode"),saved.getDouble("x"),saved.getDouble("y"),saved.getInt("mirek"),"no_effect","none",false);
+  HueV2RestorePlan.Snapshot state=decode(saved);
   JSONObject before=api.light(uuid);
   if(!("/lights/"+id).equals(before.optString("id_v1")))throw new IOException("Light identity changed");
   for(Map<String,Object> command:HueV2RestorePlan.commands(state))api.update(uuid,new JSONObject(command));

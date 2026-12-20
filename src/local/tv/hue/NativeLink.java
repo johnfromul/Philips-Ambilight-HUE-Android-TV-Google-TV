@@ -27,7 +27,23 @@ final class NativeLink implements AutoCloseable {
   Diagnostics.event(id,"native_service.notify.accepted","actual_light_sync=unverified");
  }
  static void notifyService(Context c,boolean on){ComponentName n=c.startForegroundService(new Intent().setComponent(new ComponentName("org.droidtv.alhuewizard","org.droidtv.ambihue.HueService")).setAction("org.droidtv.ambihue.HueService."+(on?"ALHUEON":"ALHUEOFF")));if(n==null)throw new IllegalStateException("Native Hue service unavailable");}
- void awaitFree()throws Exception{long until=SystemClock.elapsedRealtime()+8000;while(true){Parcel in=Parcel.obtain(),out=Parcel.obtain();int status;try{in.writeInterfaceToken("org.droidtv.ambihue.LinkServiceAccess");if(!ready.get().transact(3,in,out,0))throw new IOException("Bridge status unavailable");out.readException();status=out.readInt();}finally{in.recycle();out.recycle();}if(status==2)return;if(SystemClock.elapsedRealtime()>=until)throw new IOException("Bridge is busy");Thread.sleep(150);}}
+ int bridgeStatus()throws Exception{
+  Parcel in=Parcel.obtain(),out=Parcel.obtain();
+  try{
+   in.writeInterfaceToken("org.droidtv.ambihue.LinkServiceAccess");
+   if(!ready.get().transact(3,in,out,0))throw new IOException("Bridge status unavailable");
+   out.readException();
+   if(out.dataAvail()<4)throw new IOException("Missing bridge status");
+   return out.readInt();
+  }finally{in.recycle();out.recycle();}
+ }
+ void awaitFree()throws Exception{
+  long until=SystemClock.elapsedRealtime()+8000;
+  while(bridgeStatus()!=NativeGuard.FREE){
+   if(SystemClock.elapsedRealtime()>=until)throw new IOException("Bridge is busy");
+   Thread.sleep(150);
+  }
+ }
  JSONArray rows(String table)throws Exception{
   JSONArray result=new JSONArray();try(Cursor c=context.getContentResolver().query(Uri.withAppendedPath(BASE,table),null,null,null,null)){if(c==null)throw new IOException("Native provider unavailable");while(c.moveToNext()){JSONObject row=new JSONObject();for(int i=0;i<c.getColumnCount();i++)row.put(c.getColumnName(i),c.isNull(i)?JSONObject.NULL:c.getString(i));result.put(row);}}return result;
  }

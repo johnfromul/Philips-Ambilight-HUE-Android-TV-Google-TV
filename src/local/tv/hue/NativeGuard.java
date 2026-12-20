@@ -1,0 +1,48 @@
+package local.tv.hue;
+
+/** Philips LinkService lease states. Configuring a bridge is not a running stream. */
+final class NativeGuard {
+ static final int ACQUIRED=0, FREE=2;
+ private boolean acquired, retried;
+ private int freeSamples;
+ boolean sample(int lease,boolean active){
+  if(lease==ACQUIRED && active)acquired=true;
+  if(lease!=FREE || !active)freeSamples=0;
+  else if(acquired)freeSamples++;
+  if(retried||freeSamples<2)return false;
+  retried=true;
+  return true;
+ }
+ static boolean safe(boolean desired,String saved,String active,int lease,boolean sameSession){
+  return sameSession && (desired?"On":"Off").equals(saved)
+      && "true".equals(active) && lease==FREE;
+ }
+ static boolean matches(String mac,String lights,String actualMac,String actualLights){
+  return !mac.isEmpty()&&!lights.isEmpty()&&mac.equals(actualMac)&&lights.equals(actualLights);
+ }
+ interface Read { boolean valid()throws Exception; }
+ static boolean verify(Read read, Runnable onRetry)throws Exception{
+  // A transient menu timeout is not equivalent to Ambilight being off.
+  for(int n=0;;n++){
+   try{return read.valid();}
+   catch(java.io.IOException e){
+    if(n>=2||!PowerController.transientFailure(e))throw e;
+    onRetry.run();
+    Thread.sleep(200);
+   }
+  }
+ }
+ private static volatile Boolean broken;
+ // The JNI getHueStreamStatus in this build always returns zero. Match the binary,
+ // not just a chassis name. A firmware change must opt out of this workaround.
+ static synchronized boolean affected(){
+  if(broken!=null)return broken;
+  try(java.io.InputStream in=new java.io.FileInputStream("/system_ext/lib/libtvnativehwjni.so")){
+   java.security.MessageDigest digest=java.security.MessageDigest.getInstance("SHA-256");
+   byte[] b=new byte[8192];
+   for(int n;(n=in.read(b))!=-1;)digest.update(b,0,n);
+   String hex=String.format(java.util.Locale.ROOT,"%064x",new java.math.BigInteger(1,digest.digest()));
+   return broken="932d912ac7c4e2e7851f9d788663c8ef3dbbcf394e8c374fbc1672c4571584ba".equals(hex);
+  }catch(Exception unsupported){return broken=false;}
+ }
+}

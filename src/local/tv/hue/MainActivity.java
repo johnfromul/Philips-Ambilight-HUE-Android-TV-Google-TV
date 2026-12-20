@@ -88,10 +88,32 @@ public class MainActivity extends Activity {
   }else command(getIntent());
  }
  private boolean directBusy(){return RootSyncService.sessionActive()||RootSessionGate.busy()||RootRecovery.pending(this);}
+ private void discoveryWarning(boolean offerDirect){
+  if(isFinishing()||isDestroyed())return;
+  android.app.AlertDialog.Builder warning=new android.app.AlertDialog.Builder(this)
+      .setMessage(SetupStrings.get(this,"native_discovery"))
+      .setNegativeButton(Strings.get(this,"back"),null);
+  if(offerDirect)warning.setPositiveButton(DirectText.get(this,"title"),(dialog,which)->{
+   if(directBusy())return;
+   startActivity(new Intent(this,RootAreasActivity.class)
+       .setAction(RootAreasActivity.SHOW_DIRECT).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP));
+   finish();
+  });
+  warning.show();
+ }
  private void openNativeWizard(){
   if(directBusy()){status.setText(DirectText.get(this,"busy"));return;}
   if(busy)return;busy=true;for(Button b:buttons)b.setEnabled(false);
-  apiWorker.execute(()->{try{String power=new TvApiClient(this).getPower();if(!"On".equals(power)&&!"Off".equals(power))throw new java.io.IOException("Unknown synchronization state");runOnUiThread(()->{if(isFinishing()||isDestroyed())return;wizardPriorPower=power;busy=false;buttons.get(3).setEnabled(true);refreshStatus();try{startActivityForResult(new Intent().setComponent(new ComponentName("org.droidtv.alhuewizard","org.droidtv.alhuewizard.ALHueWizardActivity")),WIZARD_REQUEST);}catch(RuntimeException e){wizardPriorPower="";status.setText(Strings.get(this,"wizard_missing"));}});}catch(Exception e){String id=Diagnostics.id();Diagnostics.error(id,"wizard.capture.error",e);runOnUiThread(()->{if(isDestroyed())return;busy=false;buttons.get(3).setEnabled(true);refreshStatus();status.setText(Strings.get(this,"request_failed",e.getClass().getSimpleName(),id));});}});
+  apiWorker.execute(()->{try{
+   if(NativeDiscovery.blocked(this,"wizard","BSB002")){
+    runOnUiThread(()->{
+     if(isDestroyed())return;
+     busy=false;buttons.get(3).setEnabled(true);refreshStatus();
+     discoveryWarning(false);
+    });
+    return;
+   }
+   String power=new TvApiClient(this).getPower();if(!"On".equals(power)&&!"Off".equals(power))throw new java.io.IOException("Unknown synchronization state");runOnUiThread(()->{if(isFinishing()||isDestroyed())return;wizardPriorPower=power;busy=false;buttons.get(3).setEnabled(true);refreshStatus();try{startActivityForResult(new Intent().setComponent(new ComponentName("org.droidtv.alhuewizard","org.droidtv.alhuewizard.ALHueWizardActivity")),WIZARD_REQUEST);}catch(RuntimeException e){wizardPriorPower="";status.setText(Strings.get(this,"wizard_missing"));}});}catch(Exception e){String id=Diagnostics.id();Diagnostics.error(id,"wizard.capture.error",e);runOnUiThread(()->{if(isDestroyed())return;busy=false;buttons.get(3).setEnabled(true);refreshStatus();status.setText(Strings.get(this,"request_failed",e.getClass().getSimpleName(),id));});}});
  }
  private void openSetup(){
   status.setText("");
@@ -124,7 +146,7 @@ public class MainActivity extends Activity {
   boolean on="On".equals(prior);
   if(on){
    String mac=UiStatus.nativeMac(this);
-   if(!NativeBridgeSelection.hasLamps(this)||!NativeBridgeSelection.confirmed(this,mac,UiStatus.bridgeModel(this,mac))
+   if(NativeDiscovery.blocked(this,"wizard")||!NativeBridgeSelection.hasLamps(this)||!NativeBridgeSelection.confirmed(this,mac,UiStatus.bridgeModel(this,mac))
        ||directBusy()||!NativeObservation.current(token))return;
   }
   String id=Diagnostics.id();
@@ -240,6 +262,7 @@ public class MainActivity extends Activity {
   status.setText(restart?SetupStrings.get(this,"native_restarting"):DirectText.get(this,on?"starting":"stopping"));
   apiWorker.execute(() -> {
    String message;
+   NativeWarmStart.Permit permit=null;
    try {
     if(on){
      String mac=UiStatus.nativeMac(this);
@@ -252,6 +275,18 @@ public class MainActivity extends Activity {
       reason=SetupStrings.get(this,UiStatus.pro(model)?"pro_unconfirmed":"check_model");
      else if(!mac.equals(UiStatus.nativeMac(this))||!model.equals(UiStatus.bridgeModel(this,mac))||directBusy())
       reason=FeatureStrings.get(this,"not_ready");
+     if(reason==null&&NativeDiscovery.blocked(this,id,model)
+         &&(restart||(permit=NativeWarmStart.verify(this,id,mac))==null)){
+      Diagnostics.event(id,"request.end","blocked=discovery");
+      runOnUiThread(()->{
+       if(isDestroyed())return;
+       status.setText("");busy=false;buttons.get(3).setEnabled(true);
+       selectAfterSetup=true;refreshStatus();discoveryWarning(!restart);
+      });
+      return;
+     }
+     if(reason==null&&(!NativeObservation.current(token)||!mac.equals(UiStatus.nativeMac(this))||directBusy()))
+      reason=FeatureStrings.get(this,"not_ready");
      if(reason!=null){
       final String denied=reason;
       runOnUiThread(()->{if(!isDestroyed()){status.setTextColor(UiColors.RED);status.setText(denied);busy=false;buttons.get(3).setEnabled(true);refreshStatus();}});
@@ -260,9 +295,27 @@ public class MainActivity extends Activity {
     }
     if(on&&"true".equals(UiStatus.nativeActiveValue()))throw new IllegalStateException("Already active");
     if(restart)NativeV2Target.restart(this,restartMac,id,token);
-    else new TvApiClient(this,id).setPower(on,() -> NativeLink.notifyService(this,on,id));
+    else{
+     if(on)NativeSession.capture(this,id,token);
+     TvApiClient tv=new TvApiClient(this,id);
+     if(permit!=null)permit.setPower(tv,token);
+     else tv.setPower(on,() -> NativeLink.notifyService(this,on,id));
+    }
     NativeObservation.observe(this,id,on,token);
     message="";
+    if(on)NativeSession.watch(this,id,token);
+    else{
+     Object stopGate=new Object();
+     RootSessionGate.claim(stopGate);
+     try{NativeSession.stop(this,id,token);}
+     catch(Exception e){
+      Diagnostics.error(id,"native.stop.failed",e);
+      message=SetupStrings.get(this,"native_restore_error");
+     }finally{RootSessionGate.release(stopGate);}
+    }
+   } catch(NativeWarmStart.Changed changed){
+    message=SetupStrings.get(this,"native_discovery");
+    Diagnostics.event(id,"native.v2.warm.changed","reason=recheck");
    } catch(Exception e) {Diagnostics.error(id,"request.error",e);message=Strings.get(this,"request_failed",e.getClass().getSimpleName(),id);NativeObservation.observe(this,id,on,token);}
    Diagnostics.event(id,"request.end","duration_ms="+(android.os.SystemClock.elapsedRealtime()-began));
    final String result=message;
@@ -270,11 +323,13 @@ public class MainActivity extends Activity {
     if(on&&result.isEmpty())nativeStop.started(android.os.SystemClock.elapsedRealtime());
     status.setTextColor(result.isEmpty()?Color.WHITE:UiColors.RED);
     status.setText(result);
+    statusGeneration++;
+    selectAfterSetup=result.isEmpty();
     buttons.get(3).setEnabled(true);busy=false;restoreMenuFocus();refreshStatus();}});
   });
  }
  private void command(Intent i) {
-  String value=i.getStringExtra("sync");
+  String value=i.getStringExtra("sync");i.removeExtra("sync");
   if("on".equals(value)) sync(true);
   if("off".equals(value)) sync(false);
  }
