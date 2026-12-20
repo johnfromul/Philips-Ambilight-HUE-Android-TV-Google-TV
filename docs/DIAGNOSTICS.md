@@ -6,7 +6,12 @@ In the 1.15 preview, private JSON-lines files rotate at 1 MiB, retaining up to t
 
 After a power attempt, read-only checks sample the saved native switch at 2, 10, 30 and 60 seconds. Times are target delays; slow requests can delay later samples. A newer request cancels remaining older samples. Checks continue after closing the activity while its process remains alive. Android process termination can end monitoring. These checks **do not establish actual lamp synchronization**; they help identify unexpected switch changes. These observational checks never write settings or restart services. In 1.8, the preceding explicit button command has its own bounded recovery: up to two state writes, each followed by a service notification and up to two reads on fresh TLS connections. Socket timeouts are capped by the remaining command budget (30 seconds), with a 3-second normal read timeout for GET. Certificate/authentication failures are not retried as transient failures.
 
-## Native Mode in test47
+## Native Mode in test48
+
+- After a reboot, look for `native.resume.boot` and `native.resume.skipped` with `reason=discovery`. This indicates that the app skipped a potential stall while the saved switch was On. The notice applies only to the same boot and native Bridge. Turning the switch off or confirming service activity clears it.
+- `native.start.skipped` with `reason=dynamic_scene` records a moving Hue palette detected before the manual start request. Select a static colour and try again. A failure during setup still follows the configuration rollback path.
+
+## Native Mode since test47
 
 - Check `native.discovery.risk` before diagnosing a failed V2 start. A redirect or a missing Bridge name can stall Philips discovery before any streaming attempt.
 - `native.v2.warm.saved` records a confirmed V2 session. Look for `native.v2.warm.verified`, `native.v2.warm.denied` or `native.v2.warm.cancelled` on subsequent requests. Restarting the app and restarting the Philips service have different effects.

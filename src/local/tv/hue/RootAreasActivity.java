@@ -537,6 +537,8 @@ public final class RootAreasActivity extends Activity {
    String activityState=UiStatus.nativeActiveValue();
    boolean serviceActive="true".equals(activityState);
    String observedPower=power;
+   boolean skipped=getSharedPreferences(NativeWarmStart.STORE,0).contains("skip_boot")
+       &&NativeBootNotice.visible(this,observedPower,activityState,UiStatus.nativeMac(this));
    runOnUiThread(()->{
     nativeStatusReading=false;
     if(isDestroyed())return;
@@ -546,7 +548,8 @@ public final class RootAreasActivity extends Activity {
     else if("Off".equals(observedPower))nativeSyncOn=false;
     String nativePower="On".equals(observedPower)||serviceActive?FeatureStrings.get(this,"state_on"):FeatureStrings.get(this,"unknown");
     nativeSummary=DirectText.get(this,"native_mode")+" · "+FeatureStrings.get(this,"switch")+": "+nativePower;
-    if(!JointSpace.privateOnly(this)||!"unknown".equals(activityState))
+    if(skipped)nativeSummary+=" · "+SetupStrings.get(this,"native_boot_blocked");
+    else if(!JointSpace.privateOnly(this)||!"unknown".equals(activityState))
      nativeSummary+=" · "+UiStatus.nativeActiveLabel(this,activityState);
     refreshIndicators(RootSyncService.state());
     updateDirectStart();

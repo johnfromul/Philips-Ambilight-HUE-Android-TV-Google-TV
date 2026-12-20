@@ -27,6 +27,11 @@ public class LanguageHarness {
      key.startsWith("direct:")?DirectText.get(c,key.substring(7)):Strings.get(c,key.substring(8),1,2,3);
     if(value==null||value.isEmpty())throw new AssertionError(language+" "+key);
    }
+   String guide=SetupStrings.discoveryMessage(c);
+   for(String word:new String[]{"V2","Pro","20","Android","1.","2.","3."})
+    if(!guide.contains(word))throw new AssertionError(language+word);
+   if(guide.contains("\\\\n")||!guide.contains("\\n\\n"))throw new AssertionError(language+" line breaks");
+   if(SetupStrings.get(c,"native_dynamic").equals(DirectText.get(c,"dynamic_scene")))throw new AssertionError("Wrong mode");
    if(SetupStrings.positions(c).length!=10)throw new AssertionError("native angle count");
   }
   java.util.Locale.setDefault(java.util.Locale.GERMAN);

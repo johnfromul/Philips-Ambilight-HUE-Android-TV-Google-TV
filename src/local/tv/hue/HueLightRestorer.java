@@ -34,15 +34,19 @@ final class HueLightRestorer {
    if(("/lights/"+id).equals(v.optString("id_v1"))){if(found!=null)throw new IOException("Ambiguous light mapping");found=v;}
   }
   if(found==null)throw new IOException("Light mapping missing");
+  // A palette can change xy or brightness between the two API reads.
+  // Identify it before comparing fields that are expected to be moving.
+  JSONObject dynamics=found.optJSONObject("dynamics");
+  String dynamic=dynamics==null?"none":dynamics.optString("status","");
+  if("dynamic_palette".equals(dynamic))throw new HueV2RestorePlan.DynamicScene();
   JSONObject legacy=api.legacy(id).getJSONObject("state");
   if(!legacy.optBoolean("reachable",false))throw new IOException("Light is unreachable");
   if(!"none".equals(legacy.optString("effect","")))throw new IOException("Unsupported legacy effect");
   boolean on=legacy.getBoolean("on");
   if(on!=found.getJSONObject("on").getBoolean("on"))throw new IOException("Light state changed while capturing");
   String mode=legacy.optString("colormode");
-  JSONObject effects=found.optJSONObject("effects"),dynamics=found.optJSONObject("dynamics");
+  JSONObject effects=found.optJSONObject("effects");
   String effect=effects==null?"no_effect":effects.optString("status","");
-  String dynamic=dynamics==null?"none":dynamics.optString("status","");
   JSONObject xy=found.optJSONObject("color");xy=xy==null?null:xy.optJSONObject("xy");
   double x=xy==null?0:xy.getDouble("x"), y=xy==null?0:xy.getDouble("y");
   JSONObject temperature=found.optJSONObject("color_temperature");

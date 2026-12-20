@@ -21,6 +21,8 @@ public class MainActivity extends Activity {
  private String retryMac="";
  private String previousSyncState="";
  private int focusedButton;
+ private boolean initialFocus,skipExplained;
+ private int pendingFocus=-1;
  private final android.os.Handler refreshHandler=new android.os.Handler(android.os.Looper.getMainLooper());
  private final Runnable refreshTick=new Runnable(){public void run(){refreshStatus();refreshHandler.postDelayed(this,5000);}};
  private boolean busy;
@@ -33,7 +35,9 @@ public class MainActivity extends Activity {
  private final java.util.concurrent.ExecutorService statusWorker=java.util.concurrent.Executors.newSingleThreadExecutor();
  @Override public void onCreate(Bundle state) {
   super.onCreate(state);
-  focusedButton=state==null?0:state.getInt("focused_button",0);
+  initialFocus=state==null;
+  if(state!=null)pendingFocus=state.getInt("focused_button",0);
+  focusedButton=state==null?0:pendingFocus;
   wizardPriorPower=state==null?"":state.getString("wizard_prior_power","");
   Diagnostics.init(this);
   String installedVersion="unknown";
@@ -63,6 +67,8 @@ public class MainActivity extends Activity {
   Button on=button(topRow,Strings.get(this,"on"));
   onButton=on;on.setEnabled(false);
   on.setOnClickListener(v -> sync(true,retryMac));
+  InfoBadge.attach(on,14);
+  on.setOnLongClickListener(v->showBridgeHelp());
   Button off=button(topRow,Strings.get(this,"off"));
   offButton=off;off.setEnabled(false);
   off.setOnClickListener(v -> sync(false));
@@ -87,11 +93,29 @@ public class MainActivity extends Activity {
    if(state==null)openNativeWizard();
   }else command(getIntent());
  }
+ private boolean showBridgeHelp(){
+  if(!busy&&!isFinishing()&&!isDestroyed())
+   new android.app.AlertDialog.Builder(this).setTitle(SetupStrings.get(this,"native_v2_title"))
+       .setMessage(SetupStrings.get(this,"native_v2_help")).setPositiveButton(android.R.string.ok,null).show();
+  return true;
+ }
+ @Override public boolean dispatchKeyEvent(android.view.KeyEvent event){
+  if(event.getAction()==android.view.KeyEvent.ACTION_DOWN){
+   int code=event.getKeyCode();
+   if((code>=android.view.KeyEvent.KEYCODE_DPAD_UP&&code<=android.view.KeyEvent.KEYCODE_DPAD_CENTER)
+       ||code==android.view.KeyEvent.KEYCODE_ENTER||code==android.view.KeyEvent.KEYCODE_TAB){
+    initialFocus=false;
+    pendingFocus=-1;
+    selectAfterSetup=false;
+   }
+  }
+  return super.dispatchKeyEvent(event);
+ }
  private boolean directBusy(){return RootSyncService.sessionActive()||RootSessionGate.busy()||RootRecovery.pending(this);}
  private void discoveryWarning(boolean offerDirect){
   if(isFinishing()||isDestroyed())return;
   android.app.AlertDialog.Builder warning=new android.app.AlertDialog.Builder(this)
-      .setMessage(SetupStrings.get(this,"native_discovery"))
+      .setMessage(SetupStrings.discoveryMessage(this))
       .setNegativeButton(Strings.get(this,"back"),null);
   if(offerDirect)warning.setPositiveButton(DirectText.get(this,"title"),(dialog,which)->{
    if(directBusy())return;
@@ -187,6 +211,7 @@ public class MainActivity extends Activity {
     Diagnostics.event("status","sync.state.changed","saved="+value+" native_active="+nativeState+" ambilight="+ambilightObserved);
    }
    String targetMac=UiStatus.nativeMac(this);
+   boolean skipped=NativeBootNotice.visible(this,value,nativeState,targetMac);
    String targetModel=UiStatus.bridgeModel(this,targetMac);
    boolean configured=!targetMac.isEmpty()&&NativeBridgeSelection.hasLamps(this);
    boolean supported=NativeBridgeSelection.confirmed(this,targetMac,targetModel);
@@ -211,6 +236,19 @@ public class MainActivity extends Activity {
     boolean blocked=directBusy();
     boolean setupAllowed=NativeStopState.allowSetup(blocked,recoveryPending,paired,value,nativeState);
     setupButton.setEnabled(setupAllowed);
+    if(skipExplained!=skipped){
+     skipExplained=skipped;
+     setupHint.setText("ⓘ "+(skipped?SetupStrings.get(this,"native_boot_hint"):FeatureStrings.get(this,"native_setup_stop_first")));
+     setupHint.setTextColor(skipped?UiColors.YELLOW:Color.LTGRAY);
+     if(skipped){
+      InfoBadge.attach(offButton,14);
+      offButton.setOnLongClickListener(v->showBridgeHelp());
+     }else{
+      offButton.setForeground(null);
+      offButton.setOnLongClickListener(null);
+      offButton.setLongClickable(false);
+     }
+    }
     setupHint.setVisibility(!recoveryPending&&("On".equals(value)||"true".equals(nativeState))?android.view.View.VISIBLE:android.view.View.GONE);
     boolean requested="On".equals(value);
     boolean active="true".equals(nativeState);
@@ -224,9 +262,17 @@ public class MainActivity extends Activity {
         stopping?DirectText.get(this,"stopping"):Strings.get(this,"off"));
     onButton.setEnabled(!blocked&&(retryStart||"Off".equals(value))&&!active&&!recoveryPending&&configured&&supported);
     offButton.setEnabled(!blocked&&(!stopping||retryStop)&&(requested||active));
-    if(selectAfterSetup){
-     selectAfterSetup=false;
-     (offButton.isEnabled()?offButton:onButton.isEnabled()?onButton:setupAllowed?setupButton:buttons.get(3)).requestFocus();
+    // On and Off are disabled until the first asynchronous status read.
+    // Never reposition the remote on the periodic refresh.
+    if(selectAfterSetup||initialFocus||pendingFocus>=0){
+     int preferred=selectAfterSetup?-1:pendingFocus;
+     int target=NativeStopState.focus(preferred,onButton.isEnabled(),offButton.isEnabled(),setupAllowed);
+     if(!paired||"Off".equals(value)||"On".equals(value)||active){
+      selectAfterSetup=false;
+      initialFocus=false;
+      pendingFocus=-1;
+      buttons.get(target).requestFocus();
+     }
     }
    });
   });
@@ -313,6 +359,9 @@ public class MainActivity extends Activity {
       message=SetupStrings.get(this,"native_restore_error");
      }finally{RootSessionGate.release(stopGate);}
     }
+   } catch(HueV2RestorePlan.DynamicScene scene){
+    Diagnostics.event(id,"native.start.skipped","reason=dynamic_scene");
+    message=SetupStrings.get(this,"native_dynamic");
    } catch(NativeWarmStart.Changed changed){
     message=SetupStrings.get(this,"native_discovery");
     Diagnostics.event(id,"native.v2.warm.changed","reason=recheck");
@@ -324,7 +373,10 @@ public class MainActivity extends Activity {
     status.setTextColor(result.isEmpty()?Color.WHITE:UiColors.RED);
     status.setText(result);
     statusGeneration++;
-    selectAfterSetup=result.isEmpty();
+    boolean dynamic=SetupStrings.get(this,"native_dynamic").equals(result);
+    selectAfterSetup=result.isEmpty()||dynamic;
+    if(dynamic)new android.app.AlertDialog.Builder(this).setMessage(result)
+        .setPositiveButton(android.R.string.ok,null).show();
     buttons.get(3).setEnabled(true);busy=false;restoreMenuFocus();refreshStatus();}});
   });
  }

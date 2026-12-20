@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15-test48 (development preview)
+
+Explained skipped native V2 recovery after a reboot, added long-OK instructions and fixed initial remote focus. Dynamic Hue scenes now get specific guidance before colour comparisons. See the [release notes](docs/RELEASE-1.15-test48.md).
+
 ## 1.15-test47 (development preview)
 
 Added checks for stalled Philips discovery and support for restarting a verified native V2 session with a second Bridge online. Added a single retry after early V2 transport loss, improved stopping and light restoration, and clarified Bridge switching. Includes the internal test45 and test46 changes. See the [release notes and cold-start limitation](docs/RELEASE-1.15-test47.md).

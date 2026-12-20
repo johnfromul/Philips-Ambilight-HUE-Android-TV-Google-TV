@@ -72,7 +72,11 @@ public final class NativeBootService extends Service {
       tv.limitOperationTime(7000);
       if("On".equals(tv.getAmbilightPower())
           &&NativeBridgeSelection.confirmed(this,mac,UiStatus.bridgeModel(this,mac))){
-       if(NativeDiscovery.blocked(this,id))return;
+       if(NativeDiscovery.blocked(this,id)){
+        NativeBootNotice.record(this,mac);
+        Diagnostics.event(id,"native.resume.skipped","reason=discovery");
+        return;
+       }
        tv.limitOperationTime(4000);
        if(power.isInteractive()&&!blocked()&&mac.equals(UiStatus.nativeMac(this))&&"On".equals(tv.getPower())
            &&!"true".equals(UiStatus.nativeActiveValue())){

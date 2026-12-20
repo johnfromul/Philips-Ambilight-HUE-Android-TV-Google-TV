@@ -5,6 +5,10 @@ final class NativeStopState {
  static final long GRACE_MS=15000;
  enum State { OFF, STARTING, ACTIVE, INACTIVE, STOPPING, UNKNOWN, ERROR, UNPAIRED }
  private long since=-1,waiting=-1,started=-1;
+ static int focus(int saved,boolean start,boolean stop,boolean setup){
+  if((saved==0&&start)||(saved==1&&stop)||(saved==2&&setup)||saved==3)return saved;
+  return stop?1:start?0:setup?2:3;
+ }
  static boolean allowSetup(boolean blocked,boolean recovery,boolean paired,String saved,String active){
   return !blocked&&(recovery||((!paired||"Off".equals(saved))&&!"true".equals(active)));
  }

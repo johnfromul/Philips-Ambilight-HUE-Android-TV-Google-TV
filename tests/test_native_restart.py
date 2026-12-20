@@ -78,6 +78,18 @@ class Probe implements NativeV2Restart.Port {
   assert !p.events.contains("on")&&Collections.frequency(p.events,"wait250")==10;
 """)
 
+    def test_initial_and_restored_focus(self):
+        self.run_java("""
+  assert NativeStopState.focus(-1,true,false,true)==0;
+  assert NativeStopState.focus(-1,false,true,false)==1;
+  assert NativeStopState.focus(-1,true,true,false)==1;
+  assert NativeStopState.focus(-1,false,false,true)==2;
+  assert NativeStopState.focus(-1,false,false,false)==3;
+  assert NativeStopState.focus(2,true,false,true)==2;
+  assert NativeStopState.focus(2,true,false,false)==0;
+  assert NativeStopState.focus(3,true,false,true)==3;
+""")
+
     def test_menu_states(self):
         self.run_java("""
   NativeStopState s=new NativeStopState();

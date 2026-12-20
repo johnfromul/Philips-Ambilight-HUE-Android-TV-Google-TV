@@ -712,7 +712,7 @@ public class LightsActivity extends Activity {
         ?NativeWarmStart.verify(this,diagnosticId.get(),bridgeMac):null;
     boolean unsafeDiscovery=risk&&permit==null;
     if(unsafeDiscovery&&trial){
-     ui(()->returnToNativeMenu(SetupStrings.get(this,"native_discovery"),false));
+     ui(()->returnToNativeMenu(SetupStrings.discoveryMessage(this),false));
      return;
     }
     final boolean saveOnly=switchWhileOff||unsafeDiscovery;
@@ -805,14 +805,19 @@ public class LightsActivity extends Activity {
       Diagnostics.event(checkId,"setup.commit.ok","lamps="+rows.size());
       ui(()->{
        String message=(newlyPaired?SetupStrings.get(this,"tv_qr_success")+"\n":"")
-           +(unsafeDiscovery?SetupStrings.get(this,"native_selection_saved")+"\n"+SetupStrings.get(this,"native_discovery"):saveOnly?SetupStrings.get(this,"saved_off"):SetupStrings.get(this,"native_saved")
+           +(unsafeDiscovery?SetupStrings.get(this,"native_selection_saved")+"\n"+SetupStrings.discoveryMessage(this):saveOnly?SetupStrings.get(this,"saved_off"):SetupStrings.get(this,"native_saved")
            +"\n"+UiStatus.nativeActiveLabel(this,observedActivity));
        returnToNativeMenu(message,true);
       });
      }catch(Exception e){
       NativeObservation.begin(); // Cancel checks for the configuration being rolled back.
       Diagnostics.error(diagnosticId.get(),"setup.commit.failed",e);
-      try{Diagnostics.event(diagnosticId.get(),"setup.rollback.begin","identity_mismatch="+(e instanceof BridgeSwitchGuard.Mismatch));restoreSnapshot(link,api,snapshot);if(!recovery.edit().clear().commit())throw new IOException("Rollback marker");Diagnostics.event(diagnosticId.get(),"setup.rollback.complete","");String id=diagnosticId.get();boolean mismatch=e instanceof BridgeSwitchGuard.Mismatch;ui(()->{String message=mismatch?FeatureStrings.get(this,"switch_mismatch"):SetupStrings.get(this,"failed_restored")+id;status.setText(message);if(mismatch)new AlertDialog.Builder(this).setMessage(message+"\n"+Strings.get(this,"operation_failed",id)).setPositiveButton("OK",null).show();});}
+      try{Diagnostics.event(diagnosticId.get(),"setup.rollback.begin","identity_mismatch="+(e instanceof BridgeSwitchGuard.Mismatch));restoreSnapshot(link,api,snapshot);if(!recovery.edit().clear().commit())throw new IOException("Rollback marker");Diagnostics.event(diagnosticId.get(),"setup.rollback.complete","");String id=diagnosticId.get();boolean mismatch=e instanceof BridgeSwitchGuard.Mismatch;ui(()->{String message=mismatch?FeatureStrings.get(this,"switch_mismatch"):SetupStrings.get(this,"failed_restored")+id;
+       if(e instanceof HueV2RestorePlan.DynamicScene){
+        message=SetupStrings.get(this,"native_dynamic");
+        new AlertDialog.Builder(this).setMessage(message).setPositiveButton(android.R.string.ok,null).show();
+       }
+       status.setText(message);if(mismatch)new AlertDialog.Builder(this).setMessage(message+"\n"+Strings.get(this,"operation_failed",id)).setPositiveButton("OK",null).show();});}
       catch(Exception rollback){Diagnostics.error(diagnosticId.get(),"setup.rollback.failed",rollback);String id=diagnosticId.get();ui(()->{connectionScreen();status.setText(SetupStrings.get(this,"recovery")+id);});}
      }
     }
