@@ -674,7 +674,7 @@ public class LightsActivity extends Activity {
 
  private void returnToNativeMenu(String message,boolean saved){
   leavingSetup=true;
-  status.setText(message);
+  status.setText(saved?SetupStrings.get(this,"native_selection_saved"):"");
   if(saved)getSharedPreferences("light_drafts",0).edit().remove(bridgeMac).apply();
   setResult(RESULT_OK);
   new AlertDialog.Builder(this).setMessage(message)
@@ -817,7 +817,7 @@ public class LightsActivity extends Activity {
         message=SetupStrings.get(this,"native_dynamic");
         new AlertDialog.Builder(this).setMessage(message).setPositiveButton(android.R.string.ok,null).show();
        }
-       status.setText(message);if(mismatch)new AlertDialog.Builder(this).setMessage(message+"\n"+Strings.get(this,"operation_failed",id)).setPositiveButton("OK",null).show();});}
+       status.setText(mismatch||e instanceof HueV2RestorePlan.DynamicScene?"":message);if(mismatch)new AlertDialog.Builder(this).setMessage(message+"\n"+Strings.get(this,"operation_failed",id)).setPositiveButton("OK",null).show();});}
       catch(Exception rollback){Diagnostics.error(diagnosticId.get(),"setup.rollback.failed",rollback);String id=diagnosticId.get();ui(()->{connectionScreen();status.setText(SetupStrings.get(this,"recovery")+id);});}
      }
     }

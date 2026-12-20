@@ -3,6 +3,20 @@ package local.tv.hue;
 /** Philips LinkService lease states. Configuring a bridge is not a running stream. */
 final class NativeGuard {
  static final int ACQUIRED=0, FREE=2;
+ // Measure a continuous hold, including after a transport retry. A slow
+ // start may report activity well after the first ten-second diagnostic.
+ static final class Window {
+  static final long WATCH_MS=45000,HOLD_MS=5200;
+  private final long start;
+  private long held=-1;
+  Window(long now){start=now;}
+  boolean open(long now){return now>=start&&now-start<WATCH_MS;}
+  boolean stable(long now,int lease,boolean active){
+   if(!open(now)||lease!=ACQUIRED||!active){held=-1;return false;}
+   if(held<0)held=now;
+   return now-held>=HOLD_MS;
+  }
+ }
  private boolean acquired, retried;
  private int freeSamples;
  boolean sample(int lease,boolean active){

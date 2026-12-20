@@ -50,22 +50,25 @@ final class NativeWarmStart {
   catch(TimeoutException absent){return false;}
   finally{try{c.unbindService(connection);}catch(IllegalArgumentException ignored){}}
  }
- static void remember(Context c,String id,long token,String mac,NativeLink link){
+ static boolean remember(Context c,String id,long token,String mac,NativeLink link){
   try{
-   if(!supported(c)||!NativeObservation.current(token))return;
+   if(!supported(c)||!NativeObservation.current(token))return false;
    HueContinuity s=current(c,mac);
    long active=HueEpoch.active();
    if(s==null||!s.valid()||(active&3)!=1||link.bridgeStatus()!=NativeGuard.ACQUIRED
        ||!s.host.equals(link.call(10))||!live(c)||!identity(c,s)
        ||!"On".equals(new TvApiClient(c,id).getPower())||!s.same(current(c,mac))
        ||link.bridgeStatus()!=NativeGuard.ACQUIRED||!s.host.equals(link.call(10))
-       ||active!=HueEpoch.active()||!NativeObservation.current(token))return;
+       ||active!=HueEpoch.active()||!NativeObservation.current(token))return false;
    if(c.getSharedPreferences(STORE,0).edit().clear().putInt("boot",s.boot).putLong("service",s.service)
       .putLong("wizard",s.wizard).putString("mac",mac).putString("bridge",s.bridge)
-      .putString("host",s.host).commit())
+      .putString("host",s.host).commit()){
     Diagnostics.event(id,"native.v2.warm.saved","serial="+(s.service>>>2)+" boot="+s.boot);
+    return true;
+   }
   }catch(InterruptedException e){Thread.currentThread().interrupt();}
   catch(Exception unavailable){Diagnostics.error(id,"native.v2.warm.unavailable",unavailable);}
+  return false;
  }
  static final class Changed extends IOException { Changed(){super("Philips service or bridge changed");} }
  static final class Permit {

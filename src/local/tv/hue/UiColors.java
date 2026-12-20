@@ -18,7 +18,10 @@ final class UiColors {
   String label;
   switch(state){
    case OFF: label=SetupStrings.get(c,"native_off");break;
-   case STARTING: label=DirectText.get(c,"starting");color=YELLOW;break;
+   case STARTING: label=SetupStrings.get(c,"native_wait");color=YELLOW;break;
+   case RECOVERING: label=SetupStrings.get(c,"native_reconnecting");color=YELLOW;break;
+   case RETRY: label=SetupStrings.get(c,"native_retry_hint");color=Color.rgb(255,166,78);break;
+   case REACTING: label=FeatureStrings.get(c,"active")+". "+SetupStrings.get(c,"native_reaction");color=GREEN;break;
    case STOPPING: label=DirectText.get(c,"stopping");color=YELLOW;break;
    case ACTIVE: label=FeatureStrings.get(c,"active");color=GREEN;break;
    case INACTIVE: label=SetupStrings.get(c,"native_unconfirmed");color=Color.rgb(255,166,78);break;

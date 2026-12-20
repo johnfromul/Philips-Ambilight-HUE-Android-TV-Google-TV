@@ -25,6 +25,7 @@ public class MainActivity extends Activity {
  private int pendingFocus=-1;
  private final android.os.Handler refreshHandler=new android.os.Handler(android.os.Looper.getMainLooper());
  private final Runnable refreshTick=new Runnable(){public void run(){refreshStatus();refreshHandler.postDelayed(this,5000);}};
+ private final Runnable recoveryChange=()->refreshHandler.post(this::refreshStatus);
  private boolean busy;
  private final NativeStopState nativeStop=new NativeStopState();
  private static final java.util.concurrent.ScheduledExecutorService wizardObserver=java.util.concurrent.Executors.newSingleThreadScheduledExecutor();
@@ -230,8 +231,8 @@ public class MainActivity extends Activity {
     statusReading=false;
     if(isDestroyed()||busy)return;
     if(token!=statusGeneration){if(refreshPending)refreshStatus();return;}
-    NativeStopState.State state=nativeStop.state(paired,value,nativeState,android.os.SystemClock.elapsedRealtime());
-    stateSummary.setText(UiColors.nativeSummary(this,summary,state,extra));
+    long now=android.os.SystemClock.elapsedRealtime();
+    NativeStopState.State state=nativeStop.state(paired,value,nativeState,now);
     boolean recoveryPending=getSharedPreferences("native_setup_recovery",0).contains("snapshot");
     boolean blocked=directBusy();
     boolean setupAllowed=NativeStopState.allowSetup(blocked,recoveryPending,paired,value,nativeState);
@@ -253,9 +254,13 @@ public class MainActivity extends Activity {
     boolean requested="On".equals(value);
     boolean active="true".equals(nativeState);
     boolean stopping="Off".equals(value)&&active;
-    boolean retryStop=nativeStop.retry(value,nativeState,android.os.SystemClock.elapsedRealtime());
-    boolean retryStart=nativeStop.retryStart(value,nativeState,!blocked&&configured&&supported&&!recoveryPending
-        &&"BSB002".equalsIgnoreCase(targetModel)&&!JointSpace.privateOnly(this),android.os.SystemClock.elapsedRealtime());
+    boolean recovering=requested&&NativeObservation.recovering();
+    boolean eligible=!blocked&&configured&&supported&&!recoveryPending&&!recovering&&!skipped
+        &&"BSB002".equalsIgnoreCase(targetModel)&&!JointSpace.privateOnly(this);
+    boolean retryStop=nativeStop.retry(value,nativeState,now);
+    boolean retryStart=nativeStop.retryStart(value,nativeState,eligible,now);
+    state=nativeStop.display(state,recovering,eligible,retryStart,now);
+    stateSummary.setText(UiColors.nativeSummary(this,summary,state,extra));
     retryMac=retryStart?targetMac:"";
     onButton.setText(retryStart?SetupStrings.get(this,"native_retry_start"):targetLabel.isEmpty()?Strings.get(this,"on"):String.format(SetupStrings.get(this,"native_start"),targetLabel));
     offButton.setText(retryStop?DirectText.get(this,"retry_native_stop"):
@@ -277,8 +282,8 @@ public class MainActivity extends Activity {
    });
   });
  }
- @Override protected void onResume(){super.onResume();footer.refreshDeviceDetails();if(!initialLanguage.equals(getSharedPreferences("app_language",0).getString("language",""))){recreate();return;}if(RootRecovery.pending(this)&&!RootSessionGate.busy()){startActivity(new Intent(this,RootRecoveryActivity.class));return;}restoreMenuFocus();refreshStatus();refreshHandler.removeCallbacks(refreshTick);refreshHandler.postDelayed(refreshTick,5000);}
- @Override protected void onPause(){refreshHandler.removeCallbacks(refreshTick);super.onPause();}
+ @Override protected void onResume(){super.onResume();footer.refreshDeviceDetails();if(!initialLanguage.equals(getSharedPreferences("app_language",0).getString("language",""))){recreate();return;}if(RootRecovery.pending(this)&&!RootSessionGate.busy()){startActivity(new Intent(this,RootRecoveryActivity.class));return;}NativeObservation.listen(recoveryChange);restoreMenuFocus();refreshStatus();refreshHandler.removeCallbacks(refreshTick);refreshHandler.postDelayed(refreshTick,5000);}
+ @Override protected void onPause(){NativeObservation.remove(recoveryChange);refreshHandler.removeCallbacks(refreshTick);super.onPause();}
  private void restoreMenuFocus(){final int target=focusedButton;getWindow().getDecorView().post(()->{if(!busy&&target>=0&&target<buttons.size()){buttons.get(target).requestFocus();}});}
  @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);state.putInt("focused_button",focusedButton);state.putString("wizard_prior_power",wizardPriorPower);}
  private Button button(LinearLayout panel,String text) {
@@ -297,7 +302,9 @@ public class MainActivity extends Activity {
   if(busy){Diagnostics.event("ui","request.ignored","busy=true");return;}
   if(directBusy()){status.setText(DirectText.get(this,"busy"));return;}
   if(on&&getSharedPreferences("native_setup_recovery",0).contains("snapshot")){openSetup();return;}
-  final String id=Diagnostics.id();final long token=NativeObservation.begin();
+  final String id=Diagnostics.id();
+  final long token=restart?NativeObservation.beginRetry():NativeObservation.begin();
+  if(token<0){refreshStatus();return;}
   nativeStop.reset();retryMac="";
   final long began=android.os.SystemClock.elapsedRealtime();
   Diagnostics.event(id,"request.begin","desired="+(on?"On":"Off")+" restart_v2="+restart);Diagnostics.network(this,id);
@@ -371,9 +378,9 @@ public class MainActivity extends Activity {
    runOnUiThread(() -> {if(!isFinishing()&&!isDestroyed()){
     if(on&&result.isEmpty())nativeStop.started(android.os.SystemClock.elapsedRealtime());
     status.setTextColor(result.isEmpty()?Color.WHITE:UiColors.RED);
-    status.setText(result);
     statusGeneration++;
     boolean dynamic=SetupStrings.get(this,"native_dynamic").equals(result);
+    status.setText(dynamic?"":result);
     selectAfterSetup=result.isEmpty()||dynamic;
     if(dynamic)new android.app.AlertDialog.Builder(this).setMessage(result)
         .setPositiveButton(android.R.string.ok,null).show();

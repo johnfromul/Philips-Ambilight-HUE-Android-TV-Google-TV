@@ -27,6 +27,10 @@ public class LanguageHarness {
      key.startsWith("direct:")?DirectText.get(c,key.substring(7)):Strings.get(c,key.substring(8),1,2,3);
     if(value==null||value.isEmpty())throw new AssertionError(language+" "+key);
    }
+   for(String id:new String[]{"native_wait","native_reconnecting","native_reaction","native_retry_hint"}){
+    String value=SetupStrings.get(c,id);
+    if(value.isEmpty()||id.equals("native_wait")&&!value.contains("30"))throw new AssertionError(language+id);
+   }
    String guide=SetupStrings.discoveryMessage(c);
    for(String word:new String[]{"V2","Pro","20","Android","1.","2.","3."})
     if(!guide.contains(word))throw new AssertionError(language+word);

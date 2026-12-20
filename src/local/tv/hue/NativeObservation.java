@@ -5,7 +5,30 @@ final class NativeObservation {
  private NativeObservation(){}
  private static final java.util.concurrent.ScheduledExecutorService observer=java.util.concurrent.Executors.newSingleThreadScheduledExecutor();
  private static final java.util.concurrent.atomic.AtomicLong generation=new java.util.concurrent.atomic.AtomicLong();
- static long begin(){return generation.incrementAndGet();}
+ // The menu and the worker arbitrate a retry under the same lock.
+ // Stop and a new setup can always invalidate a recovery.
+ private static long recovering=-1;
+ private static Runnable listener;
+ static synchronized void listen(Runnable callback){listener=callback;}
+ static synchronized void remove(Runnable callback){if(listener==callback)listener=null;}
+ static synchronized boolean recovering(){return recovering>=0&&current(recovering);}
+ static synchronized long begin(){
+  long token=generation.incrementAndGet();
+  if(recovering>=0)finishRecovery(recovering);
+  return token;
+ }
+ static synchronized long beginRetry(){return recovering()?-1:begin();}
+ static synchronized boolean startRecovery(long token){
+  if(!current(token)||recovering())return false;
+  recovering=token;
+  if(listener!=null)listener.run();
+  return true;
+ }
+ static synchronized void finishRecovery(long token){
+  if(recovering!=token)return;
+  recovering=-1;
+  if(listener!=null)listener.run();
+ }
  static boolean current(long token){return generation.get()==token;}
 
  static void observe(android.content.Context context,String id,boolean desired,long token) {

@@ -64,37 +64,44 @@ final class NativeSession {
     String lights=selected(c).toString();
     NativeGuard guard=new NativeGuard();
     try(NativeLink link=new NativeLink(c)){
-     long until=SystemClock.elapsedRealtime()+12500;
+     long start=SystemClock.elapsedRealtime();
+     NativeGuard.Window window=new NativeGuard.Window(start);
      int previous=-1;
-     long heldSince=-1;
-     boolean observed=false;
-     while(NativeObservation.current(token)&&SystemClock.elapsedRealtime()<until){
-      int status=link.bridgeStatus();
-      if(previous!=status)Diagnostics.event(id,"native.v2.lease","status="+status);
-      previous=status;
-      boolean active="true".equals(UiStatus.nativeActiveValue());
-      if(status!=NativeGuard.ACQUIRED||!active)heldSince=-1;
-      else if(heldSince<0)heldSince=SystemClock.elapsedRealtime();
-      else if(!observed&&SystemClock.elapsedRealtime()-heldSince>=5200){
-       observed=true;
-       NativeWarmStart.remember(c,id,token,mac,link);
+     long nextCheck=start;
+     boolean retried=false;
+     try{
+      while(NativeObservation.current(token)&&window.open(SystemClock.elapsedRealtime())){
+       int status=link.bridgeStatus();
+       long now=SystemClock.elapsedRealtime();
+       if(previous!=status)Diagnostics.event(id,"native.v2.lease","status="+status);
+       previous=status;
+       boolean active="true".equals(UiStatus.nativeActiveValue());
+       if(window.stable(now,status,active)&&now>=nextCheck){
+        if(!same(c,token,mac,lights))return;
+        if(!NativeWarmStart.supported(c)||NativeWarmStart.remember(c,id,token,mac,link))return;
+        // A transient verification failure must not trigger a restart or a tight loop.
+        nextCheck=SystemClock.elapsedRealtime()+NativeGuard.Window.HOLD_MS;
+       }
+       if(guard.sample(status,active)){
+        if(!canRetry(c,id,token,mac,lights,link)||!window.open(SystemClock.elapsedRealtime())
+            ||!NativeObservation.startRecovery(token))return;
+        // Preserve the saved switch and the service's in-memory transport state.
+        if(!NativeObservation.current(token))return;
+        Diagnostics.event(id,"native.v2.transport.retry","reason=lease_lost");
+        NativeLink.notifyService(c,false,id);
+        Thread.sleep(1000);
+        if(!canRetry(c,id,token,mac,lights,link))return;
+        NativeLink.notifyService(c,true,id);
+        retried=true;
+       }
+       Thread.sleep(350);
       }
-      if(guard.sample(status,active)){
-       if(!canRetry(c,id,token,mac,lights,link))return;
-       // Keep the switch ON and retain Philips' in-memory DTLS failure flag.
-       // Recreating the service here would select the broken transport again.
-       Diagnostics.event(id,"native.v2.transport.retry","reason=lease_lost");
-       NativeLink.notifyService(c,false,id);
-       Thread.sleep(1000);
-       if(!canRetry(c,id,token,mac,lights,link))return;
-       NativeLink.notifyService(c,true,id);
-       Thread.sleep(5200);
-       NativeWarmStart.remember(c,id,token,mac,link);
-       if(NativeObservation.current(token))Diagnostics.event(id,"native.v2.transport.result",
-         "lease_held="+(link.bridgeStatus()==NativeGuard.ACQUIRED)+" native_active="+UiStatus.nativeActiveValue());
-       return;
-      }
-      Thread.sleep(350);
+      if(NativeObservation.current(token))Diagnostics.event(id,"native.v2.watch.expired",
+          "elapsed_ms="+(SystemClock.elapsedRealtime()-start));
+     }finally{
+      NativeObservation.finishRecovery(token);
+      if(retried&&NativeObservation.current(token))Diagnostics.event(id,"native.v2.transport.result",
+          "lease_held="+(link.bridgeStatus()==NativeGuard.ACQUIRED)+" native_active="+UiStatus.nativeActiveValue());
      }
     }
    }catch(Exception e){Diagnostics.error(id,"native.v2.watch.failed",e);}

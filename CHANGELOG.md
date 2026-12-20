@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15-test49 (development preview)
+
+Extended native V2 connection checks for slow starts, delayed manual retry and added status messages for automatic recovery and lamp response. Removed duplicate dialog text in native setup. See the [release notes](docs/RELEASE-1.15-test49.md).
+
 ## 1.15-test48 (development preview)
 
 Explained skipped native V2 recovery after a reboot, added long-OK instructions and fixed initial remote focus. Dynamic Hue scenes now get specific guidance before colour comparisons. See the [release notes](docs/RELEASE-1.15-test48.md).

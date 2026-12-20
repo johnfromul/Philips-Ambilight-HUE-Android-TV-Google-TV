@@ -99,7 +99,9 @@ class Probe implements NativeV2Restart.Port {
   assert s.state(true,"On","false",0)==NativeStopState.State.INACTIVE;
   s.started(500);
   assert s.state(true,"On","false",15499)==NativeStopState.State.STARTING;
-  assert s.state(true,"On","false",15500)==NativeStopState.State.INACTIVE;
+  assert s.state(true,"On","false",15500)==NativeStopState.State.STARTING;
+  assert s.state(true,"On","false",30499)==NativeStopState.State.STARTING;
+  assert s.state(true,"On","false",30500)==NativeStopState.State.INACTIVE;
   assert s.state(true,"unknown","true",15501)==NativeStopState.State.ERROR;
   assert s.state(true,"On","unknown",15502)==NativeStopState.State.UNKNOWN;
   s.started(16000);
@@ -112,6 +114,25 @@ class Probe implements NativeV2Restart.Port {
   assert NativeStopState.allowSetup(false,true,true,"On","false");
   assert !NativeStopState.allowSetup(true,true,true,"On","false");
   assert NativeStopState.allowSetup(false,false,false,"unknown","false");
+""")
+
+    def test_delayed_start_menu_and_recovery(self):
+        self.run_java("""
+  NativeStopState s=new NativeStopState();
+  s.started(0);
+  for(long now:new long[]{0,15000,23000}){
+   assert !s.retryStart("On","false",true,now);
+   assert s.display(s.state(true,"On","false",now),false,true,false,now)==NativeStopState.State.STARTING;
+  }
+  assert !s.retryStart("On","true",true,23318);
+  NativeStopState.State active=s.state(true,"On","true",23318);
+  assert s.display(active,false,true,false,23318)==NativeStopState.State.REACTING;
+  assert s.display(active,false,true,false,33318)==NativeStopState.State.ACTIVE;
+  assert s.display(active,true,false,false,33400)==NativeStopState.State.RECOVERING;
+  assert s.display(active,false,true,false,40000)==NativeStopState.State.REACTING;
+  assert s.display(NativeStopState.State.INACTIVE,false,true,true,75000)==NativeStopState.State.RETRY;
+  assert s.display(NativeStopState.State.UNKNOWN,false,true,false,75000)==NativeStopState.State.UNKNOWN;
+  assert s.display(NativeStopState.State.INACTIVE,false,false,false,75000)==NativeStopState.State.INACTIVE;
 """)
 
     def test_native_observation_survives_ambilight_timeout(self):
@@ -162,6 +183,23 @@ class TvApiClient {
 class Sample extends Context {
  public static void main(String[] args)throws Exception{
   long token=NativeObservation.begin();
+  int[] changes={0};
+  Runnable listener=()->changes[0]++;
+  NativeObservation.listen(listener);
+  assert NativeObservation.startRecovery(token);
+  assert NativeObservation.beginRetry()==-1&&NativeObservation.current(token);
+  assert !NativeObservation.startRecovery(token);
+  long next=NativeObservation.begin();
+  assert changes[0]==2&&!NativeObservation.recovering();
+  assert !NativeObservation.startRecovery(token);
+  assert NativeObservation.startRecovery(next);
+  NativeObservation.finishRecovery(token);
+  assert NativeObservation.recovering();
+  NativeObservation.finishRecovery(next);
+  assert changes[0]==4;
+  NativeObservation.remove(listener);
+  token=NativeObservation.beginRetry();
+  assert token>next&&!NativeObservation.startRecovery(next);
   NativeObservation.sample(new Sample(),"run",true,token,30);
   assert Diagnostics.checked.await(2,TimeUnit.SECONDS);
   assert Diagnostics.events.get("native.v2.check").contains("result=verified");

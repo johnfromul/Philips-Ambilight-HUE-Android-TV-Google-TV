@@ -3,6 +3,34 @@ import android.content.Context;import java.util.*;
 final class SetupStrings {
  static final Map<String,String[]> TEXT=new HashMap<>();
  static {
+  TEXT.put("native_wait",new String[]{
+   "Spouštím nativní synchronizaci. Vyčkejte prosím alespoň 30 sekund.",
+   "Starting native sync. Please allow at least 30 seconds.",
+   "Native Synchronisierung wird gestartet. Bitte warten Sie mindestens 30 Sekunden.",
+   "Démarrage de la synchronisation native. Veuillez patienter au moins 30 secondes.",
+   "Iniciando la sincronización nativa. Espere al menos 30 segundos.",
+   "Uruchamianie synchronizacji natywnej. Poczekaj co najmniej 30 sekund."});
+  TEXT.put("native_reconnecting",new String[]{
+   "Spojení s Hue Bridge bylo přerušeno. Obnovuji synchronizaci…",
+   "Lost connection to the Hue Bridge. Restoring sync automatically…",
+   "Verbindung zur Hue Bridge unterbrochen. Die Synchronisierung wird automatisch wiederhergestellt …",
+   "Connexion au pont Hue interrompue. Rétablissement automatique de la synchronisation…",
+   "Se perdió la conexión con el Hue Bridge. Restableciendo la sincronización automáticamente…",
+   "Utracono połączenie z mostkiem Hue. Automatyczne przywracanie synchronizacji…"});
+  TEXT.put("native_reaction",new String[]{
+   "Světlům může trvat několik sekund, než zareagují.",
+   "The lights may take a few seconds to respond.",
+   "Es kann noch einige Sekunden dauern, bis die Lampen reagieren.",
+   "Les lampes peuvent mettre quelques secondes à réagir.",
+   "Las luces pueden tardar unos segundos en responder.",
+   "Lampy mogą zareagować po kilku sekundach."});
+  TEXT.put("native_retry_hint",new String[]{
+   "Služba Philips zatím nepotvrdila synchronizaci. Můžete ji zkusit spustit znovu.",
+   "Philips hasn’t confirmed sync yet. You can try starting it again.",
+   "Der Philips-Dienst hat die Synchronisierung noch nicht bestätigt. Sie können es erneut versuchen.",
+   "Le service Philips n’a pas encore confirmé la synchronisation. Vous pouvez réessayer.",
+   "El servicio Philips aún no ha confirmado la sincronización. Puede volver a intentarlo.",
+   "Usługa Philips nie potwierdziła jeszcze synchronizacji. Możesz spróbować ponownie."});
   TEXT.put("native_selection_saved",new String[]{"Výběr světel byl uložen.","Light selection saved.","Lampenauswahl gespeichert.","Sélection des lampes enregistrée.","Selección de luces guardada.","Zapisano wybór lamp."});
   TEXT.put("native_discovery",new String[]{
    "Služba Philips se může při hledání V2 zaseknout na jiném můstku. Aplikace proto nativní synchronizaci nespustila.",

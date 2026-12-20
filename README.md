@@ -4,11 +4,11 @@ Control Hue lights from compatible Philips TVs running **Android TV or Google TV
 
 Direct Sync in the 1.15 preview has been tested on the POS901F (QM161E), OLED808 and OLED909 (TPM231WW). See [Compatibility](docs/COMPATIBILITY.md) for the scope of each test.
 
-[Download version 1.12](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/tag/v1.12) · [Development preview 1.15-test48](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/tag/v1.15-test48) · [Installation and pairing](docs/INSTALL.md) · [Technical notes](docs/TECHNICAL.md) · [Build from source](docs/BUILD.md)
+[Download version 1.12](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/tag/v1.12) · [Development preview 1.15-test49](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/tag/v1.15-test49) · [Installation and pairing](docs/INSTALL.md) · [Technical notes](docs/TECHNICAL.md) · [Build from source](docs/BUILD.md)
 
-> **Updating from test41 through test47?** Open **Advanced settings → Check for updates**, enable **Include beta releases** and check for updates. Confirm installation and reopen the app once. If Direct Sync was running, test48 will try to resume it with the same Bridge and lights.
+> **Updating from test41 through test48?** Open **Advanced settings → Check for updates**, enable **Include beta releases** and check for updates. Confirm installation and reopen the app once. If Direct Sync was running, test49 will try to resume it with the same Bridge and lights.
 >
-> **From test40 or earlier previews**, [download test48](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/download/v1.15-test48/Ambilight-Hue-1.15-test48.apk) and install it over the existing app to keep your settings. Those builds still check APK links against the old repository name.
+> **From test40 or earlier previews**, [download test49](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/download/v1.15-test49/Ambilight-Hue-1.15-test49.apk) and install it over the existing app to keep your settings. Those builds still check APK links against the old repository name.
 
 ![Ambilight + Hue artwork](artwork/ambilight-hue-approved.png)
 
@@ -17,16 +17,18 @@ Direct Sync in the 1.15 preview has been tested on the POS901F (QM161E), OLED808
 - **johnfromul** — project author
 - **Toengel** — co-author · [Toengel’s Philips blog](https://toengel.net/philipsblog) · [Support Toengel via PayPal](https://www.paypal.me/PhilipsToengel)
 
-## Development preview 1.15-test48
+## Development preview 1.15-test49
 
-[Download test48](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/tag/v1.15-test48) · [Changes and upgrade instructions](docs/RELEASE-1.15-test48.md)
+[Download test49](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/tag/v1.15-test49) · [Changes and upgrade instructions](docs/RELEASE-1.15-test49.md)
 
 > [!IMPORTANT]
 > **Using root for Philips status checks? We strongly recommend turning off Magisk’s access notifications for Ambilight + Hue.** On our OLED909 with Magisk 31.1, the app checks that it still has root access about every five seconds during Direct Sync. Magisk can show a pop-up each time, even over a film or live TV.
 >
 > In **Magisk → SuperUser**, select the **Ambilight + Hue** app name (`local.tv.hue`). Switch off **Notifications** for this app only. Leave **Superuser access** and **Logging** enabled. This keeps the root checks working and leaves Google TV update notifications unchanged. If you use the app without root, you can skip this step.
 
-**New in test48.** Hold **OK** on **Start native sync** for guidance on a two-Bridge setup. If automatic recovery was skipped after an Android reboot, open Native Mode and hold **OK** on **Stop** for the same instructions. The menu now selects the available action on entry. If a selected light is playing a dynamic Hue scene, stop the scene or set a static colour in the Hue app before trying again.
+**New in test49.** Native Mode checks for a late V2 connection for up to 45 seconds. If the service is slow to start, give it at least 30 seconds before trying again. A yellow message indicates automatic recovery. The green status means Philips reports active sync. The lights may take a few more seconds to respond.
+
+**Native Mode help.** Hold **OK** on **Start native sync** for guidance on a two-Bridge setup. If automatic recovery was skipped after an Android reboot, open Native Mode and hold **OK** on **Stop** for the same instructions. The menu now selects the available action on entry. If a selected light is playing a dynamic Hue scene, stop the scene or set a static colour in the Hue app before trying again.
 
 **Native Mode with V2 and Bridge Pro on the same network.** On affected Philips firmware, discovery can stall while reading the name of a second Bridge. The app checks for this before starting V2. If you see a warning, use Direct Sync with both Bridges online or temporarily disconnect Pro for the first native V2 connection. Reconnect Pro after the lights have been responding for 20 seconds. You can then restart V2 with both Bridges online while the same Philips service retains the connection information. A TV reboot or service restart may require repeating the first step. See the [walkthrough and OLED909 results](docs/RELEASE-1.15-test47.md).
 

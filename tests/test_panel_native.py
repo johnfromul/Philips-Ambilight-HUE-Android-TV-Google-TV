@@ -65,8 +65,10 @@ class Probe {
   NativeStopState s=new NativeStopState();
   assert !s.retryStart("On","false",true,0);
   assert !s.retryStart("On","false",true,14999);
-  assert s.retryStart("On","false",true,15000);
-  assert !s.retryStart("On","true",true,15001);
+  assert !s.retryStart("On","false",true,15000);
+  assert !s.retryStart("On","false",true,29999);
+  assert s.retryStart("On","false",true,30000);
+  assert !s.retryStart("On","true",true,30001);
   assert !s.retryStart("On","false",true,30002);
   assert !s.retryStart("On","false",false,60002);
   assert !s.retryStart("On","unknown",true,80000);
