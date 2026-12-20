@@ -26,7 +26,9 @@ All 54 offline tests passed, including simulated delayed starts, interruption du
 
 On an OLED909 with the optional native Bridge Pro module and both Bridges online, the two Pro lights visibly followed the blue TV menu. During the first V2 start Philips released the Bridge. The app requested one recovery, confirmed renewed ownership and saved the connection. A second V2 start saved the connection without a recovery request. We verified V2 through service and Bridge status. Lamp colour on V2 was not observed directly.
 
-The 23-second delay from the OLED808 was simulated offline. The OLED909 test did not reproduce that delay or the stock two-Bridge discovery conflict.
+We then disabled the Hue module, kept root access denied for the app and restarted the Philips service on the same OLED909. With both Bridges online the app correctly warned about discovery. After disconnecting Pro, a real V2 connection loss triggered automatic recovery. The app saved the verified connection. After reconnecting Pro and stopping sync, the app detected the redirect, verified the existing V2 session and restarted V2 successfully with both Bridges online.
+
+We simulated the 23-second OLED808 delay offline. This test used a rooted TV with the Hue module disabled for the second run. It cannot cover every stock firmware configuration.
 
 > [!IMPORTANT]
 > **Using root for Philips status checks? We strongly recommend turning off Magisk’s access notifications for Ambilight + Hue.** On our OLED909 with Magisk 31.1, the app checks that it still has root access about every five seconds during Direct Sync. Magisk can show a pop-up each time, even over a film or live TV.
