@@ -13,6 +13,22 @@ Upgrading from 1.12 or an early preview? Stop sync and install the APK over the 
 - **johnfromul** — project author
 - **Toengel** — co-author · [Toengel’s Philips blog](https://toengel.net/philipsblog) · [Support Toengel via PayPal](https://www.paypal.me/PhilipsToengel)
 
+## Confirmed Hue light sync
+
+| Philips TV | Platform | Working configuration | Confirmation |
+| --- | --- | --- | --- |
+| 55POS901F/12 | QM161E | Direct Sync via JointSpace | ✅ Project testing |
+| OLED806 | TPM211EA | Direct Sync with Bridge Pro and JointSpace set to Automatic | ✅ Community report |
+| 55OLED808/12 | TPM231WW | Direct Sync and native mode with Bridge V2 | ✅ Project testing |
+| 65OLED809 | TPM231WW | Native mode with a standard Hue Bridge and 10 lights | ✅ Community report |
+| 65OLED909/12 | TPM231WW | Direct Sync with Bridge V2 or Pro and native mode with V2 | ✅ Project testing |
+
+These results cover the specific setups tested during 1.15 development or reported by users. See [firmware details and community reports](docs/COMPATIBILITY.md#community-reports).
+
+### 🟠 Under investigation · OLED810 and Philips TAW6205
+
+Two OLED810 owners reported duplicate “LED 2” entries when configuring a pair of TAW6205 speakers. One explicitly confirmed that neither speaker followed Ambilight. We are [investigating the speaker LED issue](docs/COMPATIBILITY.md#oled810-and-taw6205-speaker-leds). Hue light sync on the OLED810 remains unconfirmed.
+
 ## Choose how to sync
 
 | Mode | When to use it | Setup |
