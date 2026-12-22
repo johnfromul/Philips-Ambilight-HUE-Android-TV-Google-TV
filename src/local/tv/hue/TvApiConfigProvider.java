@@ -29,6 +29,11 @@ public class TvApiConfigProvider extends ContentProvider {
    Bundle result=new Bundle();result.putBoolean("configured",ok);return result;
   }catch(org.json.JSONException e){throw new IllegalArgumentException("Invalid configuration");}
  }
+ @Override public android.os.ParcelFileDescriptor openFile(Uri uri,String mode)throws java.io.FileNotFoundException{
+  getContext().enforceCallingOrSelfPermission("android.permission.DUMP","ADB only");
+  if(!"/pin".equals(uri.getPath())||!"w".equals(mode))throw new java.io.FileNotFoundException();
+  return PcPinInput.open();
+ }
  public Cursor query(Uri u,String[] p,String s,String[] a,String o){throw new UnsupportedOperationException();}
  public String getType(Uri u){return null;}
  public Uri insert(Uri u,ContentValues v){throw new UnsupportedOperationException();}

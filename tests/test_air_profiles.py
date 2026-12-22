@@ -1,4 +1,4 @@
-"""Air remains live through black input only on a verified Ambisleep transition."""
+"""Air profile transitions and independent menu check triggers."""
 import subprocess
 import tempfile
 import unittest
@@ -20,13 +20,29 @@ class AirChecks {
   assert !AirProfiles.dimNeutral(pixels);
   pixels[9]=new int[]{2048,2048,2048};
   assert !AirProfiles.dimNeutral(pixels);
-  assert !p.confirmedOff(true,false,true);
-  assert !p.confirmedOff(true,true,true);
-  assert !p.confirmedOff(false,true,true);
-  assert !p.confirmedOff(true,true,true);
-  assert !p.confirmedOff(true,true,false);
-  assert !p.confirmedOff(true,true,true);
-  assert p.confirmedOff(true,true,true);
+  // Session started with a stale OFF, including a ten-minute black scene.
+  for(int i=0;i<120;i++)assert !p.needsOffCheck("Off",i!=1,5000L*i);
+  assert !p.needsOffCheck("On",false,600000);
+  assert !p.needsOffCheck("Off",false,605000);
+  assert !p.needsOffCheck("Off",true,610000);
+  assert p.needsOffCheck("Off",true,615000);
+  assert !p.needsOffCheck("Off",true,619000); // only one check per edge
+  // A stale OFF during colour must not arm a movie blackout minutes later.
+  assert !p.needsOffCheck("On",false,620000);
+  assert !p.needsOffCheck("Off",false,625000);
+  assert !p.needsOffCheck("Off",true,655000);
+  assert !p.needsOffCheck("Off",true,660000);
+  for(String interruption:new String[]{"unknown","reset","colour","On"}){
+   assert !p.needsOffCheck("On",true,700000);
+   assert !p.needsOffCheck("Off",true,705000);
+   if("reset".equals(interruption))p.resetExternal();
+   else if("colour".equals(interruption))assert !p.needsOffCheck("Off",false,710000);
+   else assert !p.needsOffCheck(interruption,true,710000);
+   assert !p.needsOffCheck("Off",true,715000);
+  }
+  assert !p.needsOffCheck("On",false,720000);
+  assert !p.needsOffCheck("Off",true,725000);
+  assert p.needsOffCheck("Off",true,730000);
   assert AirProfiles.DEFAULT_SLEEP && !AirProfiles.DEFAULT_LOUNGE;
   assert !p.allowTransition(true,true,"Off","Off",10);
   assert p.update("true");

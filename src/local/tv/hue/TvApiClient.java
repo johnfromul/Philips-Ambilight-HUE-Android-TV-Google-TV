@@ -99,6 +99,10 @@ final class TvApiClient {
  String getPower() throws Exception {
   String power=safePower(new JSONObject(exchange("GET",null)).optString("power"));Diagnostics.event(operation,"power.observed","saved="+power);return power;
  }
+ String firmwareVersion()throws Exception{
+  String version=new JSONObject(exchange("GET",null,"/6/system")).optString("softwareversion");
+  return version.matches("[A-Za-z0-9._-]{5,80}")?version:"";
+ }
  JSONObject getAmbilightTopology()throws Exception{return new JSONObject(exchange("GET",null,"/6/ambilight/topology"));}
  void openMeasuredStream()throws Exception{
   close();challenge=null;readTimeout=3000;quiet=true;
@@ -134,8 +138,11 @@ final class TvApiClient {
   if(styleId<0||off<0||enabled.isEmpty())throw new IOException("Ambilight menu incomplete");return new AmbilightNodes(styleId,off,enabled);
  }
  private boolean legacyPower;
+ private boolean powerFallback;
+ boolean usedPowerFallback(){return powerFallback;}
  String getAmbilightPower()throws Exception{return getAmbilightPower(false);}
  String getAmbilightPower(boolean reconnecting)throws Exception{
+  powerFallback=false;
   if(legacyPower){
    try{String p=endpointPower();if(!"unknown".equals(p))return p;}
    catch(Exception unavailable){trace("power.endpoint.unavailable");}
@@ -144,8 +151,9 @@ final class TvApiClient {
   try{return menuPower();}
   catch(Exception unavailable){
    // During JointSpace recovery the fallback can report Off after a menu timeout.
-   if(unavailable instanceof SocketTimeoutException
+   if(unavailable instanceof InterruptedException || unavailable instanceof SocketTimeoutException
        || unavailable instanceof SocketException || unavailable instanceof EOFException)throw unavailable;
+   powerFallback=true;
    return endpointPower();
   }
  }
@@ -154,12 +162,14 @@ final class TvApiClient {
   Diagnostics.event(operation,"ambilight.endpoint","power="+power);
   return power;
  }
- boolean externalAmbilightOff()throws Exception{
-  if(!"Off".equals(endpointPower()))return false;
+ String externalAmbilightPower()throws Exception{
+  String power=endpointPower();
+  if(!"Off".equals(power))return power;
   JSONObject config=new JSONObject(exchange("GET",null,"/6/ambilight/currentconfiguration"));
-  return "OFF".equalsIgnoreCase(config.optString("styleName"));
+  return "OFF".equalsIgnoreCase(config.optString("styleName"))?"Off":"unknown";
  }
- private String menuPower()throws Exception{
+ // Strict menu read for independent confirmation. Never fall back to endpointPower here.
+ String menuPower()throws Exception{
   AmbilightNodes nodes=ambilightNodes;if(nodes==null){nodes=loadAmbilightNodes();ambilightNodes=nodes;}
   JSONObject body=new JSONObject().put("nodes",new JSONArray().put(new JSONObject().put("nodeid",nodes.style)));
   JSONObject reply=new JSONObject(exchange("POST",body.toString(),"/6/menuitems/settings/current"));JSONArray values=reply.optJSONArray("values");

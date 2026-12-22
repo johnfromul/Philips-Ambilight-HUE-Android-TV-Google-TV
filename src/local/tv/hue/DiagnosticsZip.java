@@ -1,0 +1,126 @@
+package local.tv.hue;
+
+import android.app.Activity;
+import android.content.ContentValues;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.net.Uri;
+import java.io.*;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.zip.*;
+import org.json.JSONObject;
+
+/** Local, user-triggered export. No settings, request bodies or authentication material. */
+final class DiagnosticsZip {
+ private static final AtomicBoolean busy=new AtomicBoolean();
+ static void export(Activity a){
+  if(!busy.compareAndSet(false,true))return;
+  android.widget.Toast.makeText(a,SetupStrings.get(a,"export_zip")+"…",android.widget.Toast.LENGTH_SHORT).show();
+  new Thread(()->{
+   String result;
+   try{result=write(a);}
+   catch(Exception failure){
+    Diagnostics.error("zip","diagnostics.export.failed",failure);
+    result=SetupStrings.get(a,"save_failed");
+   }finally{busy.set(false);}
+   String message=result;
+   a.runOnUiThread(()->{
+    if(!a.isDestroyed()&&!a.isFinishing())new android.app.AlertDialog.Builder(a)
+       .setTitle(SetupStrings.get(a,"export_zip")).setMessage(message).setPositiveButton(android.R.string.ok,null).show();
+   });
+  },"Export-Hue").start();
+ }
+ private static String write(Activity a)throws Exception{
+  String name="Hue-"+new java.text.SimpleDateFormat("yyyyMMdd-HHmmss",Locale.ROOT).format(new Date())+".zip";
+  if(Build.VERSION.SDK_INT<29){
+   File base=a.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)==0?
+       Environment.getExternalStorageDirectory():a.getExternalFilesDir(null);
+   if(base==null)throw new IOException();
+   File folder=new File(base,"Download/Ambilight+HUE/Diag");
+   if(!folder.isDirectory()&&!folder.mkdirs())throw new IOException();
+   File file=new File(folder,name);
+   if(!file.createNewFile())throw new IOException();
+   try(FileOutputStream stream=new FileOutputStream(file)){pack(a,stream);}
+   catch(Exception e){file.delete();throw e;}
+   return file.getAbsolutePath();
+  }
+  String path=Environment.DIRECTORY_DOWNLOADS+"/Ambilight+HUE/Diag/";
+  ContentValues values=new ContentValues();
+  values.put(MediaStore.MediaColumns.DISPLAY_NAME,name);
+  values.put(MediaStore.MediaColumns.RELATIVE_PATH,path);
+  values.put(MediaStore.MediaColumns.MIME_TYPE,"application/zip");
+  values.put(MediaStore.MediaColumns.IS_PENDING,1);
+  android.content.ContentResolver resolver=a.getContentResolver();
+  Uri uri=resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,values);
+  if(uri==null)throw new IOException();
+  try{
+   try(OutputStream stream=resolver.openOutputStream(uri,"w")){
+    if(stream==null)throw new IOException();
+    pack(a,stream);
+   }
+   values.clear();values.put(MediaStore.MediaColumns.IS_PENDING,0);
+   if(resolver.update(uri,values,null,null)!=1)throw new IOException();
+   return path+name;
+  }catch(Exception e){resolver.delete(uri,null,null);throw e;}
+ }
+ private static void pack(Activity a,OutputStream stream)throws Exception{
+  StringBuilder summary=new StringBuilder("Ambilight + Hue ")
+     .append(a.getPackageManager().getPackageInfo(a.getPackageName(),0).versionName)
+     .append("\nTV: ").append(MainMenuFooter.model()).append("\nAndroid: ").append(Build.VERSION.RELEASE)
+     .append("\nFirmware: ").append(MainMenuFooter.firmware())
+     .append("\nSource: ").append(JointSpace.useAir(a)?"Air":JointSpace.selected(a)+" -> "+JointSpace.resolved(a))
+     .append("\nDirect Sync: ").append(RootSyncService.state()).append('\n');
+  DirectBridgeProfiles.Profile bridge=DirectBridgeProfiles.currentProfile(a);
+  if(bridge!=null){
+   try{
+    RootSyncPreferences settings=new RootSyncPreferences(a,bridge.mac);
+    summary.append("Saved lights: ").append(settings.loadConfiguration().size()).append('\n');
+   }catch(Exception missing){summary.append("No saved selection\n");}
+  }
+  Map<String,String> latest=new LinkedHashMap<>();
+  try(ZipOutputStream zip=new ZipOutputStream(new BufferedOutputStream(stream))){
+   // Open a consistent set of descriptors before rotation, then release the log lock.
+   FileInputStream[] files=new FileInputStream[Diagnostics.COUNT];
+   long[] lengths=new long[files.length];
+   try{
+    synchronized(Diagnostics.class){
+     for(int i=0;i<files.length;i++){
+      files[i]=Diagnostics.open(i);
+      if(files[i]!=null)lengths[i]=files[i].getChannel().size();
+     }
+    }
+    for(int i=files.length-1;i>=0;i--){
+     if(files[i]==null)continue;
+     zip.putNextEntry(new ZipEntry(i==0?"current.jsonl":"previous-"+i+".jsonl"));
+     byte[] data=new byte[(int)Math.min(lengths[i],Diagnostics.LIMIT)];
+     new DataInputStream(files[i]).readFully(data);
+     zip.write(data);
+     zip.closeEntry();
+     for(String line:new String(data,"UTF-8").split("\n")){
+      if(!(line.contains("bridge.")||line.contains("direct.")||line.contains("setup.commit")||line.contains("pin.stage.failed")))continue;
+      try{
+       JSONObject entry=new JSONObject(line);
+       String stage=entry.optString("stage");
+       switch(stage){
+        case "bridge.response":case "bridge.resources":case "bridge.limit":case "bridge.discovery.complete":
+        case "direct.mapping.owners":case "direct.bridge.ready":case "direct.failed":case "direct.offline":
+        case "direct.lights.loaded":case "direct.retry.exhausted":case "setup.commit.step":
+        case "direct.before_start":case "direct.source.selected":case "pin.stage.failed":
+        case "direct.session.ended":case "direct.stream.window":
+         String detail=entry.optString("detail");
+         String key=stage+(detail.startsWith("type=")?" "+detail.split(" ")[0]:"");
+         latest.put(key,stage+" ["+entry.optString("id")+"] "+detail);
+         break;
+       }
+      }catch(org.json.JSONException ignored){}
+     }
+    }
+   }finally{for(FileInputStream file:files)if(file!=null)file.close();}
+   for(String detail:latest.values())summary.append(detail).append('\n');
+   zip.putNextEntry(new ZipEntry("summary.txt"));
+   zip.write(summary.toString().getBytes("UTF-8"));zip.closeEntry();
+  }
+ }
+}

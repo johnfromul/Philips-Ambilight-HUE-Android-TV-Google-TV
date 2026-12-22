@@ -11,6 +11,7 @@ import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.*;
 import org.json.*;
 import java.net.*;
@@ -42,7 +43,9 @@ public class LightsActivity extends Activity {
  private final java.util.Set<String> checkingBridges=new java.util.HashSet<>();
  private TextView pairSummary;private Button bridgePairButton,appPairButton,loadNativeLights;
  private Button findBridge;
- private Spinner bridgePicker;private ArrayAdapter<String> bridgeAdapter;
+ private Button bridgePicker;
+ private BridgeAddressSelection bridgeSelection;
+ private final List<String> bridgeLabels=new ArrayList<>();
  private final List<String> discoveredHosts=new ArrayList<>(),discoveredIds=new ArrayList<>();
  private final ArrayDeque<NsdServiceInfo> resolveQueue=new ArrayDeque<>();
  private String bridgeName="";
@@ -61,7 +64,7 @@ public class LightsActivity extends Activity {
  private void stopCountdown(){countdownGeneration++;}
  private void countdown(String key,long deadline,Runnable expired){
   final int generation=++countdownGeneration;
-  Runnable tick=new Runnable(){public void run(){if(closing||generation!=countdownGeneration)return;long remaining=Math.max(0,(deadline-android.os.SystemClock.elapsedRealtime()+999)/1000);status.setText(String.format(getResources().getConfiguration().locale,SetupStrings.get(LightsActivity.this,key),remaining));if(remaining==0){stopCountdown();expired.run();}else panel.postDelayed(this,Math.min(1000,Math.max(1,deadline-android.os.SystemClock.elapsedRealtime())));}};
+  Runnable tick=new Runnable(){public void run(){if(closing||generation!=countdownGeneration)return;long remaining=Math.max(0,(deadline-android.os.SystemClock.elapsedRealtime()+999)/1000);status.setText(String.format(getResources().getConfiguration().locale,SetupStrings.get(LightsActivity.this,key),remaining)+("discovery_wait".equals(key)?" "+SetupStrings.get(LightsActivity.this,"bridge_count")+" · "+discoveredHosts.size():""));if(remaining==0){stopCountdown();expired.run();}else panel.postDelayed(this,Math.min(1000,Math.max(1,deadline-android.os.SystemClock.elapsedRealtime())));}};
   tick.run();
  }
  private volatile boolean busy,closing;
@@ -129,11 +132,26 @@ public class LightsActivity extends Activity {
   LinearLayout.LayoutParams ipHelpLayout=new LinearLayout.LayoutParams(0,-2,7);
   ipHelpLayout.leftMargin=Math.round(16*getResources().getDisplayMetrics().density);
   ipRow.addView(ipHelp,ipHelpLayout);
-  hostInput.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int start,int count,int after){}public void onTextChanged(CharSequence s,int start,int before,int count){refreshPairStatus();}public void afterTextChanged(android.text.Editable s){}});
-  discoveredHosts.clear();discoveredIds.clear();bridgePicker=new Spinner(this);MenuStyle.apply(bridgePicker);bridgeAdapter=UiColors.bridgePicker(this,new ArrayList<>());bridgePicker.setAdapter(bridgeAdapter);panel.addView(bridgePicker,new LinearLayout.LayoutParams(-1,96));
+  bridgeSelection=new BridgeAddressSelection();
+  discoveredHosts.clear();discoveredIds.clear();bridgeLabels.clear();
+  bridgePicker=new Button(this);
+  bridgePicker.setAllCaps(false);bridgePicker.setTextColor(UiColors.YELLOW);
+  bridgePicker.setTextSize(16);bridgePicker.setSingleLine(true);
+  bridgePicker.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);bridgePicker.setPadding(16,0,16,0);
+  MenuStyle.apply(bridgePicker);MenuStyle.showDropdown(bridgePicker);
+  panel.addView(bridgePicker,new LinearLayout.LayoutParams(-1,96));
+  bridgePicker.setOnClickListener(v->showDiscoveredBridges());
+  emptyBridgeHint=text("",16);String locale=getResources().getConfiguration().locale.getLanguage();emptyBridgeHint.setText("cs".equals(locale)?"Po dokončení vyhledávání zde vyberte svůj Bridge, pokud je k dispozici více než jeden.":"de".equals(locale)?"Wählen Sie hier nach der Suche Ihre Hue-Bridge aus, wenn mehr als eine verfügbar ist.":"fr".equals(locale)?"Une fois la recherche terminée, sélectionnez ici votre pont si plusieurs sont disponibles.":"es".equals(locale)?"Cuando termine la búsqueda, seleccione aquí su puente si hay más de uno disponible.":"pl".equals(locale)?"Po zakończeniu wyszukiwania wybierz tutaj mostek, jeśli znaleziono więcej niż jeden.":"After the search is complete, select your Bridge here if more than one is available.");
   restoreDiscoveredBridges();
-  bridgePicker.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> p,android.view.View v,int position,long id){if(position>=0&&position<discoveredHosts.size()&&hostInput!=null){hostInput.setText(discoveredHosts.get(position));prefs.edit().putString("discovery_selected_host",discoveredHosts.get(position)).apply();}}public void onNothingSelected(AdapterView<?> p){}});
-  TextView emptyBridgeHint=text("",16);String locale=getResources().getConfiguration().locale.getLanguage();emptyBridgeHint.setText("cs".equals(locale)?"Po dokončení vyhledávání zde vyberte svůj Bridge, pokud je k dispozici více než jeden.":"de".equals(locale)?"Wählen Sie hier nach der Suche Ihre Hue-Bridge aus, wenn mehr als eine verfügbar ist.":"fr".equals(locale)?"Une fois la recherche terminée, sélectionnez ici votre pont si plusieurs sont disponibles.":"es".equals(locale)?"Cuando termine la búsqueda, seleccione aquí su puente si hay más de uno disponible.":"pl".equals(locale)?"Po zakończeniu wyszukiwania wybierz tutaj mostek, jeśli znaleziono więcej niż jeden.":"After the search is complete, select your Bridge here if more than one is available.");emptyBridgeHint.setVisibility(discoveredHosts.isEmpty()?android.view.View.VISIBLE:android.view.View.GONE);bridgeAdapter.registerDataSetObserver(new android.database.DataSetObserver(){public void onChanged(){emptyBridgeHint.setVisibility(discoveredHosts.isEmpty()?android.view.View.VISIBLE:android.view.View.GONE);}});
+  hostInput.addTextChangedListener(new android.text.TextWatcher(){
+   public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+   public void onTextChanged(CharSequence s,int start,int before,int count){}
+   public void afterTextChanged(android.text.Editable s){
+    if(!updatingHost)bridgeSelection.edited();
+    refreshBridgeLabel();
+    refreshPairStatus();
+   }
+  });
   text(FeatureStrings.get(this,"discovery_hint"),16);
   pairSummary=text("",17);
   if(directBridgeSetup())pairSummary.setVisibility(android.view.View.GONE);
@@ -175,6 +193,42 @@ public class LightsActivity extends Activity {
   refreshPairStatus();
   if(result==RESULT_OK&&continuation!=null)continuation.run();
  }
+ private TextView emptyBridgeHint;
+ private boolean updatingHost;
+
+ private void displayHost(String host){
+  if(host.contentEquals(hostInput.getText()))return;
+  updatingHost=true;
+  try{hostInput.setText(host);hostInput.setSelection(host.length());}
+  finally{updatingHost=false;}
+ }
+
+ // The IP field is authoritative. Adapter refreshes never simulate a user pick.
+ private void refreshBridgeLabel(){
+  int index=bridgeSelection.index(discoveredHosts,hostInput.getText().toString());
+  bridgePicker.setText(index>=0?bridgeLabels.get(index):SetupStrings.get(this,"manual_address"));
+  bridgePicker.setVisibility(discoveredHosts.isEmpty()?View.GONE:View.VISIBLE);
+  emptyBridgeHint.setVisibility(discoveredHosts.isEmpty()?View.VISIBLE:View.GONE);
+ }
+
+ private void showDiscoveredBridges(){
+  if(busy||discoveredHosts.isEmpty())return;
+  List<String> hosts=new ArrayList<>(discoveredHosts);
+  ListPopupWindow list=new ListPopupWindow(this);
+  list.setAnchorView(bridgePicker);list.setModal(true);list.setWidth(bridgePicker.getWidth());
+  list.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new ArrayList<>(bridgeLabels)));
+  list.setOnItemClickListener((parent,view,position,id)->{
+   list.dismiss();
+   String host=hosts.get(position);
+   if(busy||!discoveredHosts.contains(host))return;
+   bridgeSelection.edited();
+   displayHost(host);
+   bridgePicker.requestFocus();
+  });
+  list.show();
+  list.setSelection(bridgeSelection.index(hosts,hostInput.getText().toString()));
+ }
+
  private void restoreConnectionFocus(){if(showingLights)return;panel.post(()->{if(!showingLights&&!busy&&connectionFocus>=0&&connectionFocus<controls.size())controls.get(connectionFocus).requestFocus();});}
  @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);state.putInt("connection_focus",connectionFocus);}
  private boolean storedBridgeForHost(String host){
@@ -329,6 +383,7 @@ public class LightsActivity extends Activity {
    status.setFocusable(false);
   }
  }
+ private final ThreadLocal<String> nativeStep=new ThreadLocal<>();
  private void task(String message,Task work) {
   if(busy)return;
   final android.view.View focused=getCurrentFocus(),originalPanel=panel;
@@ -337,8 +392,19 @@ public class LightsActivity extends Activity {
   status.setText(message);
   worker.execute(() -> {
    String id=Diagnostics.id();diagnosticId.set(id);Diagnostics.event(id,"lights.task.begin","");Diagnostics.network(this,id);
-   try {work.run();Diagnostics.event(id,"lights.task.ok","");}catch(Exception e){Diagnostics.error(id,"lights.task.error",e);ui(() -> status.setText(bridgeTransport.requiresHttps()&&(e instanceof ConnectException||e instanceof NoRouteToHostException||e instanceof javax.net.ssl.SSLException)?DirectText.get(this,"https_unavailable")+" ("+id+")":Strings.get(this,"operation_failed",id)));}
-   finally {Diagnostics.event(id,"lights.task.end","");diagnosticId.remove();ui(() -> {stopCountdown();
+   try{work.run();Diagnostics.event(id,"lights.task.ok","");}
+   catch(Exception e){
+    String step=nativeStep.get();
+    Diagnostics.error(id,"lights.task.error",e);
+    if(step!=null)Diagnostics.event(id,"setup.commit.step","step="+step);
+    ui(()->{
+     String problem=bridgeTransport.requiresHttps()&&(e instanceof ConnectException||
+         e instanceof NoRouteToHostException||e instanceof javax.net.ssl.SSLException)?
+         DirectText.get(this,"https_unavailable")+" ("+id+")":Strings.get(this,"operation_failed",id);
+     status.setText(step==null?problem:SetupStrings.get(this,step)+"\n"+problem);
+    });
+   }finally{
+    nativeStep.remove();Diagnostics.event(id,"lights.task.end","");diagnosticId.remove();ui(()->{stopCountdown();
     if(leavingSetup)return;
     if(panel==originalPanel)setControlsBusy(false);
     if(hostInput!=null)hostInput.setEnabled(true);
@@ -695,6 +761,7 @@ public class LightsActivity extends Activity {
  private void writeConfiguration(Map<Integer,ContentValues> rows,boolean newlyPaired,boolean trial){
   task(Strings.get(this,"saving"),()->{
    SharedPreferences recovery=getSharedPreferences("native_setup_recovery",0);JSONObject snapshot=null;
+   nativeStep.set("native_precheck");
    boolean switchWhileOff=switchingNativeBridge()&&!trial;
    boolean pro=UiStatus.pro(loadedModel);
    boolean needsModule=switchWhileOff||pro;
@@ -709,7 +776,9 @@ public class LightsActivity extends Activity {
     if(trial&&(!trialAvailable()||RootSyncService.sessionActive()||RootRecovery.pending(this)||RootSessionGate.busy())){
      throw new IOException("Bridge trial unavailable while synchronization is running");
     }
+    nativeStep.set("native_check_bridge");
     checkBridge(host,bridgeMac);boolean initialMatch=tvMac().equals(nativeMacAtLoad)&&readSelection().equals(nativeRowsAtLoad);Diagnostics.event(diagnosticId.get(),"setup.baseline.checked","matches="+initialMatch+" switching="+!bridgeMac.equals(nativeMacAtLoad));if(!initialMatch)throw new IOException("Native configuration changed");
+    nativeStep.set("native_check_tv");
     TvApiClient api=new TvApiClient(this,diagnosticId.get());String power=api.getPower();if(!"On".equals(power)&&!"Off".equals(power))throw new IOException("Unknown power state");
     if(!"Off".equals(power)||"true".equals(UiStatus.nativeActiveValue())){
      Diagnostics.event(diagnosticId.get(),"setup.blocked","reason=native_sync_not_stopped");
@@ -740,6 +809,7 @@ public class LightsActivity extends Activity {
       throw new IOException("Native configuration changed during preparation");
     }
     try(NativeLink link=new NativeLink(this)){
+     nativeStep.set("native_snapshot");
      snapshot=link.snapshot(power);
      if(trial){
       if(!canRestoreTrial(snapshot)){
@@ -759,6 +829,7 @@ public class LightsActivity extends Activity {
         ||!backup.equals(recovery.getString("snapshot",null)))throw new IOException("Backup failed");
      if(trial)Diagnostics.event(diagnosticId.get(),"setup.trial.backup.ok",
          "previous_ip="+snapshot.getString("ip")+" target_ip="+host+" target_mac="+bridgeMac);
+     String saveStage="native_stop_step";
      try{
       final String checkId=diagnosticId.get();
       final long observation=NativeObservation.begin();
@@ -766,12 +837,15 @@ public class LightsActivity extends Activity {
       api.setPower(false,()->NativeLink.notifyService(this,false,checkId));
       long earliestStart=android.os.SystemClock.elapsedRealtime()+5000;
       link.awaitFree();Diagnostics.event(diagnosticId.get(),"setup.native.stop.free","");
+      saveStage="native_bridge_step";
       link.clear("HueLampsInfo");link.clear("HueGroupInfo");link.clear("HueBridgeInfo");
       link.insert("HueBridgeInfo",new JSONObject().put("MacAddr",bridgeMac));link.credentials(bridgeMac,token,clientKey,host);Diagnostics.event(diagnosticId.get(),"setup.credentials.readback.verified","address_match=true credentials_match=true");
+      saveStage="native_lamps_step";
       for(ContentValues row:rows.values()){JSONObject value=new JSONObject();for(String key:row.keySet())value.put(key,row.getAsInteger(key));link.insert("HueLampsInfo",value);}
       if(!readSelection().equals(rows))throw new IOException("Configuration verification failed");
       // LinkService can report an idle bridge before HueService registers its
       // settings observer. Allow a cold service to initialize before the On write.
+      saveStage="native_start_step";
       long wait=earliestStart-android.os.SystemClock.elapsedRealtime();
       if(!saveOnly&&wait>0){
        Diagnostics.event(diagnosticId.get(),"setup.native.start.settle","wait_ms="+wait);
@@ -808,6 +882,7 @@ public class LightsActivity extends Activity {
        ui(this::connectionScreen);
        return;
       }
+      saveStage="native_store_step";
       JSONObject profile=new JSONObject(getSharedPreferences("bridge_profiles",0).getString(bridgeMac,"{}"));JSONArray savedRows=new JSONArray();for(ContentValues row:rows.values()){JSONObject entry=new JSONObject();for(String column:COLUMNS)entry.put(column,row.getAsInteger(column));savedRows.put(entry);}profile.put("lamps",savedRows);if(!getSharedPreferences("bridge_profiles",0).edit().putString(bridgeMac,profile.toString()).commit())throw new IOException("Profile save failed");
       if(!recovery.edit().clear().commit())throw new IOException("Commit marker failed");
       initial=readSelection();nativeRowsAtLoad=initial;nativeMacAtLoad=bridgeMac;
@@ -821,14 +896,17 @@ public class LightsActivity extends Activity {
       });
      }catch(Exception e){
       NativeObservation.begin(); // Cancel checks for the configuration being rolled back.
+      final String failedStep=saveStage;
+      Diagnostics.event(diagnosticId.get(),"setup.commit.step","step="+failedStep);
       Diagnostics.error(diagnosticId.get(),"setup.commit.failed",e);
-      try{Diagnostics.event(diagnosticId.get(),"setup.rollback.begin","identity_mismatch="+(e instanceof BridgeSwitchGuard.Mismatch));restoreSnapshot(link,api,snapshot);if(!recovery.edit().clear().commit())throw new IOException("Rollback marker");Diagnostics.event(diagnosticId.get(),"setup.rollback.complete","");String id=diagnosticId.get();boolean mismatch=e instanceof BridgeSwitchGuard.Mismatch;ui(()->{String message=mismatch?FeatureStrings.get(this,"switch_mismatch"):SetupStrings.get(this,"failed_restored")+id;
+      try{Diagnostics.event(diagnosticId.get(),"setup.rollback.begin","identity_mismatch="+(e instanceof BridgeSwitchGuard.Mismatch));restoreSnapshot(link,api,snapshot);if(!recovery.edit().clear().commit())throw new IOException("Rollback marker");Diagnostics.event(diagnosticId.get(),"setup.rollback.complete","");String id=diagnosticId.get();boolean mismatch=e instanceof BridgeSwitchGuard.Mismatch;ui(()->{String message=SetupStrings.get(this,failedStep)+"\n"+
+        (mismatch?FeatureStrings.get(this,"switch_mismatch")+"\n":"")+SetupStrings.get(this,"failed_restored")+id;
        if(e instanceof HueV2RestorePlan.DynamicScene){
-        message=SetupStrings.get(this,"native_dynamic");
+        message=SetupStrings.get(this,"native_dynamic")+"\n"+message;
         new AlertDialog.Builder(this).setMessage(message).setPositiveButton(android.R.string.ok,null).show();
        }
        status.setText(mismatch||e instanceof HueV2RestorePlan.DynamicScene?"":message);if(mismatch)new AlertDialog.Builder(this).setMessage(message+"\n"+Strings.get(this,"operation_failed",id)).setPositiveButton("OK",null).show();});}
-      catch(Exception rollback){Diagnostics.error(diagnosticId.get(),"setup.rollback.failed",rollback);String id=diagnosticId.get();ui(()->{connectionScreen();status.setText(SetupStrings.get(this,"recovery")+id);});}
+      catch(Exception rollback){Diagnostics.error(diagnosticId.get(),"setup.rollback.failed",rollback);String id=diagnosticId.get();ui(()->{connectionScreen();status.setText(SetupStrings.get(this,failedStep)+"\n"+SetupStrings.get(this,"recovery")+id);});}
      }
     }
    }finally{
@@ -836,25 +914,67 @@ public class LightsActivity extends Activity {
    }
   });
  }
- private void discover() {
+ private boolean sawService;
+ private void discover(){discover(0);}
+ private void finishSearch(int generation,int attempt,boolean failed){
+  if(generation!=discoveryGeneration||discovery==null)return;
+  stopDiscovery();
+  if(busy||closing||showingLights)return;
+  int count=discoveredHosts.size();
+  Diagnostics.event(discoveryId,"bridge.discovery.complete","found="+count+" attempt="+(attempt+1)+" failed="+failed+" service="+sawService);
+  if(count>0){status.setText(SetupStrings.get(this,"bridge_count")+" · "+count);return;}
+  if(attempt==0){
+   int afterStop=discoveryGeneration;
+   status.setText(SetupStrings.get(this,"again")+" · mDNS");
+   panel.postDelayed(()->{
+    if(afterStop==discoveryGeneration&&!busy&&!showingLights&&!closing)discover(1);
+   },800);
+   return;
+  }
+  String reason=failed?Strings.get(this,"search_unavailable"):
+      SetupStrings.get(this,sawService?"resolve_error":"no_mdns");
+  status.setText(reason);
+  new AlertDialog.Builder(this).setMessage(reason)
+     .setPositiveButton(SetupStrings.get(this,"again"),(d,w)->discover())
+     .setNeutralButton("IP",(d,w)->{if(hostInput!=null)hostInput.requestFocus();})
+     .setNegativeButton(Strings.get(this,"cancel"),null).show();
+ }
+ private void discover(int attempt) {
   if(discovery!=null){status.setText(Strings.get(this,"search_running"));return;}
   prefs.edit().putBoolean("discovery_searched",true).apply();findBridge.setText(FeatureStrings.get(this,"discover_again"));
-  checkedBridges.clear();discoveredHosts.clear();discoveredIds.clear();bridgeAdapter.clear();saveDiscoveredBridges();
+  checkedBridges.clear();discoveredHosts.clear();discoveredIds.clear();bridgeLabels.clear();refreshBridgeLabel();saveDiscoveredBridges();
   discoveryId=Diagnostics.id();Diagnostics.event(discoveryId,"bridge.discovery.begin","");
   final int searchGeneration=++discoveryGeneration;
+  sawService=false;
+  if(directBridgeSetup()){
+   DirectBridgeProfiles.Profile known=DirectBridgeProfiles.currentProfile(this);
+   if(known!=null)worker.execute(()->{
+    try{
+     new HueEntertainmentApi(this,known.host,known.token).verifyBridge(known.mac);
+     ui(()->{if(!busy)addDiscoveredBridge(searchGeneration,known.name+" · "+FeatureStrings.get(this,"stored"),known.host,known.mac);});
+    }catch(Exception e){Diagnostics.error(discoveryId,"bridge.discovery.saved_address.failed",e);}
+   });
+  }
   status.setText(Strings.get(this,"searching"));nsd=(NsdManager)getSystemService(NSD_SERVICE);
   discovery=new NsdManager.DiscoveryListener(){
    public void onDiscoveryStarted(String s){Diagnostics.event(discoveryId,"bridge.discovery.started","");}
    public void onDiscoveryStopped(String s){}
    public void onServiceLost(NsdServiceInfo s){}
-   public void onStartDiscoveryFailed(String s,int e){Diagnostics.event(discoveryId,"bridge.discovery.start.error","code="+e);ui(()->{stopDiscovery();status.setText(Strings.get(LightsActivity.this,"search_unavailable"));});}
+   public void onStartDiscoveryFailed(String s,int e){Diagnostics.event(discoveryId,"bridge.discovery.start.error","code="+e);ui(()->finishSearch(searchGeneration,attempt,true));}
    public void onStopDiscoveryFailed(String s,int e){Diagnostics.event(discoveryId,"bridge.discovery.stop.error","code="+e);}
    public void onServiceFound(NsdServiceInfo s){
     Diagnostics.event(discoveryId,"bridge.discovery.found","");
-    ui(()->{if(searchGeneration==discoveryGeneration){resolveQueue.add(s);resolveNext(searchGeneration);}});
+    ui(()->{if(searchGeneration==discoveryGeneration){sawService=true;resolveQueue.add(s);resolveNext(searchGeneration);}});
    }
   };
-  try{nsd.discoverServices("_hue._tcp.",NsdManager.PROTOCOL_DNS_SD,discovery);countdown("discovery_wait",android.os.SystemClock.elapsedRealtime()+BRIDGE_WAIT_MS,()->{if(discovery!=null){stopDiscovery();if(!busy)status.setText(Strings.get(this,"search_done"));}});}catch(RuntimeException e){Diagnostics.error(discoveryId,"bridge.discovery.error",e);stopDiscovery();status.setText(Strings.get(this,"search_unavailable"));}
+  try{
+   nsd.discoverServices("_hue._tcp.",NsdManager.PROTOCOL_DNS_SD,discovery);
+   countdown("discovery_wait",android.os.SystemClock.elapsedRealtime()+(attempt==0?15000:30000),
+     ()->finishSearch(searchGeneration,attempt,false));
+  }catch(RuntimeException e){
+   Diagnostics.error(discoveryId,"bridge.discovery.error",e);
+   finishSearch(searchGeneration,attempt,true);
+  }
  }
  private void updateDiscoveredDetails(String host,JSONObject info,String mac){
   String name=info.optString("name",mac);
@@ -877,33 +997,51 @@ public class LightsActivity extends Activity {
 
  private void resolveNext(int generation){if(resolving||resolveQueue.isEmpty()||generation!=discoveryGeneration||discovery==null)return;resolving=true;NsdServiceInfo service=resolveQueue.remove();try{nsd.resolveService(service,new NsdManager.ResolveListener(){
   public void onResolveFailed(NsdServiceInfo s,int code){Diagnostics.event(discoveryId,"bridge.discovery.resolve.failed","code="+code);ui(()->{if(generation!=discoveryGeneration)return;resolving=false;resolveNext(generation);});}
-  public void onServiceResolved(NsdServiceInfo s){Diagnostics.event(discoveryId,"bridge.discovery.resolved","has_address="+(s.getHost()!=null)+" port="+s.getPort());ui(()->{if(generation!=discoveryGeneration)return;resolving=false;resolveNext(generation);if(s.getHost()==null)return;String ip=s.getHost().getHostAddress();String advertisedId=s.getServiceName();byte[] bridgeId=s.getAttributes().get("bridgeid");if(bridgeId!=null)advertisedId=new String(bridgeId,java.nio.charset.StandardCharsets.UTF_8);SavedBridge saved=savedBridgeAt(ip);
+  public void onServiceResolved(NsdServiceInfo s){Diagnostics.event(discoveryId,"bridge.discovery.resolved","has_address="+(s.getHost()!=null)+" port="+s.getPort());ui(()->{if(generation!=discoveryGeneration)return;resolving=false;resolveNext(generation);if(!(s.getHost() instanceof java.net.Inet4Address))return;String ip=s.getHost().getHostAddress();String advertisedId=s.getServiceName();byte[] bridgeId=s.getAttributes().get("bridgeid");if(bridgeId!=null)advertisedId=new String(bridgeId,java.nio.charset.StandardCharsets.UTF_8);SavedBridge saved=savedBridgeAt(ip);
   if(advertisedMatches(saved,advertisedId)||advertisedMatches(saved,s.getServiceName()))
    addDiscoveredBridge(generation,saved.details()+" · "+FeatureStrings.get(LightsActivity.this,"stored"),ip,advertisedId);
   else addDiscoveredBridge(generation,s.getServiceName(),ip,advertisedId);
   worker.execute(()->{try{JSONObject info=(JSONObject)request(ip,"/api/config",null);String mac=normalize(info.optString("mac"));if(mac.length()!=12)return;String name=info.optString("name",s.getServiceName());String model=info.optString("modelid","");String configBridgeId=normalize(info.optString("bridgeid"));String detail=name+(model.isEmpty()?"":" · "+model)+(configBridgeId.isEmpty()?"":" · Bridge ID: "+configBridgeId)+" · MAC: "+mac;ui(()->addDiscoveredBridge(generation,detail,ip,mac));
    if(directBridgeSetup()&&generation==discoveryGeneration&&!busy&&!closing){
+    DirectBridgeProfiles.Profile previous=DirectBridgeProfiles.currentProfile(LightsActivity.this);
     boolean moved=DirectAddressChange.update(LightsActivity.this,bridgeTransport,ip,mac,configBridgeId,model,
         ()->generation!=discoveryGeneration||busy||closing);
     if(moved)ui(()->{
      checkedBridges.clear();
      checkedBridges.put(ip,true);
-     if(discoveredHosts.contains(ip))bridgePicker.setSelection(discoveredHosts.indexOf(ip));
+     if(previous!=null&&discoveredHosts.contains(ip))
+      displayHost(bridgeSelection.onVerifiedMove(hostInput.getText().toString(),previous.host,ip));
+     refreshBridgeLabel();
      refreshPairStatus();
     });
    }}catch(Exception e){Diagnostics.error(discoveryId,"bridge.discovery.candidate.error",e);}});});}
  });}catch(RuntimeException e){resolving=false;Diagnostics.error(discoveryId,"bridge.discovery.resolve.error",e);resolveNext(generation);}}
- private void addDiscoveredBridge(int generation,String name,String ip,String id){if(generation!=discoveryGeneration||bridgeAdapter==null||hostInput==null)return;int index=discoveredIds.indexOf(id);if(index<0)index=discoveredHosts.indexOf(ip);String label=name+" · "+ip;if(index<0){discoveredIds.add(id);discoveredHosts.add(ip);bridgeAdapter.add(label);Diagnostics.event(discoveryId,"bridge.discovery.candidate.added","count="+discoveredHosts.size());}else{discoveredIds.set(index,id);discoveredHosts.set(index,ip);String old=bridgeAdapter.getItem(index);if(!label.equals(old)){bridgeAdapter.remove(old);bridgeAdapter.insert(label,index);}}saveDiscoveredBridges();refreshPairStatus();}
+ private void addDiscoveredBridge(int generation,String name,String ip,String id){
+  if(generation!=discoveryGeneration||bridgePicker==null||hostInput==null)return;
+  int index=discoveredIds.indexOf(id);
+  if(index<0)index=discoveredHosts.indexOf(ip);
+  String label=name+" · "+ip;
+  if(index<0){
+   discoveredIds.add(id);discoveredHosts.add(ip);bridgeLabels.add(label);
+   Diagnostics.event(discoveryId,"bridge.discovery.candidate.added","count="+discoveredHosts.size());
+  }else{
+   discoveredIds.set(index,id);discoveredHosts.set(index,ip);bridgeLabels.set(index,label);
+  }
+  saveDiscoveredBridges();
+  displayHost(bridgeSelection.onDiscovery(discoveredHosts,hostInput.getText().toString()));
+  refreshBridgeLabel();refreshPairStatus();
+ }
  private void saveDiscoveredBridges(){
   JSONArray rows=new JSONArray();
-  try{for(int i=0;i<discoveredHosts.size();i++)rows.put(new JSONObject().put("host",discoveredHosts.get(i)).put("id",discoveredIds.get(i)).put("label",bridgeAdapter.getItem(i)));prefs.edit().putString("discovery_results",rows.toString()).apply();}
+  try{for(int i=0;i<discoveredHosts.size();i++)rows.put(new JSONObject().put("host",discoveredHosts.get(i)).put("id",discoveredIds.get(i)).put("label",bridgeLabels.get(i)));prefs.edit().putString("discovery_results",rows.toString()).apply();}
   catch(JSONException e){Diagnostics.error(discoveryId,"bridge.discovery.cache.save.failed",e);}
  }
  private void restoreDiscoveredBridges(){
-  try{JSONArray rows=new JSONArray(prefs.getString("discovery_results","[]"));String selected=hostInput.getText().toString().trim();int selection=0;
-   for(int i=0;i<rows.length();i++){JSONObject row=rows.getJSONObject(i);String ip=row.getString("host");if(!ip.matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}")||discoveredHosts.contains(ip))continue;discoveredHosts.add(ip);discoveredIds.add(row.getString("id"));bridgeAdapter.add(row.getString("label"));if(ip.equals(selected))selection=discoveredHosts.size()-1;}
-   bridgePicker.setSelection(selection);
-  }catch(JSONException e){Diagnostics.error("discovery","bridge.discovery.cache.load.failed",e);discoveredHosts.clear();discoveredIds.clear();bridgeAdapter.clear();}
+  try{JSONArray rows=new JSONArray(prefs.getString("discovery_results","[]"));
+   for(int i=0;i<rows.length();i++){JSONObject row=rows.getJSONObject(i);String ip=row.getString("host");if(!ip.matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}")||discoveredHosts.contains(ip))continue;discoveredHosts.add(ip);discoveredIds.add(row.getString("id"));bridgeLabels.add(row.getString("label"));}
+   displayHost(bridgeSelection.onDiscovery(discoveredHosts,hostInput.getText().toString()));
+  }catch(JSONException e){Diagnostics.error("discovery","bridge.discovery.cache.load.failed",e);discoveredHosts.clear();discoveredIds.clear();bridgeLabels.clear();}
+  refreshBridgeLabel();
  }
  private void stopDiscovery(){discoveryGeneration++;resolveQueue.clear();resolving=false;stopCountdown();if(discovery!=null){try{nsd.stopServiceDiscovery(discovery);}catch(RuntimeException ignored){Diagnostics.error(discoveryId,"bridge.discovery.stop.error",ignored);}discovery=null;}}
  private String nativeSignature(){return nativeMacAtLoad+":"+String.valueOf(nativeRowsAtLoad);}

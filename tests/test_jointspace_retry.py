@@ -17,11 +17,10 @@ class RetryTest(unittest.TestCase):
 import java.io.*;
 import java.net.*;
 class Retry { static class Power {
- boolean legacyPower;
  void trace(String x){}
  String menuPower()throws Exception{throw new SocketTimeoutException();}
  String endpointPower(){return "Off";}
- """ + part((src/'TvApiClient.java').read_text(),'String getAmbilightPower()','private String endpointPower()') + """
+ """ + part((src/'TvApiClient.java').read_text(),'private boolean legacyPower;','private String endpointPower()') + """
 }
 
  static class DirectTvApiSource {
@@ -30,7 +29,9 @@ class Retry { static class Power {
  static class AmbilightAirSource {static class Unavailable extends Exception {}}
  static class HueEntertainmentSession {static class Disconnected extends IOException {}}
  static class ResultReceiver {}
- static class Diagnostics {static void event(String... s){} static void error(String a,String b,Exception e){}}
+ static class SyncIssue {String operation; SyncIssue(String id,String reason){operation=id;}}
+ SyncIssue lastIssue;
+ static class Diagnostics {static String id(){return "retry";} static void event(String... s){} static void error(String a,String b,Exception e){}}
  static class RootRecovery {RootRecovery(Object o){} void run(){} static boolean pending(Object o){return false;}}
  static class TvApiClient {
   Retry r; TvApiClient(Retry r){this.r=r;}
@@ -70,6 +71,7 @@ class Retry { static class Power {
  String runSession(ResultReceiver activation,boolean reconnecting){
    calls++;
    if(calls>32)throw new AssertionError("unbounded retry");
+   if("permanent".equals(result)||"offline".equals(result))return result;
    if("lostArea".equals(result)||"otherOwner".equals(result)||"lostDtls".equals(result)){
      if(reconnecting)throw new AssertionError("Wrong retry budget");
      if(calls>1){stopRequested.set(true);return "done";}
@@ -124,6 +126,7 @@ class Retry { static class Power {
      ||("timeout".equals(reason)&&!"error".equals(r.state)))throw new AssertionError(reason+" "+r.calls);
  }
  static void assertLimits(){
+   if(bridgeDelay(0)!=1500||bridgeDelay(1)!=3000||bridgeDelay(2)!=6000||bridgeDelay(3)!=12000||bridgeDelay(20)!=12000)throw new AssertionError("bounded bridge backoff");
    if(airLimit(true,true)!=150000||airLimit(false,true)!=45000||airLimit(true,false)!=45000||airLimit(false,false)!=45000)throw new AssertionError("Air guard");
    if(retryDelay(true,0)!=1000||retryDelay(true,1)!=2000||retryDelay(true,10)!=5000||retryDelay(false,0)!=5000)throw new AssertionError("retry interval");
  }
@@ -137,6 +140,10 @@ class Retry { static class Power {
    if(standby.calls!=1||standby.ms!=600000)throw new AssertionError();
    Retry cancel=new Retry();cancel.result="standbyStop";cancel.runRequestedSession(true,null);
    if(cancel.calls!=0||cancel.ms!=2000)throw new AssertionError();
+   for(String reason:new String[]{"offline","permanent"}){
+    Retry blocked=new Retry();blocked.result=reason;blocked.runRequestedSession(true,null);
+    if(blocked.calls!=1||blocked.ms!=0)throw new AssertionError(reason);
+   }
    Retry wake=new Retry();wake.result="resumeAir";wake.runRequestedSession(true,null);
    if(wake.calls!=3)throw new AssertionError();
    Retry a=new Retry();

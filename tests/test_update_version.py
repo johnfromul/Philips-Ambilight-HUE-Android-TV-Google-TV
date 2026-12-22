@@ -17,6 +17,13 @@ class UpdateHarness {
     public static void main(String[] args) {
         check(!UpdateVersion.eligible("hue-notifications-v1.0.0", false, false));
         check(!UpdateVersion.eligible("hue-notifications-v1.0.0", false, true));
+        String preview = "v1.15.1-test51";
+        check(UpdateVersion.compare(preview, "1.15-test50") > 0);
+        check(UpdateVersion.compare(preview, "1.15") > 0);
+        check(UpdateVersion.compare("v1.15.1", "1.15.1-test51") > 0);
+        check(UpdateVersion.eligible(preview, true, true));
+        check(!UpdateVersion.eligible(preview, true, false));
+        check(!UpdateVersion.eligible(preview, false, false));
         check(UpdateVersion.compare("v1.15-test44", "1.15-test43") > 0);
         check(UpdateVersion.eligible("v1.15-test44",true,true));
         check(!UpdateVersion.eligible("v1.15-test44",true,false));

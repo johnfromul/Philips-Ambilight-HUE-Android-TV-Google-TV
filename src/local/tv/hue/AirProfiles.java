@@ -33,12 +33,22 @@ final class AirProfiles {
   }
   return true;
  }
- private boolean possibleOff;
- boolean confirmedOff(boolean eligible,boolean endpointsOff,boolean stillDim){
-  boolean off=eligible&&endpointsOff&&stillDim;
-  boolean confirmed=off&&possibleOff;
-  possibleOff=off;
-  return confirmed;
+ // OLED909 can report static OFF from both legacy endpoints during video.
+ // Even a recent ON -> OFF edge can be signal loss. Request a separate
+ // menu check once per edge, allowing a brief fade before neutral frames.
+ private long lastOn=-1;
+ private boolean pendingOff;
+ void resetExternal(){lastOn=-1;pendingOff=false;}
+ boolean needsOffCheck(String power,boolean dark,long now){
+  if("On".equals(power)){
+   lastOn=now;pendingOff=false;return false;
+  }
+  if(!"Off".equals(power)||lastOn<0||now<lastOn||now-lastOn>20000){
+   resetExternal();return false;
+  }
+  if(pendingOff&&dark){resetExternal();return true;}
+  pendingOff=dark;
+  return false;
  }
  // Philips enters standby before it starts Lounge. Keep the existing stream
  // only during a bounded handover, never start a new one without confirmation.

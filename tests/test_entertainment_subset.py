@@ -100,6 +100,9 @@ class BridgeTransport {
   HueEntertainmentApi api=new HueEntertainmentApi(null,"127.0.0.1","example-key");
   check(api.sessionArea(PARENT,selected(4,5,6,20)).area.getString("id").equals(PARENT)&&creates==0);
   List<RootSyncCore.Lamp> two=selected(6,20);
+  // Temporary exclusions never create an area in unattended mode.
+  try{api.sessionArea(PARENT,two,false);throw new AssertionError();}catch(HueEntertainmentApi.SelectionUnavailable expected){}
+  check(creates==0);
   HueEntertainmentApi.SessionArea first=api.sessionArea(PARENT,two);
   String area=first.area.getString("id");
   check(area.equals(SUB)&&creates==1&&first.mapping[0].channelId==1&&first.mapping[1].channelId==0);
@@ -111,6 +114,7 @@ class BridgeTransport {
   check(on.get(4)&&!on.get(5)&&!on.get(6)&&!on.get(20));
   subset.getJSONObject("metadata").put("name","My two lights");
   check(api.sessionArea(PARENT,selected(20,6)).area.getString("id").equals(SUB)&&creates==1);
+  check(api.sessionArea(PARENT,two,false).area.getString("id").equals(SUB)&&creates==1);
   subset=null;
   original.getJSONObject("metadata").put("name","Ambilight+Hue TV-App");
   check("Ambilight+Hue TV-App 2".equals(api.sessionArea(PARENT,two).area.getJSONObject("metadata").getString("name")));
@@ -121,6 +125,48 @@ class BridgeTransport {
   reject=true;
   try{api.sessionArea(PARENT,two);throw new AssertionError();}catch(HueEntertainmentApi.SelectionUnavailable expected){}
   check(original.toString().equals(unchanged));
+  // Synthetic 43-light Bridge, including three fixtures with a shared owner
+  // outside the wanted area. This models a hypothesis, not Lucas's raw data.
+  for(int id=101;id<=139;id++){
+   String owner=id<107?"fixture"+((id-101)/2):"extra"+id;
+   lights.put(new JSONObject().put("id","l"+id).put("id_v1","/lights/"+id).put("owner",ref(owner,"device")));
+   services.put(new JSONObject().put("id","s"+id).put("owner",ref(owner,"device")));
+  }
+  check(lights.length()==43);
+  for(int[] ids:new int[][]{{4},{4,5},{4,5,6}}){
+   original=area(PARENT,ids);
+   check(api.areaLightIds(PARENT).size()==ids.length);
+   HueEntertainmentApi.SessionArea candidate=api.sessionArea(PARENT,selected(ids),false);
+   api.verifyMapping(PARENT,selected(ids),candidate.mapping);
+  }
+  original=area(PARENT,101);
+  try{api.areaLightIds(PARENT);throw new AssertionError();}catch(IOException expected){
+   check(expected.getMessage().contains("Ambiguous"));
+  }
+  original=area(PARENT,4);
+  original.getJSONArray("channels").getJSONObject(0).getJSONArray("members").getJSONObject(0).put("index",1);
+  try{api.areaLightIds(PARENT);throw new AssertionError();}catch(IOException expected){}
+  original=area(PARENT);
+  try{api.areaLightIds(PARENT);throw new AssertionError();}catch(IOException expected){}
+  int limit=2097152;
+  for(int size:new int[]{262144,262145,limit}){
+   check(HueEntertainmentApi.readLimited(new ByteArrayInputStream(new byte[size]),"lights",limit).length==size);
+  }
+  try{HueEntertainmentApi.readLimited(new ByteArrayInputStream(new byte[limit+1]),"lights",limit);throw new AssertionError();}
+  catch(IOException expected){check(expected.getMessage().equals("Bridge response too large"));}
+  JSONObject inventory=new JSONObject();
+  for(int id:new int[]{4,5,6})inventory.put(""+id,new JSONObject().put("name","Lamp "+id)
+    .put("state",new JSONObject().put("on",false).put("reachable",id==4)));
+  List<RootSyncCore.Lamp> saved=selected(4,5,6);
+  HueEntertainmentApi.Availability a=new HueEntertainmentApi.Availability(inventory,saved);
+  check(a.online.size()==1&&a.online.get(0)==saved.get(0)&&a.offline.equals(Arrays.asList(5,6)));
+  check(a.names.get(0).equals("Lamp 5 (ID 5)")&&saved.size()==3);
+  inventory.getJSONObject("4").getJSONObject("state").put("reachable",false);
+  check(new HueEntertainmentApi.Availability(inventory,saved).online.isEmpty());
+  inventory.getJSONObject("4").getJSONObject("state").remove("reachable");
+  try{new HueEntertainmentApi.Availability(inventory,saved);throw new AssertionError();}catch(IOException expected){}
+  for(int id:new int[]{4,5,6})inventory.getJSONObject(""+id).getJSONObject("state").put("reachable",true);
+  check(new HueEntertainmentApi.Availability(inventory,saved).online.size()==3);
  }
 }
 '''

@@ -1,10 +1,16 @@
 # Ambilight + Hue for Philips Android TV and Google TV
 
-Synchronise Hue colour lights with your Philips TV using Ambilight Air, JointSpace or the TV’s built-in Philips Hue service. **Version 1.15** supports compatible Philips Android TV and Google TV models running Android 8 or later. Titan OS is unsupported.
+Synchronise Hue colour lights with compatible Philips Android TV or Google TV models running Android 8 or later. Choose Ambilight Air or JointSpace for Direct Sync, or use the TV’s built-in Philips Hue service where available. Titan OS is unsupported.
 
-[**Download the latest stable APK**](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/latest/download/Ambilight-Hue-latest.apk) · [Changes since 1.12](docs/RELEASE-1.15.md) · [Install and pair](docs/INSTALL.md) · [Compatibility](docs/COMPATIBILITY.md)
+## Development preview · 1.15.1-test51
 
-Upgrading from 1.12 or an early preview? Stop sync and install the APK over the existing app to preserve settings. From test41 through test50, use **Advanced settings → Check for updates**. Confirm installation and reopen the app. You can turn off **Include beta releases** to stay on the stable channel.
+[**Download test51**](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/download/v1.15.1-test51/Ambilight-Hue-1.15.1-test51.apk) · [Full release notes and test results](docs/RELEASE-1.15.1-test51.md) · [Install and pair](docs/INSTALL.md) · [Export diagnostics](docs/DIAGNOSTICS.md#export-a-zip-on-the-tv)
+
+Test51 addresses unexpected Air stops during dark scenes on build 3000669. It also improves Bridge discovery and area selection, lets you continue with reachable lights and adds PIN entry from an authorised computer. Use 1–10 standard Philips Hue colour lamps with one Entertainment channel per lamp. Gradient and third-party lights are outside this preview.
+
+From 1.15 or test41–test50, open **Advanced settings → Check for updates**, enable **Include beta releases** and check again. For a manual update, stop sync and install the APK over the existing app. Confirm installation and reopen the app.
+
+**Prefer stable?** [Download the latest stable APK](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/latest/download/Ambilight-Hue-latest.apk) · [Stable 1.15 release notes](docs/RELEASE-1.15.md) · [Compatibility](docs/COMPATIBILITY.md)
 
 ![Ambilight + Hue artwork](artwork/ambilight-hue-approved.png)
 
@@ -27,7 +33,7 @@ These results cover the specific setups tested during 1.15 development or report
 
 ### 🟠 Under investigation · OLED810 and Philips TAW6205
 
-Two OLED810 owners reported duplicate “LED 2” entries when configuring a pair of TAW6205 speakers. One explicitly confirmed that neither speaker followed Ambilight. We are [investigating the speaker LED issue](docs/COMPATIBILITY.md#oled810-and-taw6205-speaker-leds). Hue light sync on the OLED810 remains unconfirmed.
+Two OLED810 owners reported duplicate “LED 2” entries when configuring a pair of TAW6205 speakers. One explicitly confirmed that neither speaker followed Ambilight. We are [investigating the speaker LED issue](docs/COMPATIBILITY.md#oled810-and-taw6205-speaker-leds). Separately, an [OLED810 owner](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/issues/2) reported that five Hue lights followed Air on 1.15, with two unexpected stops. We still need confirmation of the test51 changes on that TV.
 
 ## Choose how to sync
 
@@ -40,7 +46,7 @@ Keep TV Ambilight on. Use one sync mode at a time. Direct Sync and native V2 on 
 
 ### Direct Sync
 
-**Ambilight Air setup in 1.15** — To use **Open Ambilight Air settings** in the app, temporarily enable the Android Accessibility helper and wait for the Air receiver to be ready. QR pairing, the receiver itself and normal sync work with the helper off. See [Air setup and the alternative using ADB](docs/AIR-SETUP.md).
+**Ambilight Air setup in 1.15 and test51** — To use **Open Ambilight Air settings** in the app, temporarily enable the Android Accessibility helper and wait for the Air receiver to be ready. QR pairing, the receiver itself and normal sync work with the helper off. See [Air setup and the alternative using ADB](docs/AIR-SETUP.md).
 
 - Pair the Bridge over HTTPS, pair the app with your TV and select your lights in a Hue Entertainment area. Check the behaviour after sync in the Hue mobile app.
 - Use [Ambilight Air](docs/AIR-SETUP.md) for effects supplied by the TV. With JointSpace, try **Automatic** first. **Measured** follows the picture. **Processed** may follow the TV’s Ambilight style or return black, depending on firmware.

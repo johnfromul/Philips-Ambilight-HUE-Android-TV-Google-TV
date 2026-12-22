@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15.1-test51 (development preview)
+
+Android version code 129. Test51 checks conflicting Ambilight status before stopping an active Air session on Philips build 3000669. It resolves Hue channels within the selected area, supports larger inventories and lets users retry or skip unreachable lamps. It also improves Bridge discovery and manual IP entry, adds PIN entry via an authorised ADB computer, reports native recovery results and exports diagnostics to ZIP. See the [release notes, limitations and test results](docs/RELEASE-1.15.1-test51.md).
+
 ## 1.15 (stable)
 
 Adds Direct Sync with Ambilight Air or JointSpace and Hue Entertainment, expands TV and Bridge support, improves pairing and native V2 recovery, and adds backup, calibration and in-app updates. See [all changes since 1.12 and upgrade instructions](docs/RELEASE-1.15.md).

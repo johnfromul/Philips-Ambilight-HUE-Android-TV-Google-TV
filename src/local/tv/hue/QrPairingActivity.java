@@ -23,12 +23,13 @@ public final class QrPairingActivity extends Activity {
   }catch(android.content.pm.PackageManager.NameNotFoundException|SecurityException e){return false;}
  }
  private boolean finished,serviceStarted;
+ private TextView message;
 
  @Override protected void attachBaseContext(Context base){super.attachBaseContext(AppLanguage.wrap(base));}
 
  @Override public void onCreate(Bundle state){
   super.onCreate(state);
-  TextView message=new TextView(this);
+  message=new TextView(this);
   message.setTextSize(22);message.setPadding(48,32,48,32);
   message.setText(SetupStrings.get(this,"tv_qr_wait"));
   setContentView(message);
@@ -37,7 +38,12 @@ public final class QrPairingActivity extends Activity {
    return;
   }
   if(!hasQr(this)){
-   requestPin();
+   new AlertDialog.Builder(this).setTitle(SetupStrings.get(this,"tv_qr_pair"))
+      .setMessage(SetupStrings.get(this,"pin_help"))
+      .setPositiveButton("TV",(d,w)->requestPin(false))
+      .setNeutralButton("PC · ADB",(d,w)->requestPin(true))
+      .setNegativeButton(Strings.get(this,"cancel"),(d,w)->finish())
+      .setOnCancelListener(d->finish()).show();
    return;
   }
   AlertDialog dialog=new AlertDialog.Builder(this).setMessage(SetupStrings.get(this,"tv_qr_consent"))
@@ -47,13 +53,23 @@ public final class QrPairingActivity extends Activity {
   dialog.getButton(AlertDialog.BUTTON_POSITIVE).requestFocus();
  }
 
- private void requestPin(){
+ private PcPinInput pc;
+ private void requestPin(boolean computer){
+  message.setText(
+      SetupStrings.get(this,computer?"pin_pc":"pin_prompt"));
   new Thread(()->{
    try{
     AppPairing.Challenge challenge=AppPairing.requestPin();
     Diagnostics.event("pairing","pin.request.ok","");
     runOnUiThread(()->{
      if(isFinishing()||isDestroyed())return;
+     if(computer){
+      pc=new PcPinInput(pin->{
+       if(pin==null){complete(false,"pin_timeout");return;}
+       grant(challenge,pin);
+      });
+      return;
+     }
      android.widget.EditText entry=new android.widget.EditText(this);
      entry.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
      entry.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(4)});
@@ -66,13 +82,7 @@ public final class QrPairingActivity extends Activity {
       String pin=entry.getText().toString();
       if(!pin.matches("[0-9]{4}")){entry.requestFocus();return;}
       entry.setText("");dialog.dismiss();
-      new Thread(()->{
-       try{
-        challenge.grant(getApplicationContext(),pin);
-        Diagnostics.event("pairing","pin.verified","");
-        runOnUiThread(()->complete(true,"tv_qr_success"));
-       }catch(Exception error){pinFailure("grant",error);}
-      },"GrantTvPin").start();
+      grant(challenge,pin);
      });
      entry.requestFocus();
      dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
@@ -81,10 +91,21 @@ public final class QrPairingActivity extends Activity {
   },"RequestTvPin").start();
  }
 
+ private void grant(AppPairing.Challenge challenge,String pin){
+  new Thread(()->{
+   try{
+    challenge.grant(getApplicationContext(),pin);
+    Diagnostics.event("pairing","pin.verified","");
+    runOnUiThread(()->{if(!isDestroyed())complete(true,"tv_qr_success");});
+   }catch(Exception error){pinFailure("grant",error);}
+  },"GrantTvPin").start();
+ }
  private void pinFailure(String step,Exception error){
   // Never log the PIN, credentials, or server response.
   Diagnostics.event("pairing","pin."+step+".failed",error.getClass().getSimpleName());
-  runOnUiThread(()->{if(!isDestroyed()&&!isFinishing())complete(false,"pin_failed");});
+  String reason=error instanceof AppPairing.PinFailure?((AppPairing.PinFailure)error).stage:"pin_failed";
+  Diagnostics.event("pairing","pin.stage.failed",reason);
+  runOnUiThread(()->{if(!isDestroyed()&&!isFinishing())complete(false,reason);});
  }
 
  private void requestConsent(){
@@ -130,6 +151,7 @@ public final class QrPairingActivity extends Activity {
  }
 
  @Override protected void onDestroy(){
+  if(pc!=null)pc.cancel();
   if(serviceStarted)stopService(new Intent(this,QrPairingService.class));
   super.onDestroy();
  }

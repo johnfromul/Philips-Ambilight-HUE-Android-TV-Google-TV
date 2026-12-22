@@ -19,6 +19,10 @@ Use Direct Sync with HTTPS for Bridge Pro on a stock TV. Native Pro requires con
 | OLED806 | TPM211EA_R101.001.005.115 | [Manuel][806] confirmed Direct Sync with Bridge Pro using [JointSpace Automatic][806-settings]. His V2 ran separately through Home Assistant. |
 | 65OLED809 | TPM231WW, exact build not reported | [Tomasz][809] confirmed native mode with 10 lights on a standard white Hue Bridge. He did not specify the exact Bridge model. |
 
+### OLED810 with Hue lights
+
+A [48OLED810/12 owner](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/issues/2) reported working Direct Sync via Air with five Hue lights on a Bridge V2 using 1.15, with two unexpected stops. The [test51 release notes](RELEASE-1.15.1-test51.md) describe the checks based on those reports. Confirmation on the affected TV is pending.
+
 ## OLED810 and TAW6205 speaker LEDs
 
 **🟠 Open issue · Under investigation.** [Thomas][thomas] and [Steini][steini] reported problems getting two Philips TAW6205 speakers to follow Ambilight on the OLED810. Steini saw speakers 1 and 2 during discovery. Both owners saw “LED 2” twice in the Philips Wireless Home Speakers configuration. Steini reported no LED synchronisation in either app mode.

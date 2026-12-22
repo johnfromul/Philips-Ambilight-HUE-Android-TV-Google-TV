@@ -38,6 +38,7 @@ class TvApiClient {
  TvApiClient(Context c,String id){}
  void limitOperationTime(int limit){}
  String getPower(){return "Off";}
+ boolean usedPowerFallback(){return false;}
  String getAmbilightPower(boolean retry)throws Exception{
   calls++;
   if(style==null)throw new java.net.SocketTimeoutException();

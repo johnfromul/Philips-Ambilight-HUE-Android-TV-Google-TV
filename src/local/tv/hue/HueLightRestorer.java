@@ -10,27 +10,54 @@ import org.json.JSONObject;
 final class HueLightRestorer {
  interface Api {
   JSONArray lights() throws Exception;
+  default JSONArray forLamp(int id)throws Exception{return lights();}
   JSONObject light(String uuid) throws Exception;
   JSONObject legacy(int id) throws Exception;
   void update(String uuid,JSONObject command) throws Exception;
  }
  private final Api api;
  HueLightRestorer(HueEntertainmentApi bridge){this(new Api(){
+  private final Map<Integer,String> resources=new java.util.HashMap<>();
+  private boolean indexed;
   public JSONArray lights()throws Exception{return bridge.lightResources();}
+  public JSONArray forLamp(int id)throws Exception{
+   // Cache only resource IDs. Always read live state, including on retry.
+   if(indexed){
+    String uuid=resources.get(id);
+    if(uuid==null)throw new IOException("Light mapping missing or ambiguous");
+    return new JSONArray().put(bridge.lightResource(uuid));
+   }
+   JSONArray all=lights();
+   for(int i=0;i<all.length();i++){
+    JSONObject light=all.optJSONObject(i);
+    if(light==null)continue;
+    String path=light.optString("id_v1");
+    if(!path.matches("/lights/[1-9][0-9]*"))continue;
+    int lamp;
+    try{lamp=Integer.parseInt(path.substring(8));}catch(NumberFormatException ignored){continue;}
+    resources.put(lamp,resources.containsKey(lamp)?null:light.optString("id"));
+   }
+   indexed=true;
+   return all;
+  }
   public JSONObject light(String id)throws Exception{return bridge.lightResource(id);}
   public JSONObject legacy(int id)throws Exception{return bridge.legacyLight(id);}
   public void update(String id,JSONObject c)throws Exception{bridge.updateLight(id,c);}
  });}
  HueLightRestorer(Api api){if(api==null)throw new IllegalArgumentException("Missing API");this.api=api;}
 
+ static final class Offline extends IOException {
+  final int id;
+  Offline(int id){super("Light is unreachable");this.id=id;}
+ }
  String capture(int id)throws Exception {
   if(id<=0)throw new IllegalArgumentException("Invalid light ID");
   return BrightnessCheck.retry(attempt->captureOnce(id,attempt),Thread::sleep);
  }
  private String captureOnce(int id,int attempt)throws Exception{
-  JSONArray resources=api.lights();JSONObject found=null;
+  JSONArray resources=api.forLamp(id);JSONObject found=null;
   for(int i=0;i<resources.length();i++){
-   JSONObject v=resources.getJSONObject(i);
+   JSONObject v=resources.optJSONObject(i);if(v==null)continue;
    if(("/lights/"+id).equals(v.optString("id_v1"))){if(found!=null)throw new IOException("Ambiguous light mapping");found=v;}
   }
   if(found==null)throw new IOException("Light mapping missing");
@@ -40,7 +67,8 @@ final class HueLightRestorer {
   String dynamic=dynamics==null?"none":dynamics.optString("status","");
   if("dynamic_palette".equals(dynamic))throw new HueV2RestorePlan.DynamicScene();
   JSONObject legacy=api.legacy(id).getJSONObject("state");
-  if(!legacy.optBoolean("reachable",false))throw new IOException("Light is unreachable");
+  if(!(legacy.opt("reachable") instanceof Boolean))throw new IOException("Light state unavailable");
+  if(!legacy.getBoolean("reachable"))throw new Offline(id);
   if(!"none".equals(legacy.optString("effect","")))throw new IOException("Unsupported legacy effect");
   boolean on=legacy.getBoolean("on");
   if(on!=found.getJSONObject("on").getBoolean("on"))throw new IOException("Light state changed while capturing");

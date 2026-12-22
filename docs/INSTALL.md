@@ -1,17 +1,20 @@
-# Installation and setup for 1.15
+# Installation and setup for 1.15 and test51
 
 Use a compatible Philips Android TV or Google TV running Android 8 or later. Connect the TV and Hue Bridge to the same local network and enable Ambilight. See [Compatibility](COMPATIBILITY.md) for tested models.
 
 ## Install or update
 
-[Download the latest stable APK](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/latest/download/Ambilight-Hue-latest.apk) and open it with your TV installer. Stop sync before a manual update. Keep the existing app installed to preserve its data. From test41 through test50, you can also use **Advanced settings → Check for updates**. Confirm the Android installer and reopen the app.
+- **Preview** · [Download test51](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/download/v1.15.1-test51/Ambilight-Hue-1.15.1-test51.apk). From 1.15 or test41–test50, you can also open **Advanced settings → Check for updates**, enable **Include beta releases** and check again.
+- **Stable** · [Download the latest stable APK](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/latest/download/Ambilight-Hue-latest.apk). Leave beta releases off to stay on the stable channel.
 
-If you already use ADB, you can install the downloaded APK from a computer. Replace the example address and port with your TV’s details.
+Stop sync before a manual update. Keep the existing app installed to preserve its data. Confirm the Android installer and reopen the app. Disabling beta releases after installing a preview affects future update checks only.
+
+If you already use ADB, you can install the downloaded APK from a computer. Replace the example address and port with your TV’s details. For the stable release use `Ambilight-Hue-latest.apk` in the install command.
 
 ```sh
 export TV_SERIAL=192.0.2.10:5555
 adb connect "$TV_SERIAL"
-adb -s "$TV_SERIAL" install -r Ambilight-Hue-latest.apk
+adb -s "$TV_SERIAL" install -r Ambilight-Hue-1.15.1-test51.apk
 adb -s "$TV_SERIAL" shell am start -W -n local.tv.hue/.RootAreasActivity
 ```
 
@@ -21,6 +24,17 @@ adb -s "$TV_SERIAL" shell am start -W -n local.tv.hue/.RootAreasActivity
 2. Pair the app with your TV. Follow the Philips QR and Android capture prompts when offered.
 3. Open **Advanced settings → Direct sync colour source**. Choose [Ambilight Air](AIR-SETUP.md) and complete its separate pairing, or use JointSpace and check the available TV colours.
 4. Create an Entertainment area in the Philips Hue mobile app. Open **Light settings** on the TV, load the areas, choose lights and positions and save. Start Direct Sync. See the [Direct Sync guide](DIRECT-SYNC.md) for smoothing, standby and recovery.
+
+## Enter a TV PIN from a computer
+
+Test51 still uses QR pairing on supported TVs. On a PIN-only TV, try **TV** first. If the Philips prompt covers the input field, use **PC · ADB** with a computer already authorised for ADB on that TV.
+
+1. With Python 3 and ADB available, open a terminal at the root of the test51 source tree. Run `adb devices` and find the TV serial. Replace `SERIAL` below with that entry.
+2. Run `python3 tools/pair_pin.py -s SERIAL` using the [included script](../tools/pair_pin.py).
+3. Select **PC · ADB** on the TV. Leave the Philips prompt open and enter the four digits at the terminal within 30 seconds. Check the result on the TV.
+4. If the request expires, start a fresh request and use the new PIN. Never share your PIN or pairing data.
+
+This is separate from the Android Accessibility helper used to open the [Air wizard](AIR-SETUP.md).
 
 ## Native mode
 

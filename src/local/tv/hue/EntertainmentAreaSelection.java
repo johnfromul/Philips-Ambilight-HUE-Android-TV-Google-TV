@@ -26,9 +26,10 @@ final class EntertainmentAreaSelection {
   Set<Integer> lampIds = new HashSet<>();
   for (RootSyncCore.Lamp lamp : lamps) lampIds.add(lamp.id);
   for (int i = 0; i < lightResources.length(); i++) {
-   JSONObject light = lightResources.getJSONObject(i);
+   JSONObject light = lightResources.optJSONObject(i);
+   if(light==null)continue;
    String path = light.optString("id_v1");
-   if (path.matches("/lights/[1-9][0-9]*") && lampIds.contains(Integer.parseInt(path.substring(8)))) {
+   if (path.startsWith("/lights/") && lampIds.stream().anyMatch(id -> path.equals("/lights/"+id))) {
     lights.add(light.getString("id"));
    }
   }

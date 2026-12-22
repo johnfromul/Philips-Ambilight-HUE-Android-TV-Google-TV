@@ -71,25 +71,58 @@ final class HueEntertainmentApi implements EntertainmentLease.Bridge {
   }
  }
  private static Map<Integer,Integer> channelLights(JSONArray channels,JSONArray lights,JSONArray services)throws Exception {
+  // Unrelated resources on a large Bridge can share an owner. Only reject
+  // ambiguity in the services referenced by the requested configuration.
+  HashSet<String> wanted=new HashSet<>();
+  for(int i=0;i<channels.length();i++){
+   JSONArray members=channels.getJSONObject(i).getJSONArray("members");
+   if(members.length()!=1||members.getJSONObject(0).getInt("index")!=0)
+    throw new IOException("Multi-segment Entertainment lights are unsupported");
+   String rid=members.getJSONObject(0).getJSONObject("service").getString("rid");
+   if(rid.isEmpty()||!wanted.add(rid))throw new IOException("Ambiguous Entertainment service");
+  }
+  Map<String,String> owners=new HashMap<>();
+  HashSet<String> devices=new HashSet<>();
+  for(int i=0;i<services.length();i++){
+   JSONObject service=services.optJSONObject(i);
+   if(service==null||!wanted.contains(service.optString("id")))continue;
+   String owner=service.getJSONObject("owner").getString("rid");
+   if(owner.isEmpty()||owners.put(service.getString("id"),owner)!=null)
+    throw new IOException("Ambiguous Entertainment service");
+   devices.add(owner);
+  }
+  // Report counts only. No names, addresses, resource IDs or Bridge keys.
+  HashSet<String> seen=new HashSet<>(),duplicate=new HashSet<>();
+  int relevant=0;
+  for(int i=0;i<lights.length();i++){
+   JSONObject light=lights.optJSONObject(i);
+   JSONObject ref=light==null?null:light.optJSONObject("owner");
+   String rid=ref==null?"":ref.optString("rid");
+   if(!rid.isEmpty()&&!seen.add(rid)&&duplicate.add(rid)&&devices.contains(rid))relevant++;
+  }
+  Diagnostics.event("direct","direct.mapping.owners","total_lights="+lights.length()+
+     " channels="+channels.length()+" selected_devices="+devices.size()+
+     " shared_inside="+relevant+" shared_outside="+(duplicate.size()-relevant));
   Map<String,Integer> ownerToLamp=new HashMap<>();
   for(int i=0;i<lights.length();i++){
-   JSONObject light=lights.getJSONObject(i),owner=light.optJSONObject("owner");String v1=light.optString("id_v1");
-   if(owner==null||!v1.matches("/lights/[1-9][0-9]*"))continue;
-   int id=Integer.parseInt(v1.substring(8));String device=owner.optString("rid");
-   if(device.isEmpty()||ownerToLamp.put(device,id)!=null)throw new IOException("Ambiguous device-to-light mapping");
+   JSONObject light=lights.optJSONObject(i);
+   JSONObject owner=light==null?null:light.optJSONObject("owner");
+   if(owner==null||!devices.contains(owner.optString("rid")))continue;
+   String v1=light.optString("id_v1");
+   if(!v1.matches("/lights/[1-9][0-9]*")||
+       ownerToLamp.put(owner.getString("rid"),Integer.parseInt(v1.substring(8)))!=null)
+    throw new IOException("Ambiguous device-to-light mapping");
   }
   Map<String,Integer> serviceToLamp=new HashMap<>();
-  for(int i=0;i<services.length();i++){
-   JSONObject service=services.getJSONObject(i),owner=service.optJSONObject("owner");if(owner==null)continue;
-   Integer lamp=ownerToLamp.get(owner.optString("rid"));if(lamp!=null)serviceToLamp.put(service.getString("id"),lamp);
-  }
+  for(String rid:wanted)serviceToLamp.put(rid,ownerToLamp.get(owners.get(rid)));
+  HashSet<Integer> assigned=new HashSet<>();
   Map<Integer,Integer> channelToLamp=new HashMap<>();
   for(int i=0;i<channels.length();i++){
    JSONObject channel=channels.getJSONObject(i);int channelId=channel.getInt("channel_id");JSONArray members=channel.getJSONArray("members");
    if(members.length()!=1||members.getJSONObject(0).getInt("index")!=0)throw new IOException("Multi-segment Entertainment lights are unsupported");
    JSONObject service=members.getJSONObject(0).getJSONObject("service");
    if(!"entertainment".equals(service.optString("rtype")))throw new IOException("Unexpected Entertainment member");
-   Integer lamp=serviceToLamp.get(service.optString("rid"));if(lamp==null||channelToLamp.put(channelId,lamp)!=null)throw new IOException("Entertainment channel identity unavailable");
+   Integer lamp=serviceToLamp.get(service.optString("rid"));if(lamp==null||!assigned.add(lamp)||channelToLamp.put(channelId,lamp)!=null)throw new IOException("Entertainment channel identity unavailable");
   }
   return channelToLamp;
  }
@@ -102,13 +135,37 @@ final class HueEntertainmentApi implements EntertainmentLease.Bridge {
   Map<Integer,Integer> channels=channelLights(areaDetails(id).getJSONArray("channels"),lightResources(),
       request("GET","/clip/v2/resource/entertainment",null).getJSONArray("data"));
   HashSet<Integer> ids=new HashSet<>(channels.values());
-  if(ids.isEmpty()||ids.size()>10||ids.size()!=channels.size())throw new IOException("Unsupported Entertainment area");
+  if(ids.isEmpty())throw new IOException("Empty Entertainment area");
+  if(ids.size()>10||ids.size()!=channels.size())throw new IOException("Unsupported Entertainment area");
   return ids;
  }
  JSONArray lightResources() throws Exception {return request("GET","/clip/v2/resource/light",null).getJSONArray("data");}
  JSONObject legacyLights()throws Exception {
   try{return request("GET","/api/"+applicationKey+"/lights",null);}
-  catch(Exception e){throw new IOException("Light list unavailable");}
+  catch(Exception e){throw safeFailure(e,"Light list unavailable");}
+ }
+ static final class Availability {
+  final List<RootSyncCore.Lamp> online=new java.util.ArrayList<>();
+  final List<Integer> offline=new java.util.ArrayList<>();
+  final List<String> names=new java.util.ArrayList<>();
+  Availability(JSONObject inventory,List<RootSyncCore.Lamp> selection)throws Exception{
+   for(RootSyncCore.Lamp lamp:selection){
+    JSONObject light=inventory.optJSONObject(Integer.toString(lamp.id));
+    JSONObject state=light==null?null:light.optJSONObject("state");
+    if(state==null||!(state.opt("reachable") instanceof Boolean))throw new IOException("Light state unavailable");
+    if(state.getBoolean("reachable"))online.add(lamp);
+    else{
+     offline.add(lamp.id);
+     names.add(light.optString("name","Hue")+" (ID "+lamp.id+")");
+    }
+   }
+  }
+ }
+ Availability available(List<RootSyncCore.Lamp> selection)throws Exception{
+  Availability first=new Availability(legacyLights(),selection);
+  if(first.offline.isEmpty())return first;
+  Thread.sleep(700);
+  return new Availability(legacyLights(),selection);
  }
  static final class SelectionUnavailable extends IOException {
   SelectionUnavailable(){super("A separate Entertainment area is required for these lights");}
@@ -120,6 +177,9 @@ final class HueEntertainmentApi implements EntertainmentLease.Bridge {
   SessionArea(JSONObject area,EntertainmentMapping.Entry[] mapping){this.area=area;this.mapping=mapping;}
  }
  SessionArea sessionArea(String configuredArea,List<RootSyncCore.Lamp> lamps)throws Exception {
+  return sessionArea(configuredArea,lamps,true);
+ }
+ SessionArea sessionArea(String configuredArea,List<RootSyncCore.Lamp> lamps,boolean allowCreate)throws Exception {
   JSONObject source=areaDetails(configuredArea);
   JSONArray lights=lightResources();
   JSONArray services=request("GET","/clip/v2/resource/entertainment",null).getJSONArray("data");
@@ -130,6 +190,7 @@ final class HueEntertainmentApi implements EntertainmentLease.Bridge {
    JSONArray available=areas();
    JSONObject area=selection.find(available);
    if(area==null){
+    if(!allowCreate)throw new SelectionUnavailable();
     JSONObject payload=selection.createRequest(source,available);
     JSONArray created=request("POST",BASE,payload.toString()).getJSONArray("data");
     if(created.length()!=1||!"entertainment_configuration".equals(created.getJSONObject(0).optString("rtype")))
@@ -138,7 +199,8 @@ final class HueEntertainmentApi implements EntertainmentLease.Bridge {
     if(!selection.matches(area))throw new IOException("Created area does not match the selected lights");
    }
    return new SessionArea(area,resolveMapping(area.getJSONArray("channels"),lights,services,lamps));
-  }catch(Exception e){throw new SelectionUnavailable(e);}
+  }catch(SelectionUnavailable e){throw e;}
+  catch(Exception e){throw new SelectionUnavailable(e);}
  }
  static EntertainmentMapping.Entry[] resolveMapping(JSONArray channels,JSONArray lights,JSONArray services,List<RootSyncCore.Lamp> lamps)throws Exception {
   Map<Integer,Integer> channelToLamp=channelLights(channels,lights,services);
@@ -157,11 +219,19 @@ final class HueEntertainmentApi implements EntertainmentLease.Bridge {
   JSONArray data=request("PUT","/clip/v2/resource/light/"+areaId(id),payload.toString()).getJSONArray("data");
   if(data.length()==0)throw new IOException("Light update not acknowledged");
  }
+ private static IOException safeFailure(Exception e,String fallback){
+  String detail=e.getMessage();
+  if("Bridge response too large".equals(detail)||"Bridge request failed (HTTP 403)".equals(detail)||
+      "Bridge request failed (HTTP 401)".equals(detail))return new IOException(detail);
+  if(e instanceof java.net.SocketTimeoutException)return new java.net.SocketTimeoutException(fallback);
+  if(e instanceof java.net.SocketException)return new java.net.SocketException(fallback);
+  return new IOException(fallback);
+ }
  JSONObject legacyLight(int id)throws Exception {
   if(id<=0)throw new IllegalArgumentException("Invalid light ID");
   // The key is part of the V1 URL; never propagate an exception containing that URL.
   try {return request("GET","/api/"+applicationKey+"/lights/"+id,null);}
-  catch(Exception e){throw new IOException("Legacy light state unavailable");}
+  catch(Exception e){throw safeFailure(e,"Legacy light state unavailable");}
  }
  @Override public EntertainmentLease.Owner owner(String areaId) throws Exception {
   String id=areaId(areaId);JSONArray data=request("GET",BASE+"/"+id,null).getJSONArray("data");
@@ -192,10 +262,32 @@ final class HueEntertainmentApi implements EntertainmentLease.Bridge {
    c.setRequestMethod(method);
    if(body!=null){c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");byte[] bytes=body.getBytes(StandardCharsets.UTF_8);c.setFixedLengthStreamingMode(bytes.length);try(OutputStream out=c.getOutputStream()){out.write(bytes);}}
    int status=c.getResponseCode();if(status!=200&&!("POST".equals(method)&&status==201))throw new IOException("Bridge request failed (HTTP "+status+")");
-   JSONObject response=new JSONObject(new String(readLimited(c.getInputStream()),StandardCharsets.UTF_8));
+   // Never log a request path. Legacy URLs include the application key.
+   String kind=path.equals(BASE)?"areas":path.equals("/clip/v2/resource/light")?"lights":
+     path.equals("/clip/v2/resource/entertainment")?"services":path.endsWith("/lights")?"legacy":"single";
+   JSONObject response=new JSONObject(new String(readLimited(c.getInputStream(),kind,
+     "single".equals(kind)?262144:2097152),StandardCharsets.UTF_8));
+   if(!"single".equals(kind))Diagnostics.event("direct","bridge.resources","type="+kind+
+      " count="+(response.optJSONArray("data")==null?response.length():response.optJSONArray("data").length()));
+
    JSONArray errors=response.optJSONArray("errors");if(path.startsWith("/clip/")&&(errors==null||errors.length()!=0))throw new IOException("Bridge request rejected");return response;
   } finally {c.disconnect();}
  }
  private static String areaId(String id){if(id==null||!id.matches("(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"))throw new IllegalArgumentException("Invalid area ID");return id.toLowerCase(Locale.ROOT);}
- private static byte[] readLimited(InputStream in)throws IOException {try(InputStream stream=in;ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] b=new byte[4096];int n;while((n=stream.read(b))!=-1){out.write(b,0,n);if(out.size()>262144)throw new IOException("Bridge response too large");}return out.toByteArray();}}
+ private static byte[] readLimited(InputStream in)throws IOException{return readLimited(in,"auth",262144);}
+ static byte[] readLimited(InputStream in,String kind,int limit)throws IOException{
+  try(InputStream stream=in;ByteArrayOutputStream out=new ByteArrayOutputStream()){
+   byte[] buffer=new byte[8192];
+   for(int n;(n=stream.read(buffer))!=-1;){
+    if(n>limit-out.size()){
+     Diagnostics.event("direct","bridge.limit","type="+kind+" bytes_at_least="+(out.size()+n)+" limit="+limit);
+     throw new IOException("Bridge response too large");
+    }
+    out.write(buffer,0,n);
+   }
+   if(!"single".equals(kind)&&!"auth".equals(kind))
+    Diagnostics.event("direct","bridge.response","type="+kind+" bytes="+out.size());
+   return out.toByteArray();
+  }
+ }
 }

@@ -6,8 +6,13 @@ import android.content.Context;
  * Air alone supplies colours, never the state of the native Hue switch. */
 final class DirectStatus {
  final String nativePower,ambilight;
+ final boolean ambilightFallback;
  private DirectStatus(String nativePower,String ambilight){
+  this(nativePower,ambilight,false);
+ }
+ private DirectStatus(String nativePower,String ambilight,boolean fallback){
   this.nativePower=nativePower;this.ambilight=ambilight;
+  this.ambilightFallback=fallback;
  }
  static DirectStatus whileWaiting(Context c,String id,boolean retry)throws Exception{
   return read(c,id,retry,null,true);
@@ -50,6 +55,7 @@ final class DirectStatus {
   String nativePower=tv.getPower();
   if(!"Off".equals(nativePower))return new DirectStatus(nativePower,"unknown");
   tv.limitOperationTime(2500);
-  return new DirectStatus(nativePower,tv.getAmbilightPower(retry));
+  String power=tv.getAmbilightPower(retry);
+  return new DirectStatus(nativePower,power,tv.usedPowerFallback());
  }
 }

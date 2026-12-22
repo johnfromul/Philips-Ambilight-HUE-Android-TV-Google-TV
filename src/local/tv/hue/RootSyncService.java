@@ -39,6 +39,9 @@ public final class RootSyncService extends Service {
  private static volatile boolean usingAir;
 
  private static volatile BridgeMonitor bridgeStatus;
+ private static volatile SyncIssue lastIssue;
+ static SyncIssue issue(){return lastIssue;}
+ private String sessionConsent="";
  private static volatile String failureKey="sync_failed";
  private final AtomicBoolean stopRequested=new AtomicBoolean();
  private final Object retrySignal=new Object();
@@ -52,8 +55,11 @@ public final class RootSyncService extends Service {
  private static volatile int retryNumber;
  private static final long STABLE_SESSION_MS=10000;
  private static int retryDelay(boolean reconnecting,int failed){
-  if(!reconnecting||failed>=10)return 5000;
-  return failed==0?1000:2000;
+  if(reconnecting)return failed==0?1000:failed<10?2000:5000;
+  return 5000;
+ }
+ private static int bridgeDelay(int failures){
+  return Math.min(12000,1500<<Math.min(3,failures));
  }
  private static long airLimit(boolean nativeInactive,boolean verified){
   return nativeInactive&&verified?150000:45000;
@@ -137,6 +143,8 @@ public final class RootSyncService extends Service {
   startForeground(4201,notification);
   Diagnostics.init(this);
   if(resume)Diagnostics.event("direct","direct.resume.trigger",update?"update":intent==null?"service_restart":"boot");
+  lastIssue=null;
+  sessionConsent=manual?intent.getStringExtra("consent"):null;
   retryKey="";retryNumber=0;stopRequested.set(false);failureKey="sync_failed";state="starting";
   ResultReceiver activation=manual?intent.getParcelableExtra(AIR_ACTIVATION):null;
   worker=new Thread(()->{
@@ -260,25 +268,43 @@ public final class RootSyncService extends Service {
       if(profiles.update(sleep))
        Diagnostics.event(id,"direct.ambisleep","active="+profiles.sleeping()+" enabled="+allowSleep);
       if(profiles.sleeping()&&!allowSleep){confirmedStop="ambisleep_disabled";return;}
-      // OLED909 can retain an enabled menu entry and 688=1 after an
-      // external OFF. Avoid extra polling on normal video, music and Lounge.
-      boolean checkOff="3000669".equals(android.os.Build.VERSION.INCREMENTAL)
-          &&"On".equals(ambilight)&&"Off".equals(nativePower)&&"false".equals(sleep)
-          &&interactive()&&!retry&&air.dimNeutral()&&!UiStatus.panelOff()
-          &&"false".equals(UiStatus.lounge())&&UiStatus.paired(RootSyncService.this);
-      boolean off=false;
-      if(checkOff)try{
-       TvApiClient tvApi=new TvApiClient(RootSyncService.this,id);
-       tvApi.limitOperationTime(2000);
-       off=tvApi.externalAmbilightOff();
-      }catch(InterruptedException interrupted){throw interrupted;}
-      catch(Exception unavailable){Diagnostics.event(id,"direct.external.unavailable","");}
-      if(!current())return;
-      if(profiles.confirmedOff(checkOff,off,air.dimNeutral()&&interactive())){
-       if("false".equals(UiStatus.ambisleep())&&!UiStatus.panelOff()){
-        Diagnostics.event(id,"direct.external.off","verified=true");
-        confirmedStop="ambilight_off";return;
+      if("3000669".equals(android.os.Build.VERSION.INCREMENTAL)){
+       // A failed menu read can fall back to a stale Off even during live video.
+       // Reuse the bounded status retry without changing startup or legacy PIN reads.
+       if(tv.ambilightFallback&&"Off".equals(ambilight)){
+        if(!retry)Diagnostics.event(id,"direct.ambilight.fallback_ignored","power=Off");
+        ambilight="unknown";
        }
+       boolean eligible="On".equals(ambilight)&&"Off".equals(nativePower)&&"false".equals(sleep)
+           &&interactive()&&!retry&&!UiStatus.panelOff()&&"false".equals(UiStatus.lounge())
+           &&UiStatus.paired(RootSyncService.this);
+       if(eligible){
+        String power="unknown";
+        TvApiClient tvApi=null;
+        try{
+         tvApi=new TvApiClient(RootSyncService.this,id);
+         tvApi.limitOperationTime(2000);
+         power=tvApi.externalAmbilightPower();
+        }catch(InterruptedException interrupted){throw interrupted;}
+        catch(Exception unavailable){Diagnostics.event(id,"direct.external.unavailable","");}
+        if(!current())return;
+        if(profiles.needsOffCheck(power,air.dimNeutral(),SystemClock.elapsedRealtime())){
+         // Live grey frames and legacy Off can coincide with a lost HDMI signal.
+         // Keep streaming unless the selected TV style independently confirms Off.
+         String menu="unknown";
+         try{
+          if(tvApi!=null)menu=tvApi.menuPower();
+         }catch(InterruptedException interrupted){throw interrupted;}
+         catch(Exception unavailable){Diagnostics.error(id,"direct.external.menu_unavailable",unavailable);}
+         if(!current())return;
+         if("Off".equals(menu)&&interactive()&&"false".equals(UiStatus.ambisleep())
+             &&!UiStatus.panelOff()&&"false".equals(UiStatus.lounge())){
+          Diagnostics.event(id,"direct.external.off","transition=on_to_off menu=Off verified=true");
+          confirmedStop="ambilight_off";return;
+         }
+         Diagnostics.event(id,"direct.external.ignored","transition=on_to_off menu="+menu+" neutral=true");
+        }
+       }else profiles.resetExternal();
       }
       boolean keep=profiles.allowTransition(allowSleep,air.receivingFrames(),nativePower,ambilight,SystemClock.elapsedRealtime());
       if(keep!=transition){
@@ -407,9 +433,19 @@ public final class RootSyncService extends Service {
      Diagnostics.event("direct","direct.resume.attempt","attempt="+(attempts+1));
     }
     runningSince=-1;
+    lastIssue=null;
     String reason=runSession(resume?null:activation,reconnecting);
     if(stopRequested.get())break;
-    if("native_sync_enabled".equals(reason)||BRIDGE_BUSY.equals(reason)||"ambisleep_disabled".equals(reason))break;
+    if("offline".equals(reason)||"permanent".equals(reason))break;
+    if(BRIDGE_BUSY.equals(reason)){
+     if(!RootRecovery.pending(this)){
+      lastIssue=new SyncIssue(Diagnostics.id(),"area_busy");
+      Diagnostics.event(lastIssue.operation,"direct.failed","reason=area_busy");
+      state="error";
+     }
+     break;
+    }
+    if("native_sync_enabled".equals(reason)||"ambisleep_disabled".equals(reason))break;
     if("tv_pair_required".equals(reason)){failureKey="tv_pair_required";state="error";break;}
     if("ambilight_off".equals(reason)){
      if(!resumeRequested(this)||RootRecovery.pending(this)||!"off".equals(state)||!UiStatus.panelOff())break;
@@ -439,12 +475,17 @@ public final class RootSyncService extends Service {
     int limit=reconnecting?MAX_JOINTSPACE_ATTEMPTS:MAX_RESUME_ATTEMPTS;
     if(resume&&!stable&&++attempts>=limit){
      Diagnostics.event("direct","direct.resume.exhausted","reason="+reason+" attempts="+attempts);
-     if(reconnecting&&!RootRecovery.pending(this)){failureKey="sync_failed";state="error";}
+     if(!RootRecovery.pending(this)){
+      if(lastIssue==null)lastIssue=new SyncIssue(Diagnostics.id(),reconnecting?"tv_not_ready":"bridge_failed");
+      Diagnostics.event(lastIssue.operation,"direct.retry.exhausted","reason="+reason);
+      state="error";
+     }
      break;
     }
     resume=true;
     state="waiting";
     int delay=firstAirResume?1000:retryDelay(reconnecting,attempts);
+    if(BRIDGE_LOST.equals(reason))delay=bridgeDelay(attempts);
     // Some TVs recreate the network interface on wake. Retry the first
     // lost transport promptly, keeping the normal retry budget.
     // Air loss was reported 13 s after wake on the OLED909, after cleanup.
@@ -461,7 +502,7 @@ public final class RootSyncService extends Service {
    retryKey="";retryNumber=0;
    if(!stopRequested.get())rememberResume(false);
    if(RootRecovery.pending(this)){state="recovery";failureKey="recovery";}
-   else if(!"error".equals(state))state="off";
+   else if(!"error".equals(state)||stopRequested.get()){state="off";lastIssue=null;}
    new android.os.Handler(getMainLooper()).post(()->{
     worker=null;
     ResultReceiver reply=updateReply;
@@ -495,14 +536,15 @@ public final class RootSyncService extends Service {
    stage="native_sync";
    DirectStatus tv=DirectStatus.read(this,diagnosticId,reconnecting,reader);
    String nativePower=tv.nativePower;
-   if("On".equals(nativePower)){failureKey="native_off";state="error";stopReason="native_sync_enabled";return stopReason;}
+   Diagnostics.event(diagnosticId,"direct.before_start","native="+nativePower+" ambilight="+tv.ambilight);
+   if("On".equals(nativePower)){failureKey="native_off";lastIssue=new SyncIssue(diagnosticId,failureKey);state="error";stopReason="native_sync_enabled";return stopReason;}
    if(!"Off".equals(nativePower))throw new IllegalStateException("Native synchronization is unavailable");
    if(JointSpace.useAir(this)&&!profileEnabled(AirProfiles.SLEEP,AirProfiles.DEFAULT_SLEEP)&&"true".equals(UiStatus.ambisleep())){
     stopReason="ambisleep_disabled";return stopReason;
    }
    stage="tv_ambilight";
    String ambilightPower=tv.ambilight;
-   if("Off".equals(ambilightPower)){failureKey="ambilight_on";state="error";stopReason="ambilight_off";return stopReason;}
+   if("Off".equals(ambilightPower)){failureKey="ambilight_on";lastIssue=new SyncIssue(diagnosticId,failureKey);state="error";stopReason="ambilight_off";return stopReason;}
    if(!"On".equals(ambilightPower))throw new IllegalStateException("TV Ambilight is unavailable");
    if(stopRequested.get())return stopReason;
    RootSyncPreferences saved=new RootSyncPreferences(this,bridge);
@@ -512,9 +554,43 @@ public final class RootSyncService extends Service {
    String configuredArea=saved.loadArea();
    stage="bridge_identity";
    HueEntertainmentApi api=new HueEntertainmentApi(this,host,key);
-   api.verifyBridge(bridge);
+   org.json.JSONObject bridgeConfig=api.verifyBridge(bridge);
+   Diagnostics.event(diagnosticId,"direct.bridge.ready","model="+bridgeConfig.optString("modelid").replaceAll("[^a-zA-Z0-9_-]","")
+       +" firmware="+bridgeConfig.optString("swversion").replaceAll("[^0-9.]",""));
+   stage="availability";
+   HueEntertainmentApi.Availability available=api.available(lamps);
+   boolean subset=!available.offline.isEmpty();
+   boolean manualSubset=false;
+   if(subset){
+    SyncIssue missing=new SyncIssue(diagnosticId,bridge,configuredArea,available);
+    boolean automatic=getSharedPreferences("direct_tuning",0).getBoolean("skip_unreachable",false);
+    Diagnostics.event(diagnosticId,"direct.offline","ids="+available.offline+" available="+missing.available+" auto="+automatic);
+    manualSubset=missing.consent.equals(sessionConsent);
+    if(missing.available==0||(!automatic&&!manualSubset)){
+     lastIssue=missing;failureKey="sync_failed";state="error";return "offline";
+    }
+    lamps=available.online;
+   }
+   if(stopRequested.get())return stopReason;
    stage="area_mapping";
-   HueEntertainmentApi.SessionArea target=api.sessionArea(configuredArea,lamps);
+   HueEntertainmentApi.SessionArea target;
+   try{target=api.sessionArea(configuredArea,lamps,!subset||manualSubset);}
+   catch(HueEntertainmentApi.SelectionUnavailable missingArea){
+    if(!subset||manualSubset||missingArea.getCause()!=null)throw missingArea;
+    lastIssue=new SyncIssue(diagnosticId,bridge,configuredArea,available);
+    state="error";return "offline";
+   }
+   // No unattended creation for temporary subsets. The area may be busy
+   // while the Philips native service is still releasing its stream.
+   stage="area_owner";
+   String targetId=target.area.getString("id");
+   EntertainmentLease.Owner owner=api.owner(targetId);
+   if(owner!=EntertainmentLease.Owner.FREE&&!stopRequested.get()){
+    Thread.sleep(600);
+    owner=api.owner(targetId);
+   }
+   if(owner==EntertainmentLease.Owner.UNKNOWN)throw new java.io.IOException("Bridge request failed");
+   if(owner!=EntertainmentLease.Owner.FREE)throw new IllegalStateException("Entertainment area is not free");
    String area=target.area.getString("id");
    EntertainmentMapping.Entry[] mapping=target.mapping;
    org.json.JSONObject metadata=target.area.optJSONObject("metadata");
@@ -623,6 +699,23 @@ public final class RootSyncService extends Service {
    else if("native_sync".equals(stage))failureKey="native_off";
    else if("tv_ambilight".equals(stage))failureKey="ambilight_on";
    else failureKey="sync_failed";
+   String cause=SyncIssue.classify(e,stage,failureKey);
+   String lampLabel="";
+   if(e instanceof HueLightRestorer.Offline){
+    int id=((HueLightRestorer.Offline)e).id;
+    Diagnostics.event(diagnosticId,"direct.snapshot.offline","id="+id);
+    String bridge=DirectBridgeProfiles.current(this).getString("mac","");
+    lampLabel=getSharedPreferences("direct_tuning",0).getString("lamp_name_"+bridge+"_"+id,"Hue")+" (ID "+id+")";
+    cause="offline";
+   }
+   lastIssue=new SyncIssue(diagnosticId,cause,lampLabel);
+   Diagnostics.event(diagnosticId,"direct.failed","step="+stage+" reason="+cause);
+   Diagnostics.error(diagnosticId,"direct."+stage+".error",e);
+   if(("bridge_identity".equals(stage)||"availability".equals(stage)||"area_owner".equals(stage)
+       ||"area_mapping".equals(stage))&&SyncIssue.network(e))stopReason=BRIDGE_LOST;
+   if("tv_pair_required".equals(cause)||"bad_auth".equals(cause)||"large_reply".equals(cause)||"unsupported_area".equals(cause)||
+      "empty_area".equals(cause)||"mapping_failed".equals(cause)||"offline".equals(cause)||
+      "subset_unavailable".equals(cause)||"dynamic_scene".equals(cause))stopReason="permanent";
    state="error";
   }
   finally{
@@ -637,7 +730,7 @@ public final class RootSyncService extends Service {
     Diagnostics.event(diagnosticId,"direct.cleanup.completed","recovery_pending="+RootRecovery.pending(this));
    }catch(Exception e){
     Diagnostics.error(diagnosticId,"direct.cleanup.error",e);
-    failureKey="recover_failed";state="error";
+    failureKey="recover_failed";lastIssue=new SyncIssue(diagnosticId,failureKey);state="error";
    }
    if(RootRecovery.pending(this)){state="recovery";failureKey="recovery";}
    else if(!"error".equals(state))state="off";

@@ -58,11 +58,20 @@ final class AppPairing {
    TvApiClient client=new TvApiClient(context,"pin",id,password,fingerprint);
    client.limitOperationTime(12000);
    JSONObject result=client.grantPin(new JSONObject().put("device",device).put("auth",auth));
-   if(!"SUCCESS".equals(result.optString("error_id")))throw new IOException("PIN rejected");
+   String code=result.optString("error_id");
+   if(!"SUCCESS".equals(code)){
+    boolean expired=code.toUpperCase(java.util.Locale.ROOT).matches(".*(EXPIR|TIMEOUT|CANCEL).*");
+    throw new PinFailure(expired?"pin_timeout":"pin_rejected");
+   }
+   Diagnostics.event("pairing","pin.granted","");
    verifyAndSave(context,id,password,fingerprint,"pin");
   }
  }
 
+ static final class PinFailure extends IOException{
+  final String stage;
+  PinFailure(String stage){super(stage);this.stage=stage;}
+ }
  static Challenge requestPin()throws Exception{
   JSONObject device=new JSONObject().put("device_name","Ambilight Hue Launcher")
       .put("device_os","Android").put("type","native").put("app_id","local.tv.hue")
@@ -127,11 +136,12 @@ final class AppPairing {
    // Starting a stream still requires an explicit native Off response.
    Diagnostics.error("pairing","pin.native_power.unavailable",unavailable);
    client.limitOperationTime(8000);
-   JointSpace.topology(client.getAmbilightTopology());
+   try{JointSpace.topology(client.getAmbilightTopology());}
+   catch(Exception failure){throw new PinFailure("pin_verify");}
   }
   SharedPreferences settings=context.getSharedPreferences(TvApiClient.PREFS,0);
   if(!settings.edit().putString("method",method).putString("host","127.0.0.1").putString("user",id)
       .putString("password",password).putString("certificate",fingerprint).commit())
-   throw new IOException("Could not store TV authorization");
+   throw new PinFailure("pin_store");
  }
 }

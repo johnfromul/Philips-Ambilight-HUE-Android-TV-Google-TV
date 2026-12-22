@@ -1,6 +1,6 @@
 # Pair Ambilight Air on the TV
 
-In **1.15**, the app requires its Android Accessibility helper to enable **Open Ambilight Air settings** and assist with remote control in the Philips wizard. The local Air receiver, TV pairing by QR code and normal synchronization can run with the helper off. You can complete setup on the TV without root or a computer.
+In **1.15 and test51**, the app requires its Android Accessibility helper to enable **Open Ambilight Air settings** and assist with remote control in the Philips wizard. The local Air receiver, TV pairing by QR code and normal synchronization can run with the helper off. You can complete setup on the TV without root or a computer.
 
 ## Set up Air with the TV remote
 
