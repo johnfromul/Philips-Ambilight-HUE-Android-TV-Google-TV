@@ -40,6 +40,8 @@ Keep TV Ambilight on. Use one sync mode at a time. Direct Sync and native V2 on 
 
 ### Direct Sync
 
+**Ambilight Air setup in 1.15** — To use **Open Ambilight Air settings** in the app, temporarily enable the Android Accessibility helper and wait for the Air receiver to be ready. QR pairing, the receiver itself and normal sync work with the helper off. See [Air setup and the alternative using ADB](docs/AIR-SETUP.md).
+
 - Pair the Bridge over HTTPS, pair the app with your TV and select your lights in a Hue Entertainment area. Check the behaviour after sync in the Hue mobile app.
 - Use [Ambilight Air](docs/AIR-SETUP.md) for effects supplied by the TV. With JointSpace, try **Automatic** first. **Measured** follows the picture. **Processed** may follow the TV’s Ambilight style or return black, depending on firmware.
 - Assign positions, identify lights and adjust brightness and smoothing. Hold **OK** on controls marked ⓘ for help. Stop syncing before changing Bridges, lights or colour sources.

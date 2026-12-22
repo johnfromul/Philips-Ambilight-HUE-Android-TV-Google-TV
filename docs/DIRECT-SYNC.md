@@ -16,9 +16,7 @@ Direct Sync infers that Ambilight Air is enabled when the running session uses A
 
 > **Warning about live TV channel scrolling**
 >
-> With the app's Accessibility helper enabled, the Philips channel list can scroll by itself during live DVB-S2 viewing on the tested OLED909. The 1.14y test build can enable Air for Direct Sync with the helper off. The public 1.14z preview also pairs with the TV using a QR code without Accessibility. The channel list behaved normally with the helper off. If you enable the optional remote-control assistance in the Philips Air wizard, turn it off after setup.
-
-The 1.14z preview supports Air setup and normal synchronization with the helper off.
+> On the OLED909, the Philips channel list sometimes scrolled by itself during live DVB-S2 viewing with the Accessibility helper enabled. The issue stopped when the helper was turned off. In 1.15, enable it for **Open Ambilight Air settings** in the app and check that it is off after the wizard. QR pairing and normal Air sync work with it off. See [Air setup](AIR-SETUP.md).
 
 ## Ambilight Air in 1.15
 

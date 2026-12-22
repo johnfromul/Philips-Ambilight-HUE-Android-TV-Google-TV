@@ -56,7 +56,7 @@ Direct Sync opens first. Stop one mode before starting the other. The app checks
 
 ### Pairing, settings and navigation
 
-- Pair the app with the TV through the Philips QR screen and Android capture confirmation. Improved handling of translated pairing prompts. Normal Air setup and use can work with Accessibility switched off. If you use optional remote assistance in the Philips Air wizard, turn it off afterwards if live TV channels scroll unexpectedly.
+- Pair the app with the TV through the Philips QR screen and Android capture confirmation. This version improves handling of translated pairing prompts. QR pairing and normal Air sync work with Accessibility off. The in-app **Open Ambilight Air settings** button requires the helper during [Air setup](AIR-SETUP.md). Check that it is off afterwards.
 - Back up, restore or clear app settings from Advanced settings. Recovery checks protect interrupted operations. Keep backup files private because they contain pairing information. Air configuration can be reset separately in Philips settings.
 - Clearer first-run prompts, status colours, dropdown arrows, long-OK help, slider spacing and remote focus. Back returns to the parent menu with the previous selection highlighted. The Android TV 8 launcher banner has also been updated.
 - The main screen shows the TV model, firmware, network address, setup progress and app version. Choose the system language or Czech, English, German, French, Spanish or Polish. Polish joins the original five languages. German translations include revised Bridge, restart, scene and status messages.
