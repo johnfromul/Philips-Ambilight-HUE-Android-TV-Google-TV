@@ -7,18 +7,26 @@ final class PositionPicker {
  interface Selected{void accept(int angle);}
  static final float[][] POINTS={{.32f,.83f},{.22f,.62f},{.22f,.38f},{.32f,.17f},{.50f,.08f},{.68f,.17f},{.78f,.38f},{.78f,.62f},{.68f,.83f},{.50f,.92f}};
  static void show(Activity activity,String name,int angle,int mask,Selected selected){
+  show(activity,name,angle,new JointSpace.Positions(mask,false),selected);
+ }
+ static void show(Activity activity,String name,int angle,JointSpace.Positions positions,Selected selected){
   Dialog dialog=new Dialog(activity);LinearLayout panel=new MenuLayout(activity);panel.setOrientation(1);panel.setPadding(32,20,32,20);panel.setBackgroundColor(Color.rgb(25,38,65));
   TextView title=new TextView(activity);title.setText(name);title.setTextSize(24);title.setTextColor(Color.WHITE);panel.addView(title);
   TextView hint=new TextView(activity);hint.setText(SetupStrings.get(activity,"position_hint"));hint.setTextColor(Color.LTGRAY);hint.setTextSize(17);panel.addView(hint);
+  if(positions.virtualBottom)hint.append("\n"+SetupStrings.get(activity,"virtual_bottom_hint"));
   TextView label=new TextView(activity);label.setTextSize(23);label.setTextColor(Color.WHITE);label.setGravity(Gravity.CENTER);
-  ZoneView zones=new ZoneView(activity,angle,label,mask);panel.addView(zones,new LinearLayout.LayoutParams(-1,(int)(activity.getResources().getDisplayMetrics().heightPixels*.50)));panel.addView(label);
+  ZoneView zones=new ZoneView(activity,angle,label,positions);panel.addView(zones,new LinearLayout.LayoutParams(-1,(int)(activity.getResources().getDisplayMetrics().heightPixels*.50)));panel.addView(label);
   Runnable save=()->{selected.accept(zones.current+1);dialog.dismiss();};zones.confirm=save;dialog.setContentView(panel);dialog.show();dialog.getWindow().setLayout((int)(activity.getResources().getDisplayMetrics().widthPixels*.85),-2);zones.requestFocus();
  }
  static final class ZoneView extends View {
   int current;final Paint paint=new Paint(3);final TextView label;final String[] names;Runnable confirm;
-  final int mask;
-  boolean enabled(int i){return (mask&(1<<i))!=0;}
-  ZoneView(Context c,int angle,TextView l,int mask){super(c);this.mask=mask;current=Math.max(0,Math.min(9,angle-1));if(!enabled(current))current=Integer.numberOfTrailingZeros(mask);label=l;names=SetupStrings.positions(c);setFocusable(true);setFocusableInTouchMode(true);update();}
+  final JointSpace.Positions positions;
+  boolean enabled(int i){return positions.allows(i);}
+  ZoneView(Context c,int angle,TextView l,JointSpace.Positions positions){
+   super(c);this.positions=positions;current=Math.max(0,Math.min(9,angle-1));
+   if(!enabled(current))current=Integer.numberOfTrailingZeros(positions.mask);
+   label=l;names=SetupStrings.positions(c,positions.virtualBottom);setFocusable(true);setFocusableInTouchMode(true);update();
+  }
   void update(){label.setText(names[current]);setContentDescription(names[current]);invalidate();}
   protected void onDraw(Canvas canvas){super.onDraw(canvas);float w=getWidth(),h=getHeight();float r=Math.min(w*.027f,h*.05f);
    paint.setColor(Color.rgb(12,23,37));paint.setStyle(Paint.Style.FILL);canvas.drawRoundRect(w*.35f,h*.34f,w*.65f,h*.67f,12,12,paint);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(3);paint.setColor(Color.rgb(143,159,178));canvas.drawRoundRect(w*.35f,h*.34f,w*.65f,h*.67f,12,12,paint);paint.setStyle(Paint.Style.FILL);paint.setColor(Color.WHITE);paint.setTextAlign(Paint.Align.CENTER);paint.setTextSize(h*.085f);canvas.drawText("TV",w*.5f,h*.54f,paint);

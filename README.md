@@ -26,12 +26,18 @@ From 1.15 or test41–test51, open **Advanced settings → Check for updates**, 
 | Philips TV | Platform | Working configuration | Confirmation |
 | --- | --- | --- | --- |
 | 55POS901F/12 | QM161E | Direct Sync via JointSpace | ✅ Project testing |
+| 65PUS7303/12 | TPM171E | Direct Sync with Bridge Pro via JointSpace | ✅ Community report · test52 |
+| 55OLED854/12 | TPM191E | Direct Sync with Bridge Pro via JointSpace Measured | ✅ Community report · test52 |
 | OLED806 | TPM211EA | Direct Sync with Bridge Pro and JointSpace set to Automatic | ✅ Community report |
 | 55OLED808/12 | TPM231WW | Direct Sync and native mode with Bridge V2 | ✅ Project testing |
 | 65OLED809 | TPM231WW | Native mode with a standard Hue Bridge and 10 lights | ✅ Community report |
 | 65OLED909/12 | TPM231WW | Direct Sync with Bridge V2 or Pro and native mode with V2 | ✅ Project testing |
 
 These results cover the specific setups tested during 1.15 development or reported by users. See [firmware details and community reports](docs/COMPATIBILITY.md#community-reports).
+
+### Virtual bottom position · test54 preview
+
+For a light centred below a three-sided TV, use **Direct Sync → Light settings → Position → B – Virtual** with JointSpace. The app averages the two lowest side colours. Four-sided TVs continue to use their bottom LEDs. See [position setup and limitations](docs/DIRECT-SYNC.md#virtual-bottom-position-in-test54).
 
 ### Philips Wireless Home Speakers · test54 preview
 

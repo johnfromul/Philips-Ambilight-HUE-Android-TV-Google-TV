@@ -998,9 +998,9 @@ public final class RootAreasActivity extends Activity {
       JSONArray remembered=editor==null?null:editor.optJSONArray(Integer.toString(id));
       if(remembered!=null){angle=Math.max(1,Math.min(10,remembered.optInt(0,angle)));levelValue=Math.max(1,Math.min(10,remembered.optInt(1,levelValue)));}
       final int positionIndex=positions.size();positions.add(angle);
-      Button position=new Button(this);position.setAllCaps(false);position.setText(SetupStrings.get(this,"position")+": "+SetupStrings.positions(this)[angle-1]);MenuStyle.apply(position);
+      Button position=new Button(this);position.setAllCaps(false);MenuStyle.apply(position);
       positionButtons.add(position);
-      position.setOnClickListener(v->PositionPicker.show(this,name,positions.get(positionIndex),JointSpace.positions(this),value->{positions.set(positionIndex,value);refreshPositions();}));
+      position.setOnClickListener(v->PositionPicker.show(this,name,positions.get(positionIndex),JointSpace.directPositions(this),value->{positions.set(positionIndex,value);refreshPositions();}));
       choice.setOnCheckedChangeListener((v,selected)->refreshPositions());
       MenuStyle.addLampPosition(row,position);
       Spinner level=new Spinner(this);MenuStyle.apply(level);level.setContentDescription(SetupStrings.get(this,"brightness"));level.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,brightnessLabels()));level.setSelection(Math.max(0,Math.min(9,levelValue-1)));row.addView(level,new LinearLayout.LayoutParams(0,100,2));
@@ -1110,10 +1110,12 @@ public final class RootAreasActivity extends Activity {
   });
  }
  private boolean refreshPositions(){
-  int mask=JointSpace.positions(this);boolean valid=true;
+  JointSpace.Positions available=JointSpace.directPositions(this);
+  String[] names=SetupStrings.positions(this,available.virtualBottom);
+  boolean valid=true;
   for(int i=0;i<positionButtons.size();i++){
-   int pos=positions.get(i)-1;boolean bad=lightChoices.get(i).isChecked()&&(mask&(1<<pos))==0;
-   positionButtons.get(i).setText((bad?"⚠ ":"")+SetupStrings.get(this,"position")+": "+SetupStrings.positions(this)[pos]);
+   int pos=positions.get(i)-1;boolean bad=lightChoices.get(i).isChecked()&&!available.allows(pos);
+   positionButtons.get(i).setText((bad?"⚠ ":"")+SetupStrings.get(this,"position")+": "+names[pos]);
    if(bad)valid=false;
   }
   String warning=SetupStrings.get(this,"no_side");
@@ -1213,8 +1215,8 @@ public final class RootAreasActivity extends Activity {
    String area=saved.loadArea();
    List<RootSyncCore.Lamp> lamps=saved.loadConfiguration(area);
    if(lamps.isEmpty()){showMissingDirectConfiguration();return;}
-   int mask=JointSpace.positions(this);
-   for(RootSyncCore.Lamp lamp:lamps)if((mask&(1<<lamp.angle))==0){
+   JointSpace.Positions available=JointSpace.directPositions(this);
+   for(RootSyncCore.Lamp lamp:lamps)if(!available.allows(lamp.angle)){
     status.setText(SetupStrings.get(this,"no_side"));lightsEntry=start;showLights(true);refreshPositions();return;
    }
    Diagnostics.event("direct","direct.start.saved_configuration","bridge="+bridge+" area="+area);

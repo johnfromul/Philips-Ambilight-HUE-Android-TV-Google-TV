@@ -8,6 +8,14 @@ Direct Sync sends colours to a Hue Entertainment area. In 1.15, test51 and test5
 - Direct Sync remembers a running session across standby and full reboot. Choosing **Stop** clears that request. See the [OLED909 tests and prerequisites](RELEASE-1.15-test2.md#automatic-resume).
 - For unexpected stops in test51 and test52, [export a diagnostic ZIP](DIAGNOSTICS.md#export-a-zip-on-the-tv) after the issue. For longer tests, see [USB diagnostics](DIAGNOSTICS.md#long-running-direct-sync-log-to-usb).
 
+## Virtual bottom position in test54
+
+For a Hue light such as a horizontal Play bar centred below the TV, stop Direct Sync and open **Light settings**. Load the Entertainment area and open the light’s position. On a three-sided TV using JointSpace, move down from **L1** or **R1** to **B – Virtual**, press **OK**, save the selection and restart Direct Sync. Each area keeps its own assignments.
+
+The TV supplies colours for the left, top and right edges. The app averages the lowest left and right colours (L1 and R1) equally on each frame. This estimates the colour below the TV. A bright object in the bottom centre alone may have no effect. Automatic, Measured and Processed support this option. Ambilight Air and the native Philips Hue service retain their existing positions.
+
+On a four-sided TV **B** follows the middle of the physical bottom edge, including black frames. The app checks the layout at startup. When B is assigned, the diagnostic event `direct.bottom` records `source=virtual` or `source=physical`. A three-sided TV continues to report its original physical mask of 511.
+
 ## Unreachable lights in test51 and test52
 
 If a lamp is still unreachable on the second check, try again after restoring power, cancel or continue with the reachable lamps. Continuing can create a matching Entertainment area. Your saved lamp selection stays intact.

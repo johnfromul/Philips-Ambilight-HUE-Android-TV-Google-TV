@@ -231,7 +231,13 @@ final class SetupStrings {
   TEXT.put("native_wizard",new String[]{"Původní průvodce Philips","Original Philips wizard","Originaler Philips-Assistent","Assistant Philips d’origine","Asistente original de Philips","Oryginalny kreator Philips"});
   TEXT.put("select",new String[]{"Vyberte až 10 světel a nastavte jejich polohu a jas. Uložení předá nastavení Philips službě a zapne synchronizaci. Ambilight TV musí být zapnutý.","Select up to 10 lights and set their position and brightness. Saving sends the configuration to the Philips service and starts synchronization. The TV’s Ambilight must be on.","Bis zu 10 Hue-Lampen wählen und Position sowie Helligkeit einstellen. \"Speichern – Koppeln – Synchronisieren\" übergibt die Einrichtung an den Philips-Dienst und startet die Synchronisierung. TV-Ambilight muss eingeschaltet sein.","Sélectionnez jusqu’à 10 lumières et réglez leur position et luminosité. Enregistrer transmet la configuration au service Philips et lance la synchronisation. Activez l’Ambilight du téléviseur.","Seleccione hasta 10 luces y ajuste su posición y brillo. Guardar transfiere la configuración al servicio Philips e inicia la sincronización. El Ambilight del TV debe estar encendido.","Wybierz do 10 świateł i ustaw ich położenie oraz jasność. Zapis przekaże konfigurację usłudze Philips i uruchomi synchronizację. Ambilight TV musi być włączony."});
   TEXT.put("position",new String[]{"Poloha","Position","Position","Position","Posición","Położenie"});
-  TEXT.put("position_hint",new String[]{"Pohled zepředu na TV. Šipkami vyberte místo žárovky; OK potvrdí, Zpět zruší.","Facing the TV. Use the arrows to choose the light’s position; OK confirms, Back cancels.","Direkte Sicht auf den TV von vorn. Mit Pfeilen die Lampenposition wählen; OK bestätigt, Zurück bricht ab.","Face au téléviseur. Choisissez la position avec les flèches ; OK confirme, Retour annule.","Mirando el TV de frente. Elija la posición con las flechas; OK confirma, Atrás cancela.","Widok telewizora z przodu. Strzałkami wybierz położenie światła; OK zatwierdza, Wstecz anuluje."});
+  TEXT.put("position_hint",new String[]{
+   "Pohled zepředu. Šipkami zvolte polohu. OK potvrdí výběr, Zpět ho zruší.",
+   "Front view. Choose a position with the arrows. OK confirms, Back cancels.",
+   "Vorderansicht. Mit den Pfeiltasten wählen. OK bestätigt, Zurück bricht ab.",
+   "Vue de face. Choisissez avec les flèches. OK confirme, Retour annule.",
+   "Vista frontal. Elige la posición con las flechas. OK confirma, Atrás cancela.",
+   "Widok z przodu. Wybierz pozycję strzałkami. OK zatwierdza, Wstecz anuluje."});
   TEXT.put("brightness",new String[]{"Jas (1–10)","Brightness (1–10)","Helligkeit (1–10)","Luminosité (1–10)","Brillo (1–10)","Jasność (1–10)"});
   TEXT.put("save",new String[]{"Uložit – spárovat – synchronizovat","Save – pair – synchronize","Speichern – Koppeln – Synchronisieren","Enregistrer – associer – synchroniser","Guardar – vincular – sincronizar","Zapisz – sparuj – synchronizuj"});
   TEXT.put("saved",new String[]{"Konfigurace je uložená. Nativní služba byla spuštěna a přepínač synchronizace je zapnutý. Ověřte reakci světel.","Configuration saved. The native service was started and the synchronization switch is on. Check the lights’ response.","Konfiguration gespeichert. Der native Hue-Dienst wurde gestartet und die Synchronisierung ist eingeschaltet. Prüfen Sie die Hue-Lampen.","Configuration enregistrée. Le service natif a démarré et la synchronisation est activée. Vérifiez les lumières.","Configuración guardada. El servicio nativo se inició y la sincronización está activada. Compruebe las luces.","Konfiguracja została zapisana. Usługa natywna została uruchomiona, a przełącznik synchronizacji jest włączony. Sprawdź reakcję świateł."});
@@ -249,6 +255,19 @@ final class SetupStrings {
   TEXT.put("failed_restored",new String[]{"Uložení selhalo; původní konfigurace byla obnovena. Diagnostika: ","Saving failed; the previous configuration was restored. Diagnostics: ","Speichern fehlgeschlagen; vorherige Konfiguration wiederhergestellt. Diagnose: ","Échec de l’enregistrement ; configuration précédente restaurée. Diagnostic : ","Error al guardar; se restauró la configuración anterior. Diagnóstico: ","Zapis nie powiódł się; przywrócono poprzednią konfigurację. Diagnostyka: "});
   TEXT.put("choose",new String[]{"Vyberte alespoň jednu žárovku.","Select at least one light.","Wählen Sie mindestens eine Hue-Lampe.","Sélectionnez au moins une lumière.","Seleccione al menos una luz.","Wybierz co najmniej jedną żarówkę."});
   TEXT.put("found",new String[]{"Můstek nalezen. Ověřte jeho IP a zvolte Spárovat nebo Načíst.","Bridge found. Check its IP and choose Pair or Load.","Hue-Bridge gefunden. IP-Adresse prüfen und Koppeln oder Laden wählen.","Pont trouvé. Vérifiez son IP puis choisissez Associer ou Charger.","Puente encontrado. Compruebe su IP y elija Vincular o Cargar.","Znaleziono mostek. Sprawdź jego IP i wybierz Paruj lub Wczytaj."});
+  TEXT.put("virtual_bottom",new String[]{"B – virtuální","B – Virtual","B – virtuell","B – virtuel","B – virtual","B – wirtualny"});
+  TEXT.put("virtual_bottom_hint",new String[]{
+   "Virtuální pozice B pod TV používá průměr barev L1 a R1.",
+   "Virtual position B below the TV averages the colours of L1 and R1.",
+   "Die virtuelle Position B mischt die Farben von L1 und R1 zu je 50 %.",
+   "La position virtuelle B utilise la moyenne des couleurs de L1 et R1.",
+   "La posición virtual B usa el promedio de los colores de L1 y R1.",
+   "Wirtualna pozycja B łączy kolory L1 i R1 w równych proporcjach."});
+ }
+ static String[] positions(Context c,boolean virtualBottom){
+  String[] names=positions(c);
+  if(virtualBottom)names[9]=get(c,"virtual_bottom");
+  return names;
  }
  static String discoveryMessage(Context c){
   return get(c,"native_discovery")+"\n\n"+get(c,"native_v2_help");

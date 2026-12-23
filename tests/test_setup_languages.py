@@ -46,6 +46,11 @@ public class LanguageHarness {
    if(guide.contains("\\\\n")||!guide.contains("\\n\\n"))throw new AssertionError(language+" line breaks");
    if(SetupStrings.get(c,"native_dynamic").equals(DirectText.get(c,"dynamic_scene")))throw new AssertionError("Wrong mode");
    if(SetupStrings.positions(c).length!=10)throw new AssertionError("native angle count");
+   String[] names=SetupStrings.positions(c,true),normal=SetupStrings.positions(c,false);
+   for(int i=0;i<9;i++)if(!normal[i].equals(names[i]))throw new AssertionError("changed physical position");
+   String hint=SetupStrings.get(c,"virtual_bottom_hint");
+   if(!names[9].startsWith("B – ")||normal[9].equals(names[9])||!hint.contains("L1")||!hint.contains("R1"))
+    throw new AssertionError(language+" virtual position");
   }
   java.util.Locale.setDefault(java.util.Locale.GERMAN);
   if(!SetupStrings.get(c,"native_v2_title").endsWith("im selben Netzwerk")

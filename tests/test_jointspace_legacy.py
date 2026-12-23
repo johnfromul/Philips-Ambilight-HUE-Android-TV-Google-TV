@@ -6,25 +6,99 @@ ROOT = Path(__file__).resolve().parents[1]
 class LegacySources(unittest.TestCase):
     def test_auto_manual_and_invalid_frames(self):
         stubs = {
-            'android/content/Context.java': 'package android.content; public class Context {public SharedPreferences getSharedPreferences(String n,int m){return null;}}',
-            'android/content/SharedPreferences.java': 'package android.content; public interface SharedPreferences {boolean getBoolean(String n,boolean b); String getString(String n,String d); SharedPreferences edit(); SharedPreferences putString(String n,String v); void apply();}',
+            'android/content/Context.java': '''package android.content;
+public class Context {
+ private final java.util.Map<String,SharedPreferences> prefs=new java.util.HashMap<>();
+ public SharedPreferences getSharedPreferences(String n,int m){return prefs.computeIfAbsent(n,k->new SharedPreferences());}
+ public Context getApplicationContext(){return this;}
+}''',
+            'android/content/SharedPreferences.java': '''package android.content;
+public class SharedPreferences extends java.util.HashMap<String,String>{
+ public boolean getBoolean(String n,boolean b){return b;}
+ public int getInt(String n,int d){return "color_mode".equals(n)?0:d;}
+ public String getString(String n,String d){return getOrDefault(n,d);}
+ public SharedPreferences edit(){return this;}
+ public SharedPreferences putString(String n,String v){put(n,v);return this;}
+ public void apply(){}
+}''',
             'android/os/Build.java': 'package android.os; public class Build {public static class VERSION {public static int SDK_INT=26;}}',
-            'org/json/JSONObject.java': 'package org.json; public class JSONObject extends java.util.HashMap<String,Integer>{public boolean has(String k){return containsKey(k);} public int getInt(String k){return get(k);}public JSONObject getJSONObject(String k){return this;}}',
+            'org/json/JSONObject.java': '''package org.json;
+public class JSONObject extends java.util.HashMap<String,Object>{
+ public boolean has(String k){return containsKey(k);}
+ public int getInt(String k){return (Integer)get(k);}
+ public int length(){return size();}
+ public JSONObject getJSONObject(String k){return (JSONObject)get(k);}
+}''',
             'Harness.java': '''package local.tv.hue;
 import android.content.Context;
 import org.json.JSONObject;
 class MainMenuFooter {static boolean legacy; static boolean qm161(){return legacy;}}
-class AirCapability {static boolean available(Context c){return false;}}
+class AirCapability {static boolean air; static boolean available(Context c){return air;}}
 class QrPairingActivity {static boolean hasQr(Context c){return false;}}
-class Diagnostics {static void error(String a,String b,Exception e){} static void event(String a,String b,String c){}}
-class DirectTvApiSource {static int[][][] zones(JSONObject o,int[] sizes){return null;}}
+class Diagnostics {
+ static String bottom;
+ static String id(){return "test";}
+ static void error(String a,String b,Exception e){}
+ static void event(String a,String b,String c){if(b.equals("direct.bottom"))bottom=c;}
+}
+class DirectSmoothing {static DirectColorSmoother create(Context c){return new DirectColorSmoother(0);}}
 class TvApiClient {
- TvApiClient(Context c){} String getPower(){return "Off";} String getAmbilightPower(){return "On";} void limitOperationTime(long t){} void openMeasuredStream(){} void closeMeasuredStream(){}
- JSONObject getAmbilightTopology(){return null;} JSONObject readFrame(boolean p){return null;}
+ static JSONObject topology,frame;
+ static boolean processed;
+ TvApiClient(Context c){} String getPower()throws java.io.IOException{return "Off";} String getAmbilightPower(){return "On";} void limitOperationTime(long t){} void openMeasuredStream(){} void closeMeasuredStream(){}
+ JSONObject getAmbilightTopology(){return topology;}
+ JSONObject readFrame(boolean p)throws java.io.IOException{processed=p;return frame;}
 }
 public class Harness {
  static void check(boolean b){if(!b)throw new AssertionError();}
+ static JSONObject edge(int n,int index,int r,int g,int b){
+  JSONObject edge=new JSONObject();
+  for(int i=0;i<n;i++){
+   JSONObject pixel=new JSONObject();
+   pixel.put("r",i==index?r:0);pixel.put("g",i==index?g:255);pixel.put("b",i==index?b:0);
+   edge.put(""+i,pixel);
+  }
+  return edge;
+ }
+ static void testBottom(int n,String mode)throws Exception{
+  Context c=new Context();
+  check(!JointSpace.directPositions(c).virtualBottom);
+  c.getSharedPreferences("direct_tuning",0).putString("pixels",mode);
+  JSONObject t=TvApiClient.topology=new JSONObject(),layer=new JSONObject();
+  t.put("left",n);t.put("top",2*n+1);t.put("right",n);
+  if(n==4)t.put("bottom",0); // Some firmware omits the key entirely.
+  TvApiClient.frame=new JSONObject();TvApiClient.frame.put("layer1",layer);
+  layer.put("left",edge(n,0,255,0,0));layer.put("top",edge(2*n+1,-1,0,0,0));
+  layer.put("right",edge(n,n-1,0,0,255));
+  JointSpace.refreshSides(c);
+  check(JointSpace.positions(c)==511);
+  check(JointSpace.directPositions(c).virtualBottom&&JointSpace.directPositions(c).allows(9));
+  check(!new JointSpace.Positions(511,false).allows(9));
+  AirCapability.air=true;check(!JointSpace.directPositions(c).allows(9));AirCapability.air=false;
+  DirectTvApiSource source=new DirectTvApiSource(c);
+  java.util.List<RootSyncCore.Lamp> lamps=java.util.Collections.singletonList(new RootSyncCore.Lamp(1,9,1,6));
+  String marker=source.capture();
+  source.start(lamps);
+  check(java.util.Arrays.equals(source.read()[0],new int[]{32768,0,32768}));
+  check(TvApiClient.processed==mode.equals("processed")&&Diagnostics.bottom.contains("virtual"));
+  check(JointSpace.positions(c)==511);
+  layer.put("left",edge(n,0,0,0,0));layer.put("right",edge(n,n-1,0,0,0));
+  check(java.util.Arrays.equals(source.read()[0],new int[]{0,0,0}));
+  source.restore(marker);
+  // A fresh start must respect a real bottom even if the cached topology lacked one.
+  t.put("bottom",1);layer.put("bottom",edge(1,0,9,13,16));source.start(lamps);
+  check(!JointSpace.directPositions(c).virtualBottom&&JointSpace.positions(c)==1023);
+  check(java.util.Arrays.equals(source.read()[0],new int[]{9*257,13*257,16*257}));
+  check(Diagnostics.bottom.contains("physical"));
+  layer.put("bottom",new JSONObject());
+  try{source.read();throw new AssertionError("missing physical pixels");}catch(java.io.IOException expected){}
+  source.restore(marker);
+  t.put("top",0);t.put("bottom",0);
+  try{source.start(lamps);throw new AssertionError("incomplete topology");}catch(java.io.IOException expected){}
+  check(!JointSpace.directPositions(c).allows(9));source.restore(marker);
+ }
  public static void main(String[] args)throws Exception{
+  for(int n:new int[]{3,4})for(String mode:new String[]{"auto","measured","processed"})testBottom(n,mode);
   JointSpace.Sample m=new JointSpace.Sample(),p=new JointSpace.Sample();
   check(JointSpace.choose("auto",m,p)==null);
   p.frames=4;check("processed".equals(JointSpace.choose("auto",m,p)));
@@ -67,5 +141,8 @@ public class Harness {
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(text)
-            subprocess.run(['javac','-d',folder,ROOT/'src/local/tv/hue/JointSpace.java',*root.rglob('*.java')],check=True)
+            code=ROOT/'src/local/tv/hue'
+            names=('JointSpace','DirectTvApiSource','RootSyncCore','DirectZoneMapper',
+                   'DirectColorSmoother','DirectColorCorrection','DirectBorderCompensator')
+            subprocess.run(['javac','-d',folder,*[code/(name+'.java') for name in names],*root.rglob('*.java')],check=True)
             subprocess.run(['java','-cp',folder,'local.tv.hue.Harness'],check=True)

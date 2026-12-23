@@ -48,7 +48,13 @@ final class DirectTvApiSource implements RootSyncCore.Source {
    sizes=JointSpace.topology(topology);
    JointSpace.rememberSides(context,sizes);
    processed="processed".equals(JointSpace.resolved(context));
-   for(RootSyncCore.Lamp l:lamps){int side=l.angle<=3?0:l.angle==4?1:l.angle<=8?2:3;if(sizes[side]==0)throw new IOException("Selected TV side has no Ambilight zones");}
+   JointSpace.Positions positions=new JointSpace.Positions(JointSpace.positionMask(sizes),true);
+   boolean usesBottom=false;
+   for(RootSyncCore.Lamp l:lamps){
+    if(!positions.allows(l.angle))throw new IOException("Selected TV side has no Ambilight zones");
+    if(l.angle==9)usesBottom=true;
+   }
+   if(usesBottom)Diagnostics.event(diagnosticId,"direct.bottom",positions.virtualBottom?"source=virtual average=L1,R1":"source=physical");
    client.openMeasuredStream();
    read(); // Reject malformed data before starting Entertainment.
   }catch(java.net.SocketException|java.net.SocketTimeoutException|java.io.EOFException e){

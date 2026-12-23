@@ -16,8 +16,12 @@ Use Direct Sync with HTTPS for Bridge Pro on a stock TV. Native Pro requires con
 
 | Philips TV | Firmware | Confirmed Hue light sync |
 | --- | --- | --- |
+| 65PUS7303/12 | TPM171E_R.107.001.143.000 | Android 8, test52, Bridge Pro (BSB003) and JointSpace. Direct Sync started with three separate areas containing three Play bars, one Infuse and two Hue E27 colour lamps respectively. |
+| 55OLED854/12 | TPM191E_R.211.000.103.000 | Android 12, test52, Bridge Pro (BSB003) and JointSpace Measured. Direct Sync continued with four available lamps after one of the five was reported offline. |
 | OLED806 | TPM211EA_R101.001.005.115 | [Manuel][806] confirmed Direct Sync with Bridge Pro using [JointSpace Automatic][806-settings]. His V2 ran separately through Home Assistant. |
 | 65OLED809 | TPM231WW, exact build not reported | [Tomasz][809] confirmed native mode with 10 lights on a standard white Hue Bridge. He did not specify the exact Bridge model. |
+
+The 65PUS7303/12 and 55OLED854/12 reported 4/9/4/0 and 3/7/3/0 zones respectively (left/top/right/bottom). These test52 reports predate the [virtual bottom position in test54](DIRECT-SYNC.md#virtual-bottom-position-in-test54). The OLED854 also reported three failed previews for an off lamp at 0% brightness. The fix introduced in test53 is included in test54. Both changes still need confirmation on the affected TVs.
 
 ### OLED810 with Hue lights
 

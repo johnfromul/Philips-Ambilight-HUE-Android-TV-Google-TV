@@ -10,7 +10,7 @@ final class DirectZoneMapper {
  static int[] map(int angle,int[][] left,int[][] top,int[][] right,int[][] bottom,boolean blend){
   if(angle<0||angle>9)throw new IllegalArgumentException("Unknown position");
   if(angle==4)return blend?average(top):sample(top,0.5);
-  if(angle==9)return sample(bottom,0.5);
+  if(angle==9)return bottom!=null&&bottom.length==0?virtualBottom(left,top,right):sample(bottom,0.5);
   boolean isLeft=angle<=3;
   int[][] side=isLeft?left:right;
   double at=isLeft?angle/3.0:(angle-5)/3.0;
@@ -22,6 +22,14 @@ final class DirectZoneMapper {
   if(topWeight==0)return local;
   int[] upper=upperEdge(top,isLeft),result=new int[3];
   for(int c=0;c<3;c++)result[c]=(int)Math.round(local[c]*(1-topWeight)+upper[c]*topWeight);
+  return result;
+ }
+ // Only an absent edge qualifies. A real bottom edge can legitimately be black.
+ private static int[] virtualBottom(int[][] left,int[][] top,int[][] right){
+  validate(left);validate(top);validate(right);
+  int[] l1=left[0],r1=right[right.length-1],result=new int[3];
+  // Average in 16-bit space to retain half steps between 8-bit TV values.
+  for(int c=0;c<3;c++)result[c]=(int)Math.round((l1[c]+r1[c])*257.0/2);
   return result;
  }
  private static void validate(int[][] side){

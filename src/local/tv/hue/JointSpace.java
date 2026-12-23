@@ -30,6 +30,20 @@ final class JointSpace {
  static int positionMask(int[] sizes){
   return (sizes[0]>0?15:0)|(sizes[1]>0?16:0)|(sizes[2]>0?480:0)|(sizes[3]>0?512:0);
  }
+ // Keep the stored mask physical. Only Direct Sync using TV pixels can synthesize B.
+ static final class Positions {
+  private static final int BOTTOM=1<<9, THREE_SIDED=BOTTOM-1;
+  final int mask;
+  final boolean virtualBottom;
+  Positions(int physicalMask,boolean allowVirtualBottom){
+   virtualBottom=allowVirtualBottom&&physicalMask==THREE_SIDED;
+   mask=virtualBottom?physicalMask|BOTTOM:physicalMask;
+  }
+  boolean allows(int angle){return angle>=0&&angle<10&&(mask&(1<<angle))!=0;}
+ }
+ static Positions directPositions(Context c){
+  return new Positions(positions(c),!useAir(c));
+ }
  static int positions(Context c){
   String saved=c.getSharedPreferences("zone_probe",0).getString("side_mask","");
   try{

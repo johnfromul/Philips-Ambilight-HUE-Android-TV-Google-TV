@@ -18,7 +18,7 @@ final class HueV2RestorePlan {
    if("dynamic_palette".equals(dynamics))throw new DynamicScene();
    if(!reachable || gradient || !"no_effect".equals(effect) || !"none".equals(dynamics))
     throw new IllegalArgumentException("Unsupported or unreachable light state");
-   // BSB002 reports legacy bri=1 as 0.0% for both on and off lamps.
+   // BSB002 and Bridge Pro (BSB003) can report legacy bri=1 as 0.0%.
    // Preserve the reported value. Power is independent of brightness.
    if(!Double.isFinite(brightness) || brightness<0 || brightness>100)throw new IllegalArgumentException("Unrestorable brightness");
    if("xy".equals(mode)) {

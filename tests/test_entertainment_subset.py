@@ -167,6 +167,45 @@ class BridgeTransport {
   try{new HueEntertainmentApi.Availability(inventory,saved);throw new AssertionError();}catch(IOException expected){}
   for(int id:new int[]{4,5,6})inventory.getJSONObject(""+id).getJSONObject("state").put("reachable",true);
   check(new HueEntertainmentApi.Availability(inventory,saved).online.size()==3);
+  // Four of five reachable on a Bridge Pro. Keep the saved list intact for the next start.
+  for(int id:new int[]{7,8})inventory.put(""+id,new JSONObject().put("name","Lamp "+id)
+    .put("state",new JSONObject().put("on",false).put("reachable",id==8)));
+  saved=selected(4,5,6,7,8);
+  a=new HueEntertainmentApi.Availability(inventory,saved);
+  check(a.online.equals(Arrays.asList(saved.get(0),saved.get(1),saved.get(2),saved.get(4))));
+  check(a.offline.equals(Collections.singletonList(7))&&saved.size()==5);
+  inventory.getJSONObject("7").getJSONObject("state").put("reachable",true);
+  check(new HueEntertainmentApi.Availability(inventory,saved).online.equals(saved));
+  previewAtZero();
+ }
+ static void previewAtZero()throws Exception{
+  // A BSB003 reported bri=1 and 0.0% for the same off lamp in three failed previews.
+  JSONObject legacy=new JSONObject().put("reachable",true).put("on",false).put("bri",1)
+       .put("effect","none").put("colormode","xy").put("xy",new JSONArray().put(.32).put(.34));
+  JSONObject resource=new JSONObject().put("id",PARENT).put("id_v1","/lights/26")
+       .put("on",new JSONObject().put("on",false)).put("dimming",new JSONObject().put("brightness",0.0))
+       .put("color",new JSONObject().put("xy",new JSONObject().put("x",.32).put("y",.34)));
+  HueLightRestorer restorer=new HueLightRestorer(new HueLightRestorer.Api(){
+   public JSONArray lights(){return new JSONArray().put(resource);}
+   public JSONObject legacy(int id)throws Exception{check(id==26);return new JSONObject().put("state",legacy);}
+   public JSONObject light(String uuid){check(uuid.equals(PARENT));return resource;}
+   public void update(String uuid,JSONObject change)throws Exception{
+    check(uuid.equals(PARENT)&&!change.getJSONObject("on").getBoolean("on"));
+    legacy.put("on",false);
+    for(String key:Arrays.asList("on","dimming","color"))if(change.has(key))resource.put(key,change.get(key));
+   }
+  });
+  for(int i=0;i<3;i++){
+   String snapshot=restorer.capture(26);
+   check(new JSONObject(snapshot).getDouble("brightness")==0.0);
+   legacy.put("on",true);resource.getJSONObject("on").put("on",true);
+   resource.getJSONObject("dimming").put("brightness",70);
+   resource.getJSONObject("color").getJSONObject("xy").put("x",.3127).put("y",.3290);
+   check(!restorer.matchesSnapshot(26,snapshot));
+   restorer.restore(26,snapshot);
+   check(!legacy.getBoolean("on")&&resource.getJSONObject("dimming").getDouble("brightness")==0.0);
+   check(restorer.matchesSnapshot(26,snapshot));
+  }
  }
 }
 '''
@@ -194,7 +233,8 @@ class EntertainmentSubsetTests(unittest.TestCase):
             harness.write_text(HARNESS)
             code = ROOT / 'src/local/tv/hue'
             names = ('EntertainmentAreaSelection', 'HueEntertainmentApi', 'EntertainmentLease',
-                     'EntertainmentMapping', 'RootSyncCore', 'HueStreamV2Frame')
+                     'EntertainmentMapping', 'RootSyncCore', 'HueStreamV2Frame',
+                     'HueLightRestorer', 'HueV2RestorePlan', 'BrightnessCheck')
             jar = str(platforms[-1])
             subprocess.run(['javac', '-cp', jar, '-d', tmp, *json_files, *[code / (n+'.java') for n in names], harness], check=True)
             subprocess.run(['java', '-cp', os.pathsep.join((tmp, jar)), 'local.tv.hue.BridgeTransport'], check=True)

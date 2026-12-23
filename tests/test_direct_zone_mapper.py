@@ -37,7 +37,30 @@ public class ZoneHarness {
   int[] upperLeft=DirectZoneMapper.map(3,red,split,blue,bottom);
   int[] upperRight=DirectZoneMapper.map(5,red,split,blue,bottom);
   if(upperLeft[0]<upperLeft[2]*3||upperRight[2]<upperRight[0]*3)throw new AssertionError("upper corners must remain distinct");
-  try{DirectZoneMapper.map(9,left,top,right,new int[0][]);throw new AssertionError("missing side");}catch(IllegalArgumentException expected){}
+  int[][] absent=new int[0][],black={{0,0,0}};
+  // 4+9+4 and 3+7+3 have opposite side order. Only L1 and R1 contribute to B.
+  for(int n:new int[]{4,3}){
+   int[][] a=new int[n][3],b=new int[n][3],t=new int[n*2+1][3];
+   a[0]=new int[]{255,0,0};b[n-1]=new int[]{0,0,255};
+   a[n-1]=b[0]=t[n]=new int[]{0,255,0};
+   for(boolean blend:new boolean[]{true,false}){
+    eq(DirectZoneMapper.map(9,a,t,b,absent,blend),32768,0,32768);
+    eq(DirectZoneMapper.map(9,a,t,b,black,blend),0,0,0);
+    eq(DirectZoneMapper.map(9,a,t,b,bottom,blend),110*257,0,0);
+    for(int i=0;i<9;i++)if(!Arrays.equals(DirectZoneMapper.map(i,a,t,b,absent,blend),
+        DirectZoneMapper.map(i,a,t,b,bottom,blend)))throw new AssertionError("changed zone "+i);
+   }
+   a[0]=b[n-1]=black[0];eq(DirectZoneMapper.map(9,a,t,b,absent),0,0,0);
+   a[0]=b[n-1]=new int[]{255,255,255};eq(DirectZoneMapper.map(9,a,t,b,absent),65535,65535,65535);
+  }
+  eq(DirectZoneMapper.map(9,uniform,uniform,uniform,absent),33*257,42*257,51*257);
+  for(int side=0;side<4;side++){
+   int[][][] frame={left,top,right,absent};
+   frame[side]=side==3?null:absent;
+   try{DirectZoneMapper.map(9,frame[0],frame[1],frame[2],frame[3]);throw new AssertionError("missing side "+side);}catch(IllegalArgumentException expected){}
+  }
+  try{DirectZoneMapper.map(9,left,top,new int[][]{{0,-1,0}},absent);throw new AssertionError("bad R1");}catch(IllegalArgumentException expected){}
+  try{DirectZoneMapper.map(9,left,top,right,new int[][]{{0,0}});throw new AssertionError("malformed B");}catch(IllegalArgumentException expected){}
   try{DirectZoneMapper.map(0,new int[][]{{256,0,0}},top,right,bottom);throw new AssertionError("bad data");}catch(IllegalArgumentException expected){}
   System.out.println("ok");
  }
