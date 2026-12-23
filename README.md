@@ -2,11 +2,13 @@
 
 Synchronise Hue colour lights with compatible Philips Android TV or Google TV models running Android 8 or later. Choose Ambilight Air or JointSpace for Direct Sync, or use the TV’s built-in Philips Hue service where available. Titan OS is unsupported.
 
-## Development preview · 1.15.1-test51
+## Development preview · 1.15.1-test51 · build 130
 
 [**Download test51**](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/download/v1.15.1-test51/Ambilight-Hue-1.15.1-test51.apk) · [Full release notes and test results](docs/RELEASE-1.15.1-test51.md) · [Install and pair](docs/INSTALL.md) · [Export diagnostics](docs/DIAGNOSTICS.md#export-a-zip-on-the-tv)
 
-Test51 addresses unexpected Air stops during dark scenes on build 3000669. It also improves Bridge discovery and area selection, lets you continue with reachable lights and adds PIN entry from an authorised computer. Use 1–10 standard Philips Hue colour lamps with one Entertainment channel per lamp. Gradient and third-party lights are outside this preview.
+**Already on test51?** This build replaces version code 129 under the same name. Stop sync and install the new APK manually over your existing app. The updater skips releases with the same version name.
+
+Build 130 keeps neutral whites and greys in JointSpace and reduces colour flashes near black in Direct Sync. Test51 also addresses unexpected Air stops during dark scenes on Philips firmware build 3000669. It also improves Bridge discovery and area selection, lets you continue with reachable lights and adds PIN entry from an authorised computer. Use 1–10 standard Philips Hue colour lamps with one Entertainment channel per lamp. Gradient and third-party lights are outside this preview.
 
 From 1.15 or test41–test50, open **Advanced settings → Check for updates**, enable **Include beta releases** and check again. For a manual update, stop sync and install the APK over the existing app. Confirm installation and reopen the app.
 

@@ -4,6 +4,8 @@ Use a compatible Philips Android TV or Google TV running Android 8 or later. Con
 
 ## Install or update
 
+**Replacing an earlier test51 installation.** Android version code 130 replaces code 129. The version name is unchanged, so you need to download the replacement APK manually and install it over the existing app. Keep your saved data. You can check the APK against [SHA256SUMS.txt](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/download/v1.15.1-test51/SHA256SUMS.txt).
+
 - **Preview** · [Download test51](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/download/v1.15.1-test51/Ambilight-Hue-1.15.1-test51.apk). From 1.15 or test41–test50, you can also open **Advanced settings → Check for updates**, enable **Include beta releases** and check again.
 - **Stable** · [Download the latest stable APK](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/latest/download/Ambilight-Hue-latest.apk). Leave beta releases off to stay on the stable channel.
 

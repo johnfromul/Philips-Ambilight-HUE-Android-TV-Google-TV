@@ -38,5 +38,5 @@ final class EntertainmentMapping {
   }
   return result;
  }
- private static int scale(int value,int brightness){return (value*brightness+5)/10;}
+ static int scale(int value,int brightness){return (value*brightness+5)/10;}
 }
