@@ -3,6 +3,8 @@ package local.tv.hue;
 /** Approximate external-lamp colors using the TV's measured perimeter zones. */
 final class DirectZoneMapper {
  private static final double UPPER_MIX=0.85;
+ // Keep a small, fixed share of the middle band as a boundary moves past L3/R3.
+ private static final double THREE_ZONE_MIDDLE_SHARE=1.0/16.0;
  private DirectZoneMapper(){}
  static int[] map(int angle,int[][] left,int[][] top,int[][] right,int[][] bottom){
   return map(angle,left,top,right,bottom,true);
@@ -14,7 +16,15 @@ final class DirectZoneMapper {
   boolean isLeft=angle<=3;
   int[][] side=isLeft?left:right;
   double at=isLeft?angle/3.0:(angle-5)/3.0;
-  int[] local=sample(side,at);
+  // Three measured bands must serve four lamp heights. The middle band straddles
+  // a horizontal split. Bias only L3/R3 toward their upper side band, keeping
+  // the lamp height used for the optional top-edge contribution unchanged.
+  double sideAt=at;
+  if(side!=null&&side.length==3&&(angle==2||angle==6)){
+   double offset=THREE_ZONE_MIDDLE_SHARE/2;
+   sideAt=isLeft?1-offset:offset;
+  }
+  int[] local=sample(side,sideAt);
   if(!blend||top==null||top.length==0)return local;
   // Left samples run bottom-to-top; right samples run top-to-bottom.
   double nearTop=isLeft?at:1-at;

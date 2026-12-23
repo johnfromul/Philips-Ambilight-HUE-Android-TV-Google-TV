@@ -27,6 +27,34 @@ public class ZoneHarness {
   // Upper lamps on both sides stay symmetric, and legacy and no-top fallbacks remain available.
   eq(DirectZoneMapper.map(3,blue,new int[0][],blue,bottom),0,0,51400);
   eq(DirectZoneMapper.map(5,blue,red,blue,bottom,false),0,0,51400);
+  // L3/R3 favor the upper band on a three-zone side, independently of the other side.
+  int[] warm={240,0,0},cool={0,0,240};
+  for(boolean reverse:new boolean[]{false,true}){
+   int[] high=reverse?cool:warm,low=reverse?warm:cool;
+   int[][] a={low,low,high},b={high,low,low},t={high,high};
+   int[] expected=reverse?new int[]{15*257,0,225*257}:new int[]{225*257,0,15*257};
+   if(!Arrays.equals(DirectZoneMapper.map(2,a,t,right,bottom,false),expected)
+      ||!Arrays.equals(DirectZoneMapper.map(6,blue,t,b,bottom,false),expected)
+      ||!Arrays.equals(DirectZoneMapper.map(2,a,null,b,bottom,true),expected))throw new AssertionError("three bands");
+   int[] m=DirectZoneMapper.map(2,a,t,b,bottom,true);
+   if(!Arrays.equals(m,DirectZoneMapper.map(6,a,t,b,bottom,true))
+      ||m[reverse?2:0]!=(int)Math.round((225+15*.85*8/27)*257))throw new AssertionError("top weight");
+   eq(DirectZoneMapper.map(6,a,t,right,bottom,false),0,0,90*257);
+   eq(DirectZoneMapper.map(2,new int[][]{warm,cool},t,b,bottom,false),80*257,0,160*257);
+   eq(DirectZoneMapper.map(6,a,t,new int[][]{cool},bottom,false),0,0,240*257);
+  }
+  // With constant upper bands a moving middle boundary must change output monotonically.
+  for(boolean mix:new boolean[]{false,true}){
+   int previous=-1;
+   for(int v=0;v<=255;v++){
+    int[] mid={255-v,0,v};
+    int[][] a={cool,mid,warm},b={warm,mid,cool},t={warm,warm};
+    int[] out=DirectZoneMapper.map(2,a,t,b,bottom,mix);
+    if(!Arrays.equals(out,DirectZoneMapper.map(6,a,t,b,bottom,mix))
+       ||out[2]<=previous||out[2]-previous>17)throw new AssertionError("middle transition "+v);
+    previous=out[2];
+   }
+  }
   // Uniform colors are unchanged for all ten positions.
   int[][] uniform={{33,42,51},{33,42,51}};
   for(int i=0;i<10;i++)eq(DirectZoneMapper.map(i,uniform,uniform,uniform,uniform),33*257,42*257,51*257);
