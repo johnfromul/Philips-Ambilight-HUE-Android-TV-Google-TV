@@ -16,7 +16,9 @@ class RetryTest(unittest.TestCase):
         java = """
 import java.io.*;
 import java.net.*;
-class Retry { static class Power {
+class Retry {
+ static """ + (src / 'DirectPause.java').read_text().split('package local.tv.hue;')[1] + """
+ static class Power {
  void trace(String x){}
  String menuPower()throws Exception{throw new SocketTimeoutException();}
  String endpointPower(){return "Off";}
@@ -42,7 +44,7 @@ class Retry { static class Power {
  static class UiStatus {static boolean panelOff(){return false;} static String nativeActiveValue(){return "false";}static boolean paired(Object o){return true;}}
  static class PhilipsStatus {static boolean candidate(Object o){return false;}}
  static class DirectStatus {
-  String nativePower,ambilight;
+  String nativePower,ambilight; boolean ambilightFallback;
   static DirectStatus whileWaiting(Retry r,String id,boolean retry)throws Exception{
     DirectStatus d=new DirectStatus(); TvApiClient t=new TvApiClient(r);
     d.nativePower=t.getPower();d.ambilight=t.getAmbilightPower(retry);return d;
@@ -63,7 +65,7 @@ class Retry { static class Power {
  java.util.concurrent.atomic.AtomicBoolean stopRequested=new java.util.concurrent.atomic.AtomicBoolean();
  void waitForRetry(int delay)throws InterruptedException{
    ms+=delay;
-   if("manual".equals(result)||"standbyStop".equals(result))stopRequested.set(true);
+   if("manual".equals(result)||"standbyStop".equals(result)||"remoteStop".equals(result))stopRequested.set(true);
  }
  """ + part(service,'private static final String BRIDGE_LOST','private Thread worker') + part(service,'private boolean awaitAmbilight','new android.os.Handler(getMainLooper()).post(()->{') + """
    }
@@ -77,6 +79,11 @@ class Retry { static class Power {
      if(calls>1){stopRequested.set(true);return "done";}
      runningSince=0;
      if(!"lostDtls".equals(result))return "lostArea".equals(result)?BRIDGE_LOST:BRIDGE_BUSY;
+   }
+   if(result.startsWith("remote")){
+     if(calls==1){state="off";return "ambilight_off";}
+     if(ms!=9000||reconnecting)throw new AssertionError("incorrect remote resume");
+     stopRequested.set(true);return "done";
    }
    if("standby".equals(result)){
      if(ms<600000)throw new AssertionError("Blocked network retried");
@@ -132,6 +139,8 @@ class Retry { static class Power {
  }
  public static void main(String[] args)throws Exception{
    assertLimits();
+   check("remoteOffOn",0,2);
+   check("remoteStop",0,1);
    check("loungeWakeAir",0,2);
    check("loungeWakeBridge",0,2);
    check("loungeWakeLate",0,2);

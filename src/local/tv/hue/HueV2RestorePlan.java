@@ -18,7 +18,9 @@ final class HueV2RestorePlan {
    if("dynamic_palette".equals(dynamics))throw new DynamicScene();
    if(!reachable || gradient || !"no_effect".equals(effect) || !"none".equals(dynamics))
     throw new IllegalArgumentException("Unsupported or unreachable light state");
-   if(!Double.isFinite(brightness) || brightness<=0 || brightness>100)throw new IllegalArgumentException("Unrestorable brightness");
+   // BSB002 reports legacy bri=1 as 0.0% for both on and off lamps.
+   // Preserve the reported value. Power is independent of brightness.
+   if(!Double.isFinite(brightness) || brightness<0 || brightness>100)throw new IllegalArgumentException("Unrestorable brightness");
    if("xy".equals(mode)) {
     if(!Double.isFinite(x)||!Double.isFinite(y)||x<0||y<0||x>1||y>1||x+y>1.000001)throw new IllegalArgumentException("Invalid xy");
    } else if("ct".equals(mode)) {
@@ -40,7 +42,7 @@ final class HueV2RestorePlan {
    Map<String,Object> xy=new LinkedHashMap<>();xy.put("x",s.x);xy.put("y",s.y);
    values.put("color",obj("xy",Collections.unmodifiableMap(xy)));
   } else values.put("color_temperature",obj("mirek",s.mirek));
-  if(s.on)values.put("on",obj("on",true));
+  if(s.on||s.brightness==0)values.put("on",obj("on",s.on));
   result.add(Collections.unmodifiableMap(values));
   return Collections.unmodifiableList(result);
  }

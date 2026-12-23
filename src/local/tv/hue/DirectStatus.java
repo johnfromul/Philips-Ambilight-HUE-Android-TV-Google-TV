@@ -39,7 +39,7 @@ final class DirectStatus {
      String style=tv.getAmbilightPower(retry);
      if("Off".equals(style)||"On".equals(style)){
       Diagnostics.event(id,"direct.panel.style","power="+style);
-      return new DirectStatus("Off",style);
+      return new DirectStatus("Off",style,tv.usedPowerFallback());
      }
     }catch(InterruptedException interrupted){throw interrupted;}
     catch(Exception unavailable){Diagnostics.error(id,"direct.panel.style_unavailable",unavailable);}

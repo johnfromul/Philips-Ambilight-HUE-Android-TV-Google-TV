@@ -31,6 +31,9 @@ final class AppUpdates {
     static String label(Context activity, String key) {
         String[] values;
         switch (key) {
+            case "updates_title": values = new String[]{"Aktualizace aplikace", "App updates", "App-Updates", "Mises à jour de l’application", "Actualizaciones de la aplicación", "Aktualizacje aplikacji"}; break;
+            case "installed": values = new String[]{"Nainstalovaná verze", "Installed version", "Installierte Version", "Version installée", "Versión instalada", "Zainstalowana wersja"}; break;
+            case "check_now": values = new String[]{"Vyhledat aktualizace nyní", "Check for updates now", "Jetzt nach Updates suchen", "Rechercher les mises à jour maintenant", "Buscar actualizaciones ahora", "Sprawdź aktualizacje teraz"}; break;
             case "at_launch": values = new String[]{"Při spuštění aplikace kontrolovat aktualizace jednou denně", "Check for updates once a day when opening the app", "Beim App-Start einmal täglich nach Updates suchen", "Rechercher les mises à jour une fois par jour à l’ouverture de l’application", "Buscar actualizaciones al abrir la aplicación una vez al día", "Sprawdzaj aktualizacje raz dziennie przy uruchamianiu aplikacji"}; break;
             case "update": values = new String[]{"Aktualizovat", "Update", "Aktualisieren", "Mettre à jour", "Actualizar", "Aktualizuj"}; break;
             case "later": values = new String[]{"Později", "Later", "Später", "Plus tard", "Más tarde", "Później"}; break;
@@ -78,18 +81,30 @@ final class AppUpdates {
     static void showOptions(RootAreasActivity activity, boolean focusPermission) {
         LinearLayout options = new LinearLayout(activity);
         options.setOrientation(LinearLayout.VERTICAL);
+        TextView version = new TextView(activity);
+        try {
+            version.setText(label(activity, "installed") + "  " + UpdateChecks.version(activity));
+        } catch (PackageManager.NameNotFoundException unavailable) {
+            version.setVisibility(android.view.View.GONE);
+        }
+        version.setGravity(android.view.Gravity.CENTER);
+        version.setTextSize(17);
+        version.setTextColor(android.graphics.Color.WHITE);
+        options.addView(version);
         Button check = new Button(activity);
-        check.setText(label(activity, "check"));
-        options.addView(check);
-        UpdateChecks.addOptions(activity, options);
+        check.setText(label(activity, "check_now"));
+        check.setAllCaps(false);
+        check.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        UpdateChecks.addOptions(activity, options, check);
         Button permission = new Button(activity);
         String title = label(activity, "permission_settings");
         boolean granted = activity.getPackageManager().canRequestPackageInstalls();
         permission.setText(UiColors.marks((granted ? "✓ " : "") + title));
         options.addView(permission);
-        for (int i = 0; i < options.getChildCount(); i++) {
+        for (int i = 1; i < options.getChildCount(); i++) {
             MenuStyle.apply(options.getChildAt(i));
         }
+        MenuStyle.primary(check);
         InfoBadge.attach(permission, 14);
         TextView hint = new TextView(activity);
         hint.setGravity(android.view.Gravity.CENTER);
@@ -98,7 +113,7 @@ final class AppUpdates {
         android.widget.ScrollView scroll=new android.widget.ScrollView(activity);
         scroll.addView(options);
         AlertDialog menu = new AlertDialog.Builder(activity)
-                .setTitle(label(activity, "check"))
+                .setTitle(label(activity, "updates_title"))
                 .setView(scroll)
                 .setNegativeButton(Strings.get(activity, "back"), null).create();
         // Keep the focused button under the progress and result dialogs.

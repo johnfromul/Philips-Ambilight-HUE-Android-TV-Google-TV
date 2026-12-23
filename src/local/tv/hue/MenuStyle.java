@@ -32,12 +32,14 @@ final class MenuStyle {
   params.setMargins(8,0,8,0);
   row.addView(position,params);
  }
- static void apply(View v){
+ static void apply(View v){apply(v,false);}
+ static void primary(Button button){apply(button,true);button.setTextColor(Color.WHITE);}
+ private static void apply(View v,boolean primary){
   StateListDrawable states=new StateListDrawable();
   states.addState(new int[]{-android.R.attr.state_enabled},shape(v,Color.rgb(47,53,65),0));
   states.addState(new int[]{android.R.attr.state_pressed},shape(v,Color.rgb(65,110,160),UiColors.YELLOW));
   states.addState(new int[]{android.R.attr.state_focused},shape(v,Color.rgb(40,105,170),Color.YELLOW));
-  states.addState(new int[]{},shape(v,Color.rgb(48,55,68),0));
+  states.addState(new int[]{},shape(v,primary?Color.rgb(16,99,111):Color.rgb(48,55,68),0));
   v.setBackgroundTintList(null);v.setBackground(states);
   if(v instanceof android.widget.Spinner)showDropdown(v);
  }

@@ -377,7 +377,7 @@ public final class RootSyncService extends Service {
  private boolean awaitAmbilight() throws InterruptedException {
   retryNumber=0;retryKey="retry_ambilight";
   state="waiting";
-  Diagnostics.event("direct","direct.panel.wait","");
+  Diagnostics.event("direct","direct.ambilight.wait","panel_off="+UiStatus.panelOff());
   while(!stopRequested.get() && resumeRequested(this)){
    waitForRetry(3000);
    if(stopRequested.get())return false;
@@ -385,10 +385,12 @@ public final class RootSyncService extends Service {
    if("true".equals(UiStatus.nativeActiveValue()))return false;
    try{
     DirectStatus tv=DirectStatus.whileWaiting(this,"direct",true);
-    String nativePower=tv.nativePower;
-    if("On".equals(nativePower))return false;
-    if("Off".equals(nativePower)&&"On".equals(tv.ambilight))
-     return !stopRequested.get()&&!"true".equals(UiStatus.nativeActiveValue());
+    DirectPause.Decision decision=DirectPause.decide(resumeRequested(this),stopRequested.get(),
+       RootRecovery.pending(this),"true".equals(UiStatus.nativeActiveValue()),tv.nativePower,tv.ambilight,tv.ambilightFallback);
+    if(decision!=DirectPause.Decision.WAIT){
+     Diagnostics.event("direct","direct.ambilight.wait_end","decision="+decision);
+     return decision==DirectPause.Decision.RESUME;
+    }
    }catch(InterruptedException e){throw e;}
    catch(Exception unavailable){waitForRetry(5000);}
   }
@@ -448,7 +450,7 @@ public final class RootSyncService extends Service {
     if("native_sync_enabled".equals(reason)||"ambisleep_disabled".equals(reason))break;
     if("tv_pair_required".equals(reason)){failureKey="tv_pair_required";state="error";break;}
     if("ambilight_off".equals(reason)){
-     if(!resumeRequested(this)||RootRecovery.pending(this)||!"off".equals(state)||!UiStatus.panelOff())break;
+     if(!resumeRequested(this)||RootRecovery.pending(this)||!"off".equals(state))break;
      if(!awaitAmbilight())break;
      resume=true;reconnecting=false;attempts=0;continue;
     }
@@ -544,7 +546,14 @@ public final class RootSyncService extends Service {
    }
    stage="tv_ambilight";
    String ambilightPower=tv.ambilight;
-   if("Off".equals(ambilightPower)){failureKey="ambilight_on";lastIssue=new SyncIssue(diagnosticId,failureKey);state="error";stopReason="ambilight_off";return stopReason;}
+   if("Off".equals(ambilightPower)){
+    // A cold manual start must explain why it cannot start. A previously
+    // running session can wait for Ambilight after a wake or service restart.
+    if(!resumeRequested(this)){
+     failureKey="ambilight_on";lastIssue=new SyncIssue(diagnosticId,failureKey);state="error";
+    }
+    stopReason="ambilight_off";return stopReason;
+   }
    if(!"On".equals(ambilightPower))throw new IllegalStateException("TV Ambilight is unavailable");
    if(stopRequested.get())return stopReason;
    RootSyncPreferences saved=new RootSyncPreferences(this,bridge);
@@ -700,6 +709,7 @@ public final class RootSyncService extends Service {
    else if("tv_ambilight".equals(stage))failureKey="ambilight_on";
    else failureKey="sync_failed";
    String cause=SyncIssue.classify(e,stage,failureKey);
+   if("capture_failed".equals(cause)||"brightness_invalid".equals(cause))failureKey=cause;
    String lampLabel="";
    if(e instanceof HueLightRestorer.Offline){
     int id=((HueLightRestorer.Offline)e).id;
@@ -726,7 +736,10 @@ public final class RootSyncService extends Service {
    if(monitorThread!=null)monitorThread.interrupt();
    reader.close();
    if(engine!=null)try{
-    engine.stop(updateReply==null&&!"error".equals(state));
+    boolean normal=updateReply==null&&!"error".equals(state);
+    boolean dark=DirectPause.needsBlack(stopReason,"running".equals(state),stopRequested.get(),!normal);
+    Diagnostics.event(diagnosticId,"direct.cleanup.begin","reason="+stopReason+" blackout="+dark+" normal="+normal);
+    engine.stop(normal,dark,diagnosticId);
     Diagnostics.event(diagnosticId,"direct.cleanup.completed","recovery_pending="+RootRecovery.pending(this));
    }catch(Exception e){
     Diagnostics.error(diagnosticId,"direct.cleanup.error",e);

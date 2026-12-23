@@ -18,8 +18,21 @@ public class V2RestoreHarness {
   check(off.get(1).containsKey("color") && !off.get(1).containsKey("on"));
   List<Map<String,Object>> on=HueV2RestorePlan.commands(s(true,"ct",50,true,"no_effect",false));
   check(on.size()==1 && on.get(0).containsKey("color_temperature") && Boolean.TRUE.equals(((Map)on.get(0).get("on")).get("on")));
+  for(boolean powered:new boolean[]{false,true})for(String mode:new String[]{"xy","ct"}){
+   HueV2RestorePlan.Snapshot zero=s(powered,mode,0,true,"no_effect",false);
+   List<Map<String,Object>> writes=HueV2RestorePlan.commands(zero);
+   check(writes.size()==(powered?1:2));
+   for(Map<String,Object> write:writes)check(Boolean.valueOf(powered).equals(((Map)write.get("on")).get("on")));
+   Map<String,Object> last=writes.get(writes.size()-1);
+   check(((Number)((Map)last.get("dimming")).get("brightness")).doubleValue()==0);
+   check(last.containsKey(mode.equals("ct")?"color_temperature":"color"));
+  }
+  for(double invalid:new double[]{Double.NaN,Double.POSITIVE_INFINITY,-.01,100.01}){
+   try{s(true,"xy",invalid,true,"no_effect",false);throw new AssertionError();}
+   catch(IllegalArgumentException expected){}
+  }
   for(int i=0;i<4;i++)try {
-   if(i==0)s(false,"xy",0,true,"no_effect",false);
+   if(i==0)s(false,"xy",-1,true,"no_effect",false);
    if(i==1)s(false,"xy",35,false,"no_effect",false);
    if(i==2)s(false,"xy",35,true,"candle",false);
    if(i==3)s(false,"xy",35,true,"no_effect",true);

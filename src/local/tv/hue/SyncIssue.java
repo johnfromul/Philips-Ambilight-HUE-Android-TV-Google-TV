@@ -39,7 +39,10 @@ final class SyncIssue {
   if(message.startsWith("Empty Entertainment"))return "empty_area";
   if(message.startsWith("Multi-segment")||message.startsWith("Unsupported Entertainment"))return "unsupported_area";
   if(message.startsWith("Entertainment area is not free"))return "area_busy";
-  if(message.startsWith("Light state unavailable")||message.startsWith("Light mapping")||
+  if("Unrestorable brightness".equals(message))return "brightness_invalid";
+  if(message.startsWith("Light state changed")||message.startsWith("Unsupported or unreachable light state")||
+     message.equals("Invalid xy")||message.equals("Invalid temperature")||message.equals("Unknown active color mode")||
+     message.startsWith("Light state unavailable")||message.startsWith("Light mapping")||
      message.startsWith("Light color")||message.startsWith("Active color")||message.startsWith("Light temperature")||
      message.startsWith("Unsupported legacy")||message.startsWith("Legacy light"))return "capture_failed";
   if(e instanceof HueEntertainmentApi.SelectionUnavailable)return "subset_unavailable";

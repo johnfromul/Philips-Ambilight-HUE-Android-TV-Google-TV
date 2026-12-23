@@ -18,6 +18,10 @@ class Diagnostics {
 public class Harness {
  static void check(boolean ok){if(!ok)throw new AssertionError();}
  public static void main(String[] args)throws Exception {
+  BrightnessCheck.verify(1,1,1,0.0);
+  BrightnessCheck.verify(4,1,1,0.0);
+  try{BrightnessCheck.verify(4,1,127,0.0);throw new AssertionError();}
+  catch(BrightnessCheck.Mismatch expected){}
   List<Integer> waits=new ArrayList<>();
   String snapshot=BrightnessCheck.retry(n->{
    BrightnessCheck.verify(20,n,n==1?-1:n==2?10:127,50);

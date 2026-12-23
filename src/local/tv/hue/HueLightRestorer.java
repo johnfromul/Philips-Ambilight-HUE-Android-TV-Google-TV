@@ -123,7 +123,8 @@ final class HueLightRestorer {
  }
  private static boolean matches(JSONObject v,JSONObject legacy,HueV2RestorePlan.Snapshot s)throws Exception {
   if(!legacy.optBoolean("reachable",false)||legacy.getBoolean("on")!=s.on||v.getJSONObject("on").getBoolean("on")!=s.on||!s.mode.equals(legacy.optString("colormode"))||!"none".equals(legacy.optString("effect")))return false;
-  if(Math.abs(v.getJSONObject("dimming").getDouble("brightness")-s.brightness)>.15)return false;
+  double actual=v.getJSONObject("dimming").getDouble("brightness");
+  if(!Double.isFinite(actual)||actual<0||actual>100||Math.abs(actual-s.brightness)>.15)return false;
   if("xy".equals(s.mode)){
    JSONObject color=v.getJSONObject("color").getJSONObject("xy");
    return Math.abs(color.getDouble("x")-s.x)<.002&&Math.abs(color.getDouble("y")-s.y)<.002;

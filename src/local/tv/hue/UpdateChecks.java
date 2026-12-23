@@ -134,7 +134,7 @@ final class UpdateChecks {
         return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName;
     }
 
-    static void addOptions(RootAreasActivity activity, LinearLayout options) {
+    static void addOptions(RootAreasActivity activity, LinearLayout options, Button check) {
         if (activity.hasNotificationModule()) addFrequency(activity,options);
         else {
             CheckBox onLaunch=new CheckBox(activity);
@@ -157,6 +157,7 @@ final class UpdateChecks {
             if (!checked && UpdateVersion.preview(prefs(activity).getString("notified",""))) clearNotice(activity);
             activity.refreshUpdateHint();
         });
+        options.addView(check);
         Button details=new Button(activity);
         details.setText(AppUpdates.label(activity,"diagnostics"));
         details.setOnClickListener(v->showDiagnostics(activity));

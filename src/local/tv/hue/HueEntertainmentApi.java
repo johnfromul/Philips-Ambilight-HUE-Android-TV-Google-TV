@@ -256,9 +256,17 @@ final class HueEntertainmentApi implements EntertainmentLease.Bridge {
   if(!"/api/config".equals(path))c.setRequestProperty("hue-application-key",applicationKey);
   c.setRequestProperty("Accept","application/json");return c;
  }
+ JSONObject readAfterStop()throws Exception{
+  try{return request("GET","/api/"+applicationKey+"/lights",null,true);}
+  catch(Exception e){throw safeFailure(e,"Post-stop state unavailable");}
+ }
  private JSONObject request(String method,String path,String body)throws Exception {
+  return request(method,path,body,false);
+ }
+ private JSONObject request(String method,String path,String body,boolean brief)throws Exception {
   HttpURLConnection c=open(path);
   try {
+   if(brief){c.setConnectTimeout(650);c.setReadTimeout(900);}
    c.setRequestMethod(method);
    if(body!=null){c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");byte[] bytes=body.getBytes(StandardCharsets.UTF_8);c.setFixedLengthStreamingMode(bytes.length);try(OutputStream out=c.getOutputStream()){out.write(bytes);}}
    int status=c.getResponseCode();if(status!=200&&!("POST".equals(method)&&status==201))throw new IOException("Bridge request failed (HTTP "+status+")");
