@@ -23,6 +23,7 @@ final class AirWizardRemote {
  private final AccessibilityService service;
  private final WindowManager windows;
  private final Runnable onClosed;
+ private final boolean speakers;
  private final Handler handler=new Handler(Looper.getMainLooper());
  private LinearLayout panel;
  private long waitUntil;
@@ -49,9 +50,10 @@ final class AirWizardRemote {
    this.text=text;this.description=description;this.bounds=bounds;this.enabled=enabled;this.focused=focused;
   }
  }
- AirWizardRemote(AccessibilityService service,Runnable onClosed){
+ AirWizardRemote(AccessibilityService service,Runnable onClosed,boolean speakers){
   this.service=service;
   this.onClosed=onClosed;
+  this.speakers=speakers;
   windows=service.getSystemService(WindowManager.class);
  }
  void start(){handler.post(poll);}
@@ -74,7 +76,11 @@ final class AirWizardRemote {
    if(!PACKAGE.equals(owner)){
     hide();
     // Leaving the wizard ends assistance, even if our setup Activity never resumes.
-    if(enteredAir){Diagnostics.event("air","air.remote.left_wizard","owner="+owner);close();}
+    // The speaker shortcut first opens TV settings. Home or another app cancels
+    // the request even if the user never entered the Philips wizard.
+    if(enteredAir||(speakers&&!SpeakerSettings.SETTINGS.equals(owner)&&!service.getPackageName().equals(owner))){
+     Diagnostics.event("air","air.remote.left_wizard","owner="+owner);close();
+    }
     return;
    }
    enteredAir=true;
@@ -159,11 +165,7 @@ final class AirWizardRemote {
      close();return false;
     }
     if(event.getKeyCode()==KeyEvent.KEYCODE_BACK){
-     if(event.getAction()==KeyEvent.ACTION_UP){
-      waitUntil=SystemClock.elapsedRealtime()+1000;
-      hide();
-      service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
-     }
+     if(event.getAction()==KeyEvent.ACTION_UP&&!event.isCanceled())goBack(windowId);
      return true;
     }
     return super.dispatchKeyEvent(event);
@@ -205,6 +207,17 @@ final class AirWizardRemote {
   if(root==null)return false;
   try{return root.getWindowId()==windowId&&PACKAGE.equals(String.valueOf(root.getPackageName()))&&supported(root,rows(root));}
   finally{root.recycle();}
+ }
+ private void goBack(int windowId){
+  waitUntil=SystemClock.elapsedRealtime()+1000;
+  hide();
+  // Let Android return input focus to the wizard before sending Back. An
+  // immediate global Back can be consumed by the outgoing overlay itself.
+  handler.postDelayed(()->{
+   if(closed||!wizardWindow(windowId))return;
+   boolean sent=service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
+   Diagnostics.event("air","air.remote.back","sent="+sent);
+  },120);
  }
  private void activate(Row chosen,int windowId){
   waitUntil=SystemClock.elapsedRealtime()+900;

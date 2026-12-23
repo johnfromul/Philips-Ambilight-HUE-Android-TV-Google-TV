@@ -13,6 +13,9 @@ public final class PairingAccessibility extends AccessibilityService {
  static boolean ready(){return instance!=null;}
 
  static void setReadinessListener(Runnable listener){readinessListener=listener;}
+ static void removeReadinessListener(Runnable listener){
+  if(readinessListener==listener)readinessListener=null;
+ }
  private static void reportReadiness(){if(readinessListener!=null)readinessListener.run();}
 
  static void disableAfterPairing(){
@@ -42,14 +45,25 @@ public final class PairingAccessibility extends AccessibilityService {
   if(service==null)return;
   if(!active){service.closeAirRemote();return;}
   if(service.airRemote!=null&&service.airRemote.isClosed())service.closeAirRemote();
-  if(service.airRemote==null){
-   service.configureWindowAccess(true);
-   service.airRemote=new AirWizardRemote(service,service::configureIdle);
-   service.airRemote.start();
-  }
+  if(service.airRemote==null)service.startRemote(false,false);
  }
 
- private void configureIdle(){configureWindowAccess(false);}
+ // The speaker shortcut owns only its own session. Never borrow an active Hue wizard.
+ static AirWizardRemote startSpeakerRemote(boolean temporary){
+  PairingAccessibility service=instance;
+  if(service==null||(service.airRemote!=null&&!service.airRemote.isClosed()))return null;
+  return service.startRemote(true,temporary);
+ }
+
+ private AirWizardRemote startRemote(boolean speakers,boolean temporary){
+  configureWindowAccess(true);
+  airRemote=new AirWizardRemote(this,()->{
+   try{configureWindowAccess(false);}
+   finally{if(temporary&&instance==this)disableAfterPairing();}
+  },speakers);
+  airRemote.start();
+  return airRemote;
+ }
 
  private void closeAirRemote(){
   if(airRemote!=null){airRemote.close();airRemote=null;}
@@ -59,8 +73,8 @@ public final class PairingAccessibility extends AccessibilityService {
  @Override public void onInterrupt(){closeAirRemote();}
 
  @Override public void onDestroy(){
-  closeAirRemote();
   if(instance==this){instance=null;reportReadiness();}
+  closeAirRemote();
   super.onDestroy();
  }
 }

@@ -21,6 +21,15 @@ public class LanguageHarness {
   String[] languages={"cs","en","de","fr","es","pl"};
   for(String language:languages){java.util.Locale.setDefault(java.util.Locale.forLanguageTag(language));
    for(String key:FeatureStrings.TEXT.keySet())if(FeatureStrings.get(c,key)==null||FeatureStrings.get(c,key).isEmpty())throw new AssertionError(language+key);
+   String[] wifi=FeatureStrings.get(c,"speakers_wifi").split("\\n");
+   if(wifi.length!=3||!wifi[1].contains("SSID")||!wifi[1].contains("19")||!wifi[2].contains("19"))
+    throw new AssertionError(language+" separate SSID and password limits");
+   String speakers=FeatureStrings.get(c,"speakers_pair");
+   if(!speakers.contains("W6205")||!speakers.contains("Ambilight Air TV"))
+    throw new AssertionError(language+" physical vs virtual receiver");
+   String enable=String.format(FeatureStrings.get(c,"speakers_enable"),"SERVICE_LABEL");
+   if(!enable.contains("SERVICE_LABEL")||FeatureStrings.get(c,"speakers_open").equals(FeatureStrings.get(c,"speakers_assisted_open")))
+    throw new AssertionError(language+" optional assistance and Android service label");
    for(String key:SetupStrings.TEXT.keySet())if(SetupStrings.get(c,key)==null||SetupStrings.get(c,key).isEmpty())throw new AssertionError(language+key);
    for(String key:args){
     String value=key.startsWith("tls:")?TlsStrings.get(c,key.substring(4)):

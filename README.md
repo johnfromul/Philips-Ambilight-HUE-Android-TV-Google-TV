@@ -33,9 +33,11 @@ From 1.15 or test41–test51, open **Advanced settings → Check for updates**, 
 
 These results cover the specific setups tested during 1.15 development or reported by users. See [firmware details and community reports](docs/COMPATIBILITY.md#community-reports).
 
-### 🟠 Under investigation · OLED810 and Philips TAW6205
+### Philips Wireless Home Speakers · test54 preview
 
-Two OLED810 owners reported duplicate “LED 2” entries when configuring a pair of TAW6205 speakers. One explicitly confirmed that neither speaker followed Ambilight. We are [investigating the speaker LED issue](docs/COMPATIBILITY.md#oled810-and-taw6205-speaker-leds). Separately, an [OLED810 owner](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/issues/2) reported that five Hue lights followed Air on 1.15, with two unexpected stops. We still need confirmation of the test51 changes on that TV.
+Select **Philips Wireless Home Speakers** on the main screen to open the TV’s controls for compatible speaker LEDs. This works independently of Hue. The TV must provide an accessible speaker menu, even if it is hidden in the normal settings. See [pairing and Wi-Fi limits](docs/AIR-SETUP.md#philips-wireless-home-speakers) and the [OLED810 report](docs/COMPATIBILITY.md#oled810-and-taw6205-speaker-leds).
+
+Separately, an [OLED810 owner](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/issues/2) reported that five Hue lights followed Air on 1.15, with two unexpected stops. We still need confirmation of the test51 changes on that TV.
 
 ## Choose how to sync
 

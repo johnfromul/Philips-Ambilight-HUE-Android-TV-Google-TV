@@ -64,7 +64,8 @@ public final class RootAreasActivity extends Activity {
  private String zoneState="zones_pending";
  private android.app.AlertDialog advancedMenu;
  private ArrayAdapter<String> advancedOptions;
- private Button advanced;
+ private Button advanced,speakers;
+ private SpeakerMenu speakerMenu;
  private RootFeatures rootFeatures;
  private boolean nativeOptionBlocked;
  private LinearLayout lightRows;
@@ -271,29 +272,27 @@ public final class RootAreasActivity extends Activity {
   language.setOnClickListener(v->showLanguages());
   advanced=new Button(this);advanced.setText(DirectText.get(this,"advanced_settings"));
   advanced.setOnClickListener(v->showAdvanced(-1));
-  for(Button button:new Button[]{load,pairTv,openLights,start,save,stop,language,lightsBack,bridgeSetup,advanced}){button.setAllCaps(false);button.setFocusableInTouchMode(true);MenuStyle.apply(button);}
+  speakers=new Button(this);speakers.setText(SpeakerMenu.TITLE);
+  speakerMenu=new SpeakerMenu(this,()->AirSetupActivity.isRunning()
+      ||airActivation!=null||(acceptAirActivation&&"starting".equals(RootSyncService.state())));
+  speakers.setOnClickListener(v->speakerMenu.show());
+  for(Button button:new Button[]{load,pairTv,openLights,start,save,stop,language,lightsBack,bridgeSetup,advanced,speakers}){button.setAllCaps(false);button.setFocusableInTouchMode(true);MenuStyle.apply(button);}
   MenuStyle.showDropdown(language);
   airSettings.setAllCaps(false);airSettings.setFocusableInTouchMode(true);
   addActionRow(layout,bridgeSetup,pairTv,airSettings);
   addActionRow(layout,start,stop,openLights);
   Button exit=new Button(this);exit.setText(DirectText.get(this,"exit_app"));exit.setAllCaps(false);
   MenuStyle.apply(exit);exit.setOnClickListener(v->ExitApp.show(this));
-  LinearLayout navigation=new MenuLayout(this);
-  LinearLayout.LayoutParams navigationSize=new LinearLayout.LayoutParams(standardWidth(),-2);
-  navigationSize.gravity=Gravity.CENTER_HORIZONTAL;layout.addView(navigation,navigationSize);
+  addActionRow(layout,language,advanced,speakers);
   int navGap=Math.round(4*getResources().getDisplayMetrics().density);
-  for(Button button:new Button[]{language,advanced}){
-   LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,Math.round(52*getResources().getDisplayMetrics().density),1);
-   params.setMargins(navGap,navGap,navGap,navGap);navigation.addView(button,params);
-  }
-  LinearLayout.LayoutParams exitSize=new LinearLayout.LayoutParams(navigationSize.width-2*navGap,
+  LinearLayout.LayoutParams exitSize=new LinearLayout.LayoutParams(standardWidth()-2*navGap,
       Math.round(52*getResources().getDisplayMetrics().density));
   exitSize.gravity=Gravity.CENTER_HORIZONTAL;
   int exitGap=Math.round(5*getResources().getDisplayMetrics().density);
   exitSize.setMargins(0,exitGap,0,exitGap);
   layout.addView(exit,exitSize);
 
-  actions=new Button[]{airSettings,openLights,start,stop,language,pairTv,bridgeSetup,advanced,exit};
+  actions=new Button[]{airSettings,openLights,start,stop,language,pairTv,bridgeSetup,advanced,exit,speakers};
   for(int i=0;i<actions.length;i++){final int index=i;actions[i].setOnFocusChangeListener((view,focused)->{if(focused)focusedAction=index;});}
   styleActionButtons(lightsPanel,load,save,lightsBack);
   lightsPanel.removeView(load);lightsPanel.removeView(areas);
@@ -750,6 +749,8 @@ public final class RootAreasActivity extends Activity {
   mainPanel.post(()->{
    if(mainPanel.getParent()!=screen||isDestroyed())return;
    if(advancedMenu!=null){advanced.requestFocus();return;}
+   // Preserve the remote's focus even when no Hue Bridge has been configured.
+   if(focusedAction>=0&&focusedAction<actions.length&&actions[focusedAction]==speakers&&speakers.requestFocus())return;
    if(DirectBridgeProfiles.currentProfile(this)==null&&bridgeSetup.isEnabled()&&bridgeSetup.requestFocus())return;
    if(focusedAction>=0&&focusedAction<actions.length&&actions[focusedAction].isEnabled()&&actions[focusedAction].requestFocus())return;
    if(stop.isEnabled()&&stop.requestFocus())return;
@@ -888,6 +889,7 @@ public final class RootAreasActivity extends Activity {
   });
  }
  @Override protected void onResume(){super.onResume();
+  if(speakerMenu!=null)speakerMenu.resume();
   if(!initialLanguage.equals(getSharedPreferences("app_language",0).getString("language",""))){recreate();return;}
   rootFeatures.resume();
   footer.refreshDeviceDetails();
@@ -1238,6 +1240,7 @@ public final class RootAreasActivity extends Activity {
   status.setText(DirectText.get(this,"starting"));
  }
  @Override protected void onDestroy(){
+  if(speakerMenu!=null)speakerMenu.close();
   if(advancedMenu!=null){advancedMenu.setOnDismissListener(null);advancedMenu.dismiss();advancedMenu=null;advancedOptions=null;}
   if(rootFeatures!=null)rootFeatures.close();
   acceptAirActivation=false;

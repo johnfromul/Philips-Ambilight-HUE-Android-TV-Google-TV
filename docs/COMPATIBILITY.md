@@ -25,11 +25,9 @@ A [48OLED810/12 owner](https://github.com/johnfromul/Philips-Ambilight-HUE-Andro
 
 ## OLED810 and TAW6205 speaker LEDs
 
-**🟠 Open issue · Under investigation.** [Thomas][thomas] and [Steini][steini] reported problems getting two Philips TAW6205 speakers to follow Ambilight on the OLED810. Steini saw speakers 1 and 2 during discovery. Both owners saw “LED 2” twice in the Philips Wireless Home Speakers configuration. Steini reported no LED synchronisation in either app mode.
+[Thomas][thomas] and [Steini][steini] originally reported duplicate “LED 2” entries on the OLED810. In a follow-up test, Steini opened the hidden Philips menu using a separate shortcut app. After shortening his Wi-Fi network name, the TV listed two physical W6205 speakers under LED 1 and LED 2. He reported that Ambilight worked with the home cinema setup and still worked after restarting. We have no follow-up result from Thomas.
 
-The TV controls the speaker LEDs. Direct Sync can use Ambilight Air as a colour source for Hue lights. We have yet to establish whether the two menu entries control different speakers or whether the app affects the behaviour. Neither owner confirmed Hue light sync on this model.
-
-If you have this setup, please check which speaker responds to each LED entry with both sync modes stopped and the app closed. Include the TV and speaker firmware versions and whether you previously paired “Ambilight Air TV” in your [forum reply][thomas].
+**test54** uses the same [Philips settings shortcut](AIR-SETUP.md#philips-wireless-home-speakers). The TV handles speaker discovery and LED control. Steini tested the separate shortcut, so testing the integrated button with these speakers is still pending. His result does not establish simultaneous operation with Hue lights.
 
 [806]: https://toengel.net/philipsblog/supportforum/topic/philips-google-tv-ambilighthue-ist-zurueck-tpm231ww-hue-bridge-pro-https-und-vieles-mehr/#post-221248
 [806-settings]: https://toengel.net/philipsblog/supportforum/topic/philips-google-tv-ambilighthue-ist-zurueck-tpm231ww-hue-bridge-pro-https-und-vieles-mehr/#post-221253

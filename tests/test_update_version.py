@@ -22,6 +22,9 @@ class UpdateHarness {
         check(UpdateVersion.compare("v1.15.1-test53", "1.15.1-test52") > 0);
         check(UpdateVersion.eligible("v1.15.1-test53", true, true));
         check(!UpdateVersion.eligible("v1.15.1-test53", true, false));
+        check(UpdateVersion.compare("v1.15.1-test54", "1.15.1-test53") > 0);
+        check(UpdateVersion.eligible("v1.15.1-test54", true, true));
+        check(!UpdateVersion.eligible("v1.15.1-test54", true, false));
         check(UpdateVersion.compare(next, "1.15.1-test51") > 0);
         check(UpdateVersion.compare(next, "1.15.1-test52") == 0);
         check(UpdateVersion.compare("v1.15.1", "1.15.1-test52") > 0);

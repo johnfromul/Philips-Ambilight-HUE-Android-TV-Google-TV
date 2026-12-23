@@ -2,6 +2,118 @@ package local.tv.hue;
 import android.content.Context;import java.util.*;
 final class FeatureStrings {
  static final Map<String,String[]> TEXT=new HashMap<>();static{
+  TEXT.put("speakers_intro",new String[]{
+   "Televizor synchronizuje LED reproduktorů s Ambilightem i bez Hue Bridge. Připojte TV a reproduktory ke stejné síti Wi-Fi.",
+   "The TV syncs the speaker LEDs with Ambilight without a Hue Bridge. Connect the TV and speakers to the same Wi-Fi network.",
+   "Der Fernseher synchronisiert die Lautsprecher-LEDs auch ohne Hue Bridge mit Ambilight. Verbinden Sie TV und Lautsprecher mit demselben WLAN.",
+   "Le téléviseur synchronise les LED des enceintes avec Ambilight sans pont Hue. Connectez le téléviseur et les enceintes au même réseau Wi-Fi.",
+   "El televisor sincroniza los LED de los altavoces con Ambilight sin un Hue Bridge. Conecte el televisor y los altavoces a la misma red Wi-Fi.",
+   "Telewizor synchronizuje diody głośników z Ambilight bez mostka Hue. Podłącz telewizor i głośniki do tej samej sieci Wi-Fi."
+  });
+  TEXT.put("speakers_wifi",new String[]{
+   "Při překročení těchto limitů se TAW6205 a TAW6505 nemusí spárovat.\nNázev Wi-Fi (SSID) nejvýše 19 znaků\nHeslo k Wi-Fi nejvýše 19 znaků",
+   "Longer names or passwords can prevent TAW6205 and TAW6505 pairing.\nWi-Fi name (SSID) up to 19 characters\nWi-Fi password up to 19 characters",
+   "Werden diese Grenzen überschritten, kann die Kopplung von TAW6205 und TAW6505 fehlschlagen.\nWLAN-Name (SSID) maximal 19 Zeichen\nWLAN-Passwort maximal 19 Zeichen",
+   "Au-delà de ces limites, le jumelage des TAW6205 et TAW6505 peut échouer.\nNom du réseau Wi-Fi (SSID) de 19 caractères maximum\nMot de passe Wi-Fi de 19 caractères maximum",
+   "Si se superan estos límites, la vinculación de los TAW6205 y TAW6505 puede fallar.\nNombre de Wi-Fi (SSID) de hasta 19 caracteres\nContraseña de Wi-Fi de hasta 19 caracteres",
+   "Dłuższa nazwa lub hasło mogą uniemożliwić parowanie TAW6205 i TAW6505.\nNazwa sieci Wi-Fi (SSID) do 19 znaków\nHasło Wi-Fi do 19 znaków"
+  });
+  TEXT.put("speakers_pair",new String[]{
+   "Během hledání podržte na každém TAW6205 tlačítko se žárovkou, dokud LED nezačnou žlutě blikat. Vyberte W6205. „Ambilight Air TV“ je virtuální přijímač pro Hue.",
+   "During the search, hold the light bulb button on each TAW6205 until the LEDs flash yellow. Select W6205. “Ambilight Air TV” is the virtual receiver for Hue.",
+   "Halten Sie während der Suche an jedem TAW6205 die Taste mit der Glühbirne gedrückt, bis die LEDs gelb blinken. Wählen Sie W6205. „Ambilight Air TV“ ist der virtuelle Empfänger für Hue.",
+   "Pendant la recherche, maintenez le bouton avec l’ampoule de chaque TAW6205 enfoncé jusqu’à ce que les LED clignotent en jaune. Sélectionnez W6205. « Ambilight Air TV » est le récepteur virtuel pour Hue.",
+   "Durante la búsqueda, mantenga pulsado el botón de la bombilla de cada TAW6205 hasta que los LED parpadeen en amarillo. Seleccione W6205. «Ambilight Air TV» es el receptor virtual de Hue.",
+   "Podczas wyszukiwania przytrzymaj przycisk z żarówką na każdym TAW6205, aż diody zaczną migać na żółto. Wybierz W6205. „Ambilight Air TV” to wirtualny odbiornik Hue."
+  });
+  TEXT.put("speakers_open",new String[]{
+   "Otevřít bez pomocníka",
+   "Open without assistance",
+   "Ohne Hilfe öffnen",
+   "Ouvrir sans aide",
+   "Abrir sin ayuda",
+   "Otwórz bez pomocy"
+  });
+  TEXT.put("speakers_assist",new String[]{
+   "Pomoc s ovladačem",
+   "Remote control assistance",
+   "Fernbedienungshilfe",
+   "Aide à la télécommande",
+   "Ayuda con el mando",
+   "Pomoc w obsłudze pilotem"
+  });
+  TEXT.put("speakers_assisted_open",new String[]{
+   "Otevřít s pomocníkem",
+   "Open with assistance",
+   "Mit Hilfe öffnen",
+   "Ouvrir avec l’aide",
+   "Abrir con ayuda",
+   "Otwórz z pomocą"
+  });
+  TEXT.put("speakers_access",new String[]{
+   "Otevřít zpřístupnění",
+   "Open Accessibility settings",
+   "Bedienungshilfen öffnen",
+   "Ouvrir les réglages d’accessibilité",
+   "Abrir ajustes de accesibilidad",
+   "Otwórz ustawienia ułatwień dostępu"
+  });
+  TEXT.put("speakers_help",new String[]{
+   "Pokud v průvodci Philips nereagují šipky nebo OK, pomocník umožní ovládat podporované položky dálkovým ovladačem. Funguje jen v průvodci Ambilight Air.",
+   "If the arrows or OK do not work in the Philips wizard, the helper makes supported controls selectable with the remote. It works only in the Ambilight Air wizard.",
+   "Reagieren die Pfeiltasten oder OK im Philips-Assistenten nicht, können Sie unterstützte Einträge mit der Fernbedienungshilfe auswählen. Sie wirkt nur im Ambilight Air-Assistenten.",
+   "Si les flèches ou OK ne répondent pas, l’aide permet de sélectionner les commandes compatibles avec la télécommande. Elle intervient uniquement dans l’assistant Ambilight Air.",
+   "Si las flechas o el botón OK no funcionan, la ayuda permite seleccionar las opciones compatibles con el mando. Solo funciona en el asistente de Ambilight Air.",
+   "Jeśli strzałki lub OK nie działają, pomocnik umożliwia wybór obsługiwanych opcji za pomocą pilota. Działa tylko w kreatorze Ambilight Air."
+  });
+  TEXT.put("speakers_enable",new String[]{
+   "Ve zpřístupnění zapněte službu „%s“ a vraťte se sem. Po ukončení průvodce se aplikace pokusí službu opět vypnout.",
+   "In Accessibility, enable “%s” and return here. The app will try to turn the service off again when you exit the wizard.",
+   "Aktivieren Sie „%s“ unter Bedienungshilfen und kehren Sie hierher zurück. Nach dem Verlassen des Assistenten versucht die App, den Dienst wieder auszuschalten.",
+   "Dans les réglages d’accessibilité, activez « %s », puis revenez ici. L’application tentera de désactiver le service à la sortie de l’assistant.",
+   "En Accesibilidad, active «%s» y vuelva aquí. La aplicación intentará desactivar el servicio al salir del asistente.",
+   "W ustawieniach ułatwień dostępu włącz usługę „%s” i wróć tutaj. Po wyjściu z kreatora aplikacja spróbuje wyłączyć usługę."
+  });
+  TEXT.put("speakers_temporary",new String[]{
+   "Pomocník je připraven. Po návratu nebo zrušení se aplikace pokusí službu vypnout.",
+   "The helper is ready. The app will try to disable the service when you return or cancel.",
+   "Die Hilfe ist bereit. Bei der Rückkehr oder beim Abbrechen versucht die App, den Dienst auszuschalten.",
+   "L’aide est prête. L’application tentera de désactiver le service à votre retour ou en cas d’annulation.",
+   "La ayuda está lista. La aplicación intentará desactivar el servicio al volver o cancelar.",
+   "Pomocnik jest gotowy. Po powrocie lub anulowaniu aplikacja spróbuje wyłączyć usługę."
+  });
+  TEXT.put("speakers_enabled",new String[]{
+   "Služba už byla zapnutá. Po návratu zůstane zapnutá, pomoc s ovládáním skončí.",
+   "The service was already enabled. Remote assistance will end when you return and the service will stay enabled.",
+   "Der Dienst war bereits aktiviert. Die Fernbedienungshilfe endet bei der Rückkehr. Der Dienst bleibt eingeschaltet.",
+   "Le service était déjà activé. À votre retour, l’aide à la télécommande s’arrêtera et le service restera activé.",
+   "El servicio ya estaba activo. Al volver, terminará la ayuda con el mando y el servicio seguirá activo.",
+   "Usługa była już włączona. Po powrocie pomoc w obsłudze pilotem zakończy się, a usługa pozostanie włączona."
+  });
+  TEXT.put("speakers_no_access",new String[]{
+   "Nastavení zpřístupnění nelze otevřít. Vraťte se zpět a zkuste vstup bez pomocníka.",
+   "Accessibility settings could not be opened. Go back and try opening without assistance.",
+   "Die Bedienungshilfen konnten nicht geöffnet werden. Gehen Sie zurück und versuchen Sie es ohne Hilfe.",
+   "Impossible d’ouvrir les réglages d’accessibilité. Revenez en arrière et essayez sans aide.",
+   "No se pueden abrir los ajustes de accesibilidad. Vuelva atrás e inténtelo sin ayuda.",
+   "Nie można otworzyć ustawień ułatwień dostępu. Wróć i spróbuj bez pomocy."
+  });
+  TEXT.put("speakers_missing",new String[]{
+   "Nabídku reproduktorů nelze z aplikace otevřít. Zkuste ji vyhledat přímo v nastavení Ambilight na TV.",
+   "This app cannot open speaker settings on your TV. Check the TV’s Ambilight menu for this option.",
+   "Der Fernseher erlaubt dieser App keinen Zugriff auf die Lautsprechereinstellungen. Prüfen Sie, ob diese im Ambilight-Menü des Fernsehers verfügbar sind.",
+   "Ce téléviseur ne permet pas à l’application d’ouvrir les réglages des enceintes. Vérifiez s’ils sont disponibles dans le menu Ambilight du téléviseur.",
+   "El televisor no permite abrir los ajustes de los altavoces desde esta aplicación. Compruebe si están disponibles en el menú Ambilight del televisor.",
+   "Telewizor nie pozwala tej aplikacji otworzyć ustawień głośników. Sprawdź, czy są dostępne w menu Ambilight w telewizorze."
+  });
+  TEXT.put("speakers_busy",new String[]{
+   "Nejprve dokončete nebo ukončete nastavení Ambilight Air pro Hue. Pak znovu otevřete nabídku reproduktorů.",
+   "Finish or exit Ambilight Air setup for Hue first. Then open the speaker menu again.",
+   "Schließen Sie zuerst die Einrichtung von Ambilight Air für Hue ab oder beenden Sie sie. Öffnen Sie dann erneut das Lautsprechermenü.",
+   "Terminez ou quittez d’abord la configuration d’Ambilight Air pour Hue. Ouvrez ensuite à nouveau le menu des enceintes.",
+   "Primero complete o cierre la configuración de Ambilight Air para Hue. Luego vuelva a abrir el menú de los altavoces.",
+   "Najpierw dokończ lub zamknij konfigurację Ambilight Air dla Hue. Następnie ponownie otwórz menu głośników."
+  });
   TEXT.put("native_mode",new String[]{"nativní režim","native mode","nativer Modus","mode natif","modo nativo","tryb natywny"});
   TEXT.put("native_resume",new String[]{
    "Obnovení nativní synchronizace Hue",
