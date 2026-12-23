@@ -38,10 +38,37 @@ final class NativeSession {
   api.verifyBridge(mac);
   return api;
  }
+ // Called off the UI and streaming threads. No lamp identifiers or Bridge data in the log.
+ static void timing(Context c,String id){
+  if(JointSpace.privateOnly(c)||!JointSpace.knownBlack()){
+   Diagnostics.event(id,"native.timing","model=unsupported");return;
+  }
+  try{
+   int immersion=PhilipsStatus.immersion(c);
+   int lamps=0,min=Integer.MAX_VALUE,max=-1,fall=-1;
+   try(Cursor rows=c.getContentResolver().query(Uri.withAppendedPath(NativeLink.BASE,"HueLampsInfo"),
+       new String[]{"Placement"},"ConfigureStatus=?",new String[]{"1"},null)){
+    if(rows!=null)while(rows.moveToNext()&&lamps<10){
+     lamps++;
+     if(rows.isNull(0))continue;
+     int placement=rows.getInt(0);
+     int rise=NativeTiming.transition(immersion,placement,false);
+     if(rise<0)continue;
+     min=Math.min(min,rise);max=Math.max(max,rise);
+     fall=Math.max(fall,NativeTiming.transition(immersion,placement,true));
+    }
+   }
+   Diagnostics.event(id,"native.timing","immersion="+(immersion<0?"unavailable":immersion)+" reader_enabled="+PhilipsStatus.enabled(c)+
+       " selected="+lamps+" estimated_setup_sleep_ms="+lamps*250+
+       (max<0?" transition=unknown":" per_lamp_estimate_rise_ms="+min+"-"+max+" max_fall_ms="+fall));
+  }catch(InterruptedException e){Thread.currentThread().interrupt();}
+  catch(Exception unavailable){Diagnostics.error(id,"native.timing.unavailable",unavailable);}
+ }
  // Capture independently of LastStatus. A failed DTLS attempt can suppress its next fetch.
  static void capture(Context c,String id,long token)throws Exception{
-  if(!NativeGuard.affected()||JointSpace.privateOnly(c))return;
+  if(JointSpace.privateOnly(c)||!NativeDiscovery.guarded(c))return;
   String mac=UiStatus.nativeMac(c);
+  if(NativeDiscovery.monitorOnly(c)&&!"BSB002".equals(UiStatus.bridgeModel(c,mac)))return;
   TreeSet<Integer> selection=selected(c);
   JSONObject states=new JSONObject();
   HueLightRestorer restorer=new HueLightRestorer(api(c,mac));
@@ -58,7 +85,7 @@ final class NativeSession {
   Context c=context.getApplicationContext();
   new Thread(()->{
    try{
-    if(!NativeGuard.affected()||JointSpace.privateOnly(c))return;
+    if(JointSpace.privateOnly(c)||!NativeDiscovery.guarded(c))return;
     String mac=UiStatus.nativeMac(c);
     if(!"BSB002".equalsIgnoreCase(UiStatus.bridgeModel(c,mac)))return;
     String lights=selected(c).toString();
@@ -83,6 +110,10 @@ final class NativeSession {
         nextCheck=SystemClock.elapsedRealtime()+NativeGuard.Window.HOLD_MS;
        }
        if(guard.sample(status,active)){
+        if(NativeDiscovery.monitorOnly(c)){
+         Diagnostics.event(id,"native.v2.lease_lost","action=observe_only profile=107");
+         return;
+        }
         if(!canRetry(c,id,token,mac,lights,link)||!window.open(SystemClock.elapsedRealtime())
             ||!NativeObservation.startRecovery(token))return;
         // Preserve the saved switch and the service's in-memory transport state.
@@ -139,7 +170,7 @@ final class NativeSession {
    }
    if(!same(c,token,mac,lights))return;
    TvApiClient tv=new TvApiClient(c,id);
-   if(freeSince>=0 && SystemClock.elapsedRealtime()-freeSince>=2000
+   if(!NativeDiscovery.monitorOnly(c)&&freeSince>=0 && SystemClock.elapsedRealtime()-freeSince>=2000
        &&NativeGuard.safe(false,tv.getPower(),UiStatus.nativeActiveValue(),link.bridgeStatus(),same(c,token,mac,lights))){
     Thread.sleep(500);
     if(!NativeGuard.safe(false,tv.getPower(),UiStatus.nativeActiveValue(),link.bridgeStatus(),same(c,token,mac,lights)))return;

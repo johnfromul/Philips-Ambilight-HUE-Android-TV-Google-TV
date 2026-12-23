@@ -18,7 +18,17 @@ final class NativeDiscovery {
  private NativeDiscovery(){}
  private static final String STOCK="0e865164982b371e24496a543c3c79670a51e96f2d1cbc41c0e8011b2ff197f4";
  private static volatile Boolean affected;
- private static volatile boolean exact;
+ private static volatile boolean exact,older;
+ // .107 shares the stream status defect but has no verified warm start.
+ static boolean monitorOnly(Context c){affected(c);return older;}
+ static boolean guarded(Context c){return NativeGuard.affected()||monitorOnly(c);}
+ static void report(Context c,String id){
+  boolean supported=!JointSpace.privateOnly(c);
+  boolean discovery=supported&&affected(c),watch=supported&&guarded(c);
+  Diagnostics.event(id,"native.compatibility","profile="+(older?"107":exact?"214":"other")+
+      " discovery="+discovery+" snapshot_watch="+watch+" retry_allowed="+(watch&&!older)+
+      " warm_start="+(supported&&exact&&NativeGuard.affected())+" processed_black="+JointSpace.knownBlack());
+ }
  static boolean stock(Context c){return affected(c)&&exact;}
  private static synchronized boolean affected(Context c){
   if(affected!=null)return affected;
@@ -28,7 +38,10 @@ final class NativeDiscovery {
     java.security.MessageDigest hash=java.security.MessageDigest.getInstance("SHA-256");
     byte[] buf=new byte[16384];
     for(int n;(n=in.read(buf))!=-1;)hash.update(buf,0,n);
-    return affected=exact=STOCK.equals(String.format(java.util.Locale.ROOT,"%064x",new java.math.BigInteger(1,hash.digest())));
+    String digest=String.format(java.util.Locale.ROOT,"%064x",new java.math.BigInteger(1,hash.digest()));
+    exact=STOCK.equals(digest);
+    older=NativeGuard.pair107(MainMenuFooter.firmware(),NativeGuard.library(),digest);
+    return affected=exact||older;
    }
   }catch(Exception inaccessible){return affected=NativeGuard.affected();}
  }

@@ -536,6 +536,18 @@ public final class RootSyncService extends Service {
    String host=prefs.getString("host",""),key=prefs.getString("token",""),client=prefs.getString("clientkey",""),bridge=prefs.getString("mac","");
    stage="tv_pair";if(!UiStatus.paired(this)&&!PhilipsStatus.candidate(this))throw new IllegalStateException("TV API pairing is missing");
    stage="native_sync";
+   long startMs=android.os.SystemClock.elapsedRealtime();
+   long sinceStop=NativeHandoff.age(bridge,startMs);
+   Diagnostics.event(diagnosticId,"direct.start.check","since_stop_ms="+sinceStop+" source="+
+       (JointSpace.useAir(this)?"air":JointSpace.selected(this)));
+   if(sinceStop>=0&&!reconnecting){
+    for(int n=0;n<6&&NativeHandoff.age(bridge,android.os.SystemClock.elapsedRealtime())>=0;n++){
+     if(stopRequested.get())return stopReason;
+     if(!"true".equals(UiStatus.nativeActiveValue()))break;
+     Thread.sleep(350);
+    }
+   }
+   if(stopRequested.get())return stopReason;
    DirectStatus tv=DirectStatus.read(this,diagnosticId,reconnecting,reader);
    String nativePower=tv.nativePower;
    Diagnostics.event(diagnosticId,"direct.before_start","native="+nativePower+" ambilight="+tv.ambilight);
@@ -568,6 +580,7 @@ public final class RootSyncService extends Service {
        +" firmware="+bridgeConfig.optString("swversion").replaceAll("[^0-9.]",""));
    stage="availability";
    HueEntertainmentApi.Availability available=api.available(lamps);
+   Diagnostics.event(diagnosticId,"direct.availability","online="+available.online.size()+" offline="+available.offline.size());
    boolean subset=!available.offline.isEmpty();
    boolean manualSubset=false;
    if(subset){
@@ -593,10 +606,15 @@ public final class RootSyncService extends Service {
    // while the Philips native service is still releasing its stream.
    stage="area_owner";
    String targetId=target.area.getString("id");
-   EntertainmentLease.Owner owner=api.owner(targetId);
-   if(owner!=EntertainmentLease.Owner.FREE&&!stopRequested.get()){
-    Thread.sleep(600);
+   EntertainmentLease.Owner owner;
+   for(int checks=1;;checks++){
+    if(stopRequested.get())return stopReason;
     owner=api.owner(targetId);
+    long age=NativeHandoff.age(bridge,android.os.SystemClock.elapsedRealtime());
+    int delay=NativeHandoff.delay(owner,checks,age);
+    Diagnostics.event(diagnosticId,"direct.area.owner","state="+owner+" check="+checks+" since_stop_ms="+age+" wait_ms="+delay);
+    if(delay==0)break;
+    Thread.sleep(delay);
    }
    if(owner==EntertainmentLease.Owner.UNKNOWN)throw new java.io.IOException("Bridge request failed");
    if(owner!=EntertainmentLease.Owner.FREE)throw new IllegalStateException("Entertainment area is not free");
@@ -616,6 +634,7 @@ public final class RootSyncService extends Service {
    engine=new RootSyncEngine(this,host,key,client,bridge,area,lamps,mapping,source,diagnosticId);
    if(!stopRequested.get()){
     stage="engine_start";
+    Diagnostics.event(diagnosticId,"direct.engine.start","elapsed_ms="+(android.os.SystemClock.elapsedRealtime()-startMs));
     engine.start();
     rememberResume(true);
     Diagnostics.event(diagnosticId,"direct.session.started","lights="+lamps.size());
@@ -628,6 +647,8 @@ public final class RootSyncService extends Service {
     bridgeStatusThread=new Thread(ownership,"direct-bridge-status");
     bridgeStatusThread.start();
     stage="frame_stream";
+    boolean firstDelivery=true;
+    Diagnostics.event(diagnosticId,"direct.frame_stream","elapsed_ms="+(android.os.SystemClock.elapsedRealtime()-startMs));
     long window=System.nanoTime(),total=0,max=0;int frames=0;long sent=engine.delivered();
     TvStatusMonitor monitor=new TvStatusMonitor(diagnosticId,reader,ownership.source);
     boolean loungeEnabled=air&&allowLounge(),inLounge=false;
@@ -666,6 +687,10 @@ public final class RootSyncService extends Service {
      if(bridgeStop!=null){stopReason=bridgeStop;break;}
      long begin=System.nanoTime();
      engine.tick();
+     if(firstDelivery&&engine.delivered()>0){
+      firstDelivery=false;
+      Diagnostics.event(diagnosticId,"direct.first_sent","elapsed_ms="+(android.os.SystemClock.elapsedRealtime()-startMs));
+     }
      long elapsed=System.nanoTime()-begin;
      total+=elapsed;max=Math.max(max,elapsed);frames++;
      long now=System.nanoTime();

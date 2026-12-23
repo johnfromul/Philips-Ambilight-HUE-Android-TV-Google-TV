@@ -22,7 +22,7 @@ public class Pipeline {
   }
   ByteArrayOutputStream data=new ByteArrayOutputStream();
   int[] count={0};
-  int batch=PhilipsRead.Key.values().length*3;
+  int batch=PhilipsRead.statusKeys().length*3;
   PhilipsRead.serve(k->count[0]++/batch,new ByteArrayInputStream(new byte[]{'S','S'}),new PrintStream(data));
   String[] rows=data.toString().split("\n");
   assert count[0]==batch*2&&rows.length==2;

@@ -45,6 +45,7 @@ public class MainActivity extends Activity {
   try{installedVersion=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}
   catch(android.content.pm.PackageManager.NameNotFoundException ignored){}
   Diagnostics.event("lifecycle","create","version="+installedVersion+" sdk="+android.os.Build.VERSION.SDK_INT);
+  statusWorker.execute(()->NativeDiscovery.report(getApplicationContext(),"lifecycle"));
   LinearLayout panel=new MenuLayout(this);
   panel.setOrientation(LinearLayout.VERTICAL);
   panel.setGravity(android.view.Gravity.CENTER);
@@ -354,9 +355,13 @@ public class MainActivity extends Activity {
      if(permit!=null)permit.setPower(tv,token);
      else tv.setPower(on,() -> NativeLink.notifyService(this,on,id));
     }
+    if(!on)NativeHandoff.stopped(UiStatus.nativeMac(this),token,android.os.SystemClock.elapsedRealtime());
     NativeObservation.observe(this,id,on,token);
     message="";
-    if(on)NativeSession.watch(this,id,token);
+    if(on){
+     NativeSession.watch(this,id,token);
+     new Thread(()->NativeSession.timing(getApplicationContext(),id),"HueTiming").start();
+    }
     else{
      Object stopGate=new Object();
      RootSessionGate.claim(stopGate);

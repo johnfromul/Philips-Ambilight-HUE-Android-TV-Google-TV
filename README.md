@@ -56,6 +56,8 @@ Keep TV Ambilight on. Use one sync mode at a time. Direct Sync and native V2 on 
 
 ### Direct Sync
 
+**Local test54** — Both Hue pairing and speaker setup offer **Open without assistance** first. Use the optional helper if your remote cannot navigate the Philips wizard. JointSpace Auto uses Measured on TPM231WW 201.100.107.002 and 201.100.228.214.
+
 **Ambilight Air setup in 1.15, test51 and test52** — To use **Open Ambilight Air settings** in the app, temporarily enable the Android Accessibility helper and wait for the Air receiver to be ready. QR pairing, the receiver itself and normal sync work with the helper off. See [Air setup and the alternative using ADB](docs/AIR-SETUP.md).
 
 - Pair the Bridge over HTTPS, pair the app with your TV and select your lights in a Hue Entertainment area. Check the behaviour after sync in the Hue mobile app.

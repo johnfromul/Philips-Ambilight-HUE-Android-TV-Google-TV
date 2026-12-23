@@ -11,15 +11,21 @@ public final class PhilipsRead {
     private static final int GET_CONFIG_INT=2; // confirmed in both proxy and server on this build
     enum Key {
         CONFIG(577,24585), AIR(575,24586), HUE(120,16385), STYLE(688,16398),
-        SUBMODE(689,16400), EXTERNAL(699,16391), HALO(695,16392), AI(1433,16424), MUSIC(1464,16450);
+        SUBMODE(689,16400), EXTERNAL(699,16391), HALO(695,16392), AI(1433,16424), MUSIC(1464,16450),
+        IMMERSION(122,16384);
         final int tv,acfg;
         Key(int tv,int acfg){this.tv=tv;this.acfg=acfg;}
+    }
+    // Keep diagnostics independent of the live polling protocol.
+    static Key[] statusKeys(){
+        return new Key[]{Key.CONFIG,Key.AIR,Key.HUE,Key.STYLE,Key.SUBMODE,Key.EXTERNAL,Key.HALO,Key.AI,Key.MUSIC};
     }
     interface Reader {
         long read(Key key)throws Exception;
         default int currentMode(){return -1;}
     }
     static void validate(Key key,int status,long value)throws IOException {
+        if(key==Key.IMMERSION&&value>10)throw new IOException("invalid immersion");
         if(status!=0)throw new IOException("status="+status);
         if(value<0||value>Integer.MAX_VALUE)throw new IOException("range");
         if((key==Key.AIR||key==Key.CONFIG||key==Key.HUE||key==Key.EXTERNAL)&&value>1)
@@ -119,7 +125,7 @@ public final class PhilipsRead {
     }
     // Private parent pipes only. One fixed byte requests a fresh, validated snapshot.
     static void serve(Reader reader,InputStream input,PrintStream output)throws Exception{
-        Key[] keys=Key.values();
+        Key[] keys=statusKeys();
         for(int request;(request=input.read())!=-1;){
             if(request!='S')throw new IOException("invalid request");
             deadline=System.nanoTime()+5_000_000_000L;
@@ -154,10 +160,11 @@ public final class PhilipsRead {
             if(args.length!=1)throw new IllegalArgumentException();
             Key[] keys;
             switch(args[0]){
+                case "immersion":keys=new Key[]{Key.IMMERSION};break;
                 case "control":keys=new Key[]{Key.CONFIG}; break;
                 case "air":keys=new Key[]{Key.CONFIG,Key.AIR};break;
                 case "session":
-                case "status":keys=Key.values();break;
+                case "status":keys=statusKeys();break;
                 default:throw new IllegalArgumentException();
             }
             if("session".equals(args[0]))watchSession();

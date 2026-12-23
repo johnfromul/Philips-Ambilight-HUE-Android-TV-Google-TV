@@ -20,8 +20,13 @@ final class JointSpace {
  static String selected(Context c){
   return c.getSharedPreferences("direct_tuning",0).getString("pixels","auto");
  }
+ static boolean knownBlack(){
+  String fw=MainMenuFooter.firmware();
+  return "TPM231WW_R.201.100.107.002".equals(fw)||"TPM231WW_R.201.100.228.214".equals(fw);
+ }
  static String resolved(Context c){
   String choice=selected(c);
+  if("auto".equals(choice)&&knownBlack())return "measured";
   return "auto".equals(choice)?c.getSharedPreferences("zone_probe",0).getString("source","measured"):choice;
  }
  static void rememberSides(Context c,int[] sizes){
@@ -96,12 +101,14 @@ final class JointSpace {
     previous=rgb;result.frames++;
     if(i<3)Thread.sleep(180);
    }
-  }catch(Exception e){Diagnostics.error("zones","probe."+name+".error",e);}
+  }catch(InterruptedException e){Thread.currentThread().interrupt();}
+  catch(Exception e){Diagnostics.error("zones","probe."+name+".error",e);}
   finally{if(api!=null)api.closeMeasuredStream();}
   Diagnostics.event("zones","probe."+name,result.toString());
   return result;
  }
  static String choose(String mode,Sample measured,Sample processed){
+  if("auto".equals(mode)&&knownBlack())return measured.usable()?"measured":null;
   if("processed".equals(mode))return processed.usable()?"processed":null;
   if("measured".equals(mode))return measured.usable()?"measured":null;
   if(measured.usable()&&measured.lit>0&&processed.lit==0)return "measured";
@@ -115,6 +122,17 @@ final class JointSpace {
   return "processed".equals(source)&&processed.usable()&&processed.lit==0
       &&measured.usable()&&measured.lit>0;
  }
+ static Sample measuredProbe(Context c,int[] sizes,String mode)throws InterruptedException{
+  Sample result=sample(c,sizes,false);
+  if(Thread.currentThread().isInterrupted())throw new InterruptedException();
+  if(!result.usable()&&knownBlack()&&!"processed".equals(mode)){
+   Diagnostics.event("zones","probe.measured.retry","first_frames="+result.frames);
+   Thread.sleep(250);
+   result=sample(c,sizes,false);
+  }
+  if(Thread.currentThread().isInterrupted())throw new InterruptedException();
+  return result;
+ }
  static String probe(Context c)throws Exception{
   TvApiClient api=new TvApiClient(c);
   api.limitOperationTime(8000);
@@ -127,11 +145,17 @@ final class JointSpace {
   int[] sizes=topology(api.getAmbilightTopology());
   rememberSides(c,sizes);
   Diagnostics.event("zones","probe.topology","left,top,right,bottom="+Arrays.toString(sizes));
-  Sample measured=sample(c,sizes,false),processed=sample(c,sizes,true);
-  String source=choose(selected(c),measured,processed);
+  String mode=selected(c);
+  Sample measured=measuredProbe(c,sizes,mode);
+  boolean skip=knownBlack()&&"auto".equals(mode);
+  Sample processed=skip?new Sample():sample(c,sizes,true);
+  if(Thread.currentThread().isInterrupted())throw new InterruptedException();
+  String source=choose(mode,measured,processed);
+  Diagnostics.event("zones","probe.decision","mode="+mode+" known_black="+knownBlack()+
+      " measured_frames="+measured.frames+" processed_frames="+(skip?"skipped":processed.frames)+" selected="+source);
   if(source==null)throw new IOException("No readable colour source");
   c.getSharedPreferences("zone_probe",0).edit().putString("source",source).apply();
-  processedBlack=blackDuringProbe(source,measured,processed);
+  processedBlack=blackDuringProbe(source,measured,processed)||knownBlack()&&"processed".equals(source);
   if(processedBlack)
    Diagnostics.event("zones","probe.processed_black","measured_nonblack="+measured.lit);
   Diagnostics.event("zones","probe.selected","mode="+selected(c)+" source="+source);

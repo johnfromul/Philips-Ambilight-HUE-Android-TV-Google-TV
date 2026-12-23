@@ -144,7 +144,7 @@ public final class QrPairingActivity extends Activity {
  private void complete(boolean success,String message){
   if(finished)return;
   finished=true;
-  if(success)PairingAccessibility.disableAfterPairing();
+  // QR pairing does not own the optional Air accessibility service.
   finishActivity(PHILIPS_QR);
   setResult(success?RESULT_OK:RESULT_CANCELED,new Intent().putExtra("message",message));
   finish();

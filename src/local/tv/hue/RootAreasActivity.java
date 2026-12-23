@@ -59,7 +59,8 @@ public final class RootAreasActivity extends Activity {
  private Button load,start,stop,airSettings,openLights,pairTv,bridgeSetup;
  private TextView setupStatus,mainInfo;
  private String nativeSummary="";
- private boolean nativeSyncOn,nativeStatusReading;
+ private boolean nativeSyncOn,nativeStatusReading,recentNativeStop;
+ private String lastNativeStatus="";
  private boolean airAvailable,probing;
  private String zoneState="zones_pending";
  private android.app.AlertDialog advancedMenu;
@@ -94,7 +95,7 @@ public final class RootAreasActivity extends Activity {
  private final Runnable nativeStatusRefresh=new Runnable(){
   @Override public void run(){
    refreshNativeStatus();
-   stateHandler.postDelayed(this,5000);
+   stateHandler.postDelayed(this,nativeSyncOn&&recentNativeStop?1000:5000);
   }
  };
  private final Runnable stateRefresh=new Runnable(){
@@ -126,6 +127,7 @@ public final class RootAreasActivity extends Activity {
    installedPackage=app;installedVersion=app.versionName;
    Diagnostics.event("app","app.open","version="+app.versionName+" api="+android.os.Build.VERSION.SDK_INT);
   }catch(android.content.pm.PackageManager.NameNotFoundException ignored){}
+  nativeStatusWorker.execute(()->NativeDiscovery.report(getApplicationContext(),"app"));
   AirCapability.updateHelper(this);
   airAvailable=AirCapability.available(this);
 
@@ -586,11 +588,18 @@ public final class RootAreasActivity extends Activity {
    String activityState=UiStatus.nativeActiveValue();
    boolean serviceActive="true".equals(activityState);
    String observedPower=power;
+   long elapsed=NativeHandoff.age(UiStatus.nativeMac(this),android.os.SystemClock.elapsedRealtime());
    boolean skipped=getSharedPreferences(NativeWarmStart.STORE,0).contains("skip_boot")
        &&NativeBootNotice.visible(this,observedPower,activityState,UiStatus.nativeMac(this));
    runOnUiThread(()->{
     nativeStatusReading=false;
     if(isDestroyed())return;
+    recentNativeStop=elapsed>=0;
+    String detail="switch="+observedPower+" active="+activityState+" recent_stop="+recentNativeStop;
+    if(!lastNativeStatus.equals(detail)){
+     lastNativeStatus=detail;
+     Diagnostics.event("direct","direct.start.gate",detail+" since_stop_ms="+elapsed);
+    }
     // Keep a previously observed On state through a transient TV API failure.
 
     if(serviceActive||"On".equals(observedPower))nativeSyncOn=true;
@@ -692,7 +701,7 @@ public final class RootAreasActivity extends Activity {
     int index=pixels.getSelectedItemPosition();
     sourceHint.setText(DirectText.get(this,index==2?"source_processed_hint":
         index==1?"source_measured_hint":"source_auto_hint")+"\n"+
-        (index==2&&JointSpace.processedBlack?DirectText.get(this,"processed_black")+"\n":"")+
+        (index==2&&(JointSpace.knownBlack()||JointSpace.processedBlack)?DirectText.get(this,JointSpace.knownBlack()?"processed_unsupported":"processed_black")+"\n":"")+
         SetupStrings.get(this,"colour_help"));
    }
    int airVisibility=useAir?android.view.View.VISIBLE:android.view.View.GONE;
@@ -797,9 +806,9 @@ public final class RootAreasActivity extends Activity {
    else if(running||"starting".equals(state))sourceLabel+=" · "+DirectText.get(this,"air_awaiting_stream");
   }else{
    sourceLabel=airAvailable||"zones_ready".equals(zoneState)?"JointSpace / "+JointSpace.resolved(this):"JointSpace";
-   if((running||"zones_ready".equals(zoneState))&&JointSpace.processedBlack
+   if((JointSpace.knownBlack()||(running||"zones_ready".equals(zoneState))&&JointSpace.processedBlack)
        &&"processed".equals(JointSpace.resolved(this)))
-    sourceLabel+=" · "+DirectText.get(this,"processed_black");
+    sourceLabel+=" · "+DirectText.get(this,JointSpace.knownBlack()?"processed_unsupported":"processed_black");
    if(!airAvailable)sourceLabel+=" · "+SetupStrings.get(this,zoneState);
   }
   String syncLabel=running?"✓ "+DirectText.get(this,"direct_running"):

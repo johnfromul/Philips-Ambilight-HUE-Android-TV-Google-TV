@@ -37,6 +37,7 @@ public class AccessibilityService {
 }''',
             'local/tv/hue/AssistanceHarness.java': '''package local.tv.hue;
 class Diagnostics {
+ static void event(String id,String event,String detail){}
  static void error(String id,String event,RuntimeException error){throw new AssertionError(error);}
 }
 class AirWizardRemote {

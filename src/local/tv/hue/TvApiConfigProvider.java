@@ -11,6 +11,25 @@ public class TvApiConfigProvider extends ContentProvider {
  public boolean onCreate(){return true;}
  @Override public Bundle call(String method,String arg,Bundle extras){
   getContext().enforceCallingOrSelfPermission("android.permission.DUMP","ADB provisioning only");
+  if("diagnostic-zones".equals(method)){
+   // Read-only comparison. Never change the TV source, the saved choice or the bridge.
+   Context c=getContext();Diagnostics.init(c);String id=Diagnostics.id();
+   Bundle result=new Bundle();result.putString("id",id);
+   try{
+    if(RootSyncService.sessionActive())throw new IllegalStateException("Sync active");
+    NativeDiscovery.report(c,id);
+    TvApiClient tv=new TvApiClient(c,id);tv.limitOperationTime(3500);
+    int[] sizes=JointSpace.topology(tv.getAmbilightTopology());
+    JointSpace.Sample measured=JointSpace.measuredProbe(c,sizes,"auto");
+    JointSpace.Sample processed=JointSpace.sample(c,sizes,true);
+    result.putString("measured",measured.toString());
+    result.putString("processed",processed.toString());
+    result.putString("auto",JointSpace.choose("auto",measured,processed));
+    result.putBoolean("known_black",JointSpace.knownBlack());
+    NativeSession.timing(c,id);
+   }catch(Exception e){Diagnostics.error(id,"diagnostic.zones.error",e);result.putString("error",e.getClass().getSimpleName());}
+   return result;
+  }
   if("diagnostic-check".equals(method)){
    Diagnostics.init(getContext());String id=Diagnostics.id();Diagnostics.network(getContext(),id);
    Bundle result=new Bundle();result.putString("id",id);

@@ -32,7 +32,7 @@ public class JSONObject extends java.util.HashMap<String,Object>{
             'Harness.java': '''package local.tv.hue;
 import android.content.Context;
 import org.json.JSONObject;
-class MainMenuFooter {static boolean legacy; static boolean qm161(){return legacy;}}
+class MainMenuFooter {static String fw=""; static String firmware(){return fw;} static boolean legacy; static boolean qm161(){return legacy;}}
 class AirCapability {static boolean air; static boolean available(Context c){return air;}}
 class QrPairingActivity {static boolean hasQr(Context c){return false;}}
 class Diagnostics {
@@ -44,10 +44,10 @@ class Diagnostics {
 class DirectSmoothing {static DirectColorSmoother create(Context c){return new DirectColorSmoother(0);}}
 class TvApiClient {
  static JSONObject topology,frame;
- static boolean processed;
+ static boolean processed; static int failures,calls;
  TvApiClient(Context c){} String getPower()throws java.io.IOException{return "Off";} String getAmbilightPower(){return "On";} void limitOperationTime(long t){} void openMeasuredStream(){} void closeMeasuredStream(){}
  JSONObject getAmbilightTopology(){return topology;}
- JSONObject readFrame(boolean p)throws java.io.IOException{processed=p;return frame;}
+ JSONObject readFrame(boolean p)throws java.io.IOException{calls++; if(failures-->0)throw new java.io.IOException();processed=p;return frame;}
 }
 public class Harness {
  static void check(boolean b){if(!b)throw new AssertionError();}
@@ -123,6 +123,25 @@ public class Harness {
   m.changes=0; p.changes=2;
   check("measured".equals(JointSpace.choose("auto",m,p)));
   check("processed".equals(JointSpace.choose("processed",m,p)));
+  m.frames=0;check("processed".equals(JointSpace.choose("auto",m,p)));
+  MainMenuFooter.legacy=false;
+  for(String suffix:new String[]{"107.002","228.214"}){
+   MainMenuFooter.fw="TPM231WW_R.201.100."+suffix;
+   p.frames=4;p.lit=0;
+   for(int n=0;n<2;n++){
+    m.frames=n;m.lit=n;
+    check(JointSpace.choose("auto",m,p)==null);
+    check("processed".equals(JointSpace.choose("processed",m,p)));
+   }
+   m.frames=4;m.lit=0;
+   check("measured".equals(JointSpace.choose("auto",m,p)));
+   Context cached=new Context();
+   cached.getSharedPreferences("zone_probe",0).putString("source","processed");
+   check("measured".equals(JointSpace.resolved(cached)));
+   TvApiClient.failures=2;TvApiClient.calls=0;
+   check(!JointSpace.measuredProbe(cached,new int[]{1,1,1,0},"auto").usable()&&TvApiClient.calls==2);
+  }
+  MainMenuFooter.fw="TPM231WW_R.201.100.228.215";
   m.frames=0;check("processed".equals(JointSpace.choose("auto",m,p)));
   JSONObject t=new JSONObject();t.put("left",6);t.put("top",10);t.put("right",6);
   check(java.util.Arrays.equals(JointSpace.topology(t),new int[]{6,10,6,0}));

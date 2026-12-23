@@ -28,7 +28,10 @@ public final class AirSetupActivity extends Activity {
     private final String diagnosticId=Diagnostics.id();
     private TextView status,remoteHint;
     private Button wizard,remotePermission;
-    private boolean wizardLaunched,receiverReady;
+    private boolean wizardLaunched,receiverReady,requestedEnable,visitedSettings,openingSettings,initialFocus=true;
+    private AirWizardRemote remote;
+    private final Runnable refresh=this::updateSetupButtons;
+    private String previousState="";
     private final Handler handler = new Handler(android.os.Looper.getMainLooper());
     private volatile ServerSocket server;
     private volatile boolean stopped;
@@ -66,9 +69,9 @@ public final class AirSetupActivity extends Activity {
         status=new TextView(this);
         status.setTextColor(Color.WHITE);status.setText(DirectText.get(this,"air_setup_starting"));
 
-        remotePermission=addButton(layout,"air_remote_permission",android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS);
-        wizard=addButton(layout,"air_settings","android.settings.AMBILIGHT_AIR");
+        wizard=addButton(layout,FeatureStrings.get(this,"speakers_open"),()->confirmWizard(false));
         wizard.setEnabled(false);
+        remotePermission=addButton(layout,FeatureStrings.get(this,"speakers_assist"),this::help);
         layout.addView(status);
         remoteHint=new TextView(this);
         remoteHint.setText(DirectText.get(this,"air_remote_hint"));
@@ -83,7 +86,7 @@ public final class AirSetupActivity extends Activity {
         int gap=(int)(5*getResources().getDisplayMetrics().density);
         layout.removeView(remotePermission);
         LinearLayout assistance=new MenuLayout(this);assistance.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        layout.addView(assistance,1,new LinearLayout.LayoutParams(-1,-2));
+        layout.addView(assistance,2,new LinearLayout.LayoutParams(-1,-2));
         LinearLayout.LayoutParams assistButton=new LinearLayout.LayoutParams(0,-2,1);
         assistButton.setMargins(0,gap,gap*2,gap);assistance.addView(remotePermission,assistButton);
         assistance.addView(remoteHint,new LinearLayout.LayoutParams(0,-2,1));
@@ -98,68 +101,138 @@ public final class AirSetupActivity extends Activity {
         }
         stop.setOnClickListener(v->closeSetup());
         android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(Color.rgb(25,38,65));scroll.addView(layout);setContentView(scroll);
-        remotePermission.setFocusableInTouchMode(true);
-        remotePermission.requestFocus();
+        wizard.setFocusableInTouchMode(true);
+        // Keep focus on the first choice while the receiver advertises.
+        remotePermission.setOnFocusChangeListener((v,focused)->{
+            if(focused&&visitedSettings)initialFocus=false;
+        });
         handler.postDelayed(this::closeSetup,10*60*1000L);
         new Thread(this::serve,"air-setup").start();
     }
 
-    private Button addButton(LinearLayout layout,String label,String action){
-        Button button=new Button(this);
-        button.setAllCaps(false);button.setText(DirectText.get(this,label));
-        MenuStyle.apply(button);layout.addView(button);
-        button.setOnClickListener(v->{
-            if("android.settings.AMBILIGHT_AIR".equals(action)){
-                new android.app.AlertDialog.Builder(this).setMessage(DirectText.get(this,"air_pair_instructions"))
-                    .setNegativeButton(Strings.get(this,"cancel"),null)
-                    .setPositiveButton(android.R.string.ok,(dialog,which)->openSettings(action)).show();
-            }else openSettings(action);
-        });
-        return button;
+    private Button addButton(LinearLayout layout,String label,Runnable action){
+        Button b=new Button(this);
+        b.setAllCaps(false);b.setText(label);
+        MenuStyle.apply(b);layout.addView(b);
+        b.setOnClickListener(v->{initialFocus=false;action.run();});
+        return b;
     }
 
-    private void openSettings(String action){
-        boolean airSettings="android.settings.AMBILIGHT_AIR".equals(action);
+    // A checked service can still be waiting for Android to bind it.
+    private String permission(){
         try{
-            if(airSettings){
-                if(!PairingAccessibility.ready())return;
-                PairingAccessibility.setAirRemote(true);
-                wizardLaunched=true;
-            }
-            startActivity(new Intent(action));
+            String list=android.provider.Settings.Secure.getString(getContentResolver(),
+                android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+            android.content.ComponentName self=new android.content.ComponentName(this,PairingAccessibility.class);
+            if(list!=null)for(String item:list.split(":"))
+                if(self.equals(android.content.ComponentName.unflattenFromString(item)))return "enabled";
+            return "off";
+        }catch(SecurityException unavailable){return "unknown";}
+    }
+    private void help(){
+        if(PairingAccessibility.ready()){confirmWizard(true);return;}
+        int label=getResources().getIdentifier("pairing_accessibility_label","string",getPackageName());
+        String name=label==0?"Ambilight Air":getString(label);
+        new android.app.AlertDialog.Builder(this).setMessage(FeatureStrings.get(this,"speakers_help")+"\n\n"+
+            String.format(FeatureStrings.get(this,"speakers_enable"),name))
+            .setNegativeButton(Strings.get(this,"cancel"),null)
+            .setPositiveButton(FeatureStrings.get(this,"speakers_access"),(dialog,which)->{
+                try{
+                    requestedEnable="off".equals(permission())&&!PairingAccessibility.ready();
+                    visitedSettings=true;
+                    openingSettings=true;
+                    startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
+                }catch(RuntimeException error){
+                    requestedEnable=openingSettings=false;
+                    Diagnostics.error(diagnosticId,"air.setup.access.error",error);
+                    android.widget.Toast.makeText(this,FeatureStrings.get(this,"speakers_no_access"),1).show();
+                }
+            }).show();
+    }
+    private void confirmWizard(boolean assisted){
+        if(!receiverReady&&!hasSavedAirSetup())return;
+        new android.app.AlertDialog.Builder(this).setMessage(DirectText.get(this,"air_pair_instructions"))
+            .setNegativeButton(Strings.get(this,"cancel"),null)
+            .setPositiveButton(android.R.string.ok,(dialog,which)->openWizard(assisted)).show();
+    }
+    private void openWizard(boolean assisted){
+        if(stopped||(!receiverReady&&!hasSavedAirSetup()))return;
+        try{
+            if(assisted){
+                remote=PairingAccessibility.startSpeakerRemote(requestedEnable);
+                if(remote==null){updateSetupButtons();return;}
+                requestedEnable=false; // The remote owns cleanup on Home, timeout and Back.
+            }else releasePending("manual");
+            Intent intent=new Intent("android.settings.AMBILIGHT_AIR").setPackage(SpeakerSettings.SETTINGS);
+            startActivity(intent);
+            wizardLaunched=true;
+            Diagnostics.event(diagnosticId,"air.setup.open","assisted="+assisted);
         }catch(RuntimeException error){
-            if(airSettings)endRemoteAssist();
+            endRemoteAssist("launch_failed");
             Diagnostics.error(diagnosticId,"air.setup.settings.error",error);
             status.setText(DirectText.get(this,"air_setup_failed"));
         }
     }
 
     @Override public void onBackPressed(){closeSetup();}
-
     @Override protected void onResume(){
         super.onResume();
-        if(wizardLaunched)endRemoteAssist();
-        PairingAccessibility.setReadinessListener(this::updateSetupButtons);
+        if(wizardLaunched)endRemoteAssist("return");
+        if(openingSettings){
+            openingSettings=false;
+            String state=permission();
+            if("off".equals(state)&&!PairingAccessibility.ready())requestedEnable=false;
+            Diagnostics.event(diagnosticId,"air.setup.permission.return","permission="+state+
+                " bound="+PairingAccessibility.ready()+" temporary="+requestedEnable);
+        }
+        PairingAccessibility.setReadinessListener(refresh);
         updateSetupButtons();
+        handler.postDelayed(refresh,700);
     }
-
+    @Override protected void onUserLeaveHint(){
+        super.onUserLeaveHint();
+        // Home from the setup page after granting access, before opening any wizard.
+        if(!openingSettings&&!wizardLaunched)releasePending("left_setup");
+    }
     @Override protected void onPause(){
-        PairingAccessibility.setReadinessListener(null);
+        PairingAccessibility.removeReadinessListener(refresh);
+        handler.removeCallbacks(refresh);
         super.onPause();
     }
-
     private void updateSetupButtons(){
-        if(remotePermission==null)return;
-        boolean helperReady=PairingAccessibility.ready();
-        remotePermission.setText(UiColors.marks((helperReady?"✓ ":"")+DirectText.get(this,"air_remote_permission")));
-        wizard.setEnabled(helperReady&&(receiverReady||hasSavedAirSetup()));
+        if(remotePermission==null||stopped)return;
+        boolean ready=PairingAccessibility.ready(),canOpen=receiverReady||hasSavedAirSetup();
+        String grant=permission();
+        String detail="permission="+grant+" bound="+ready+" receiver="+receiverReady+
+            " saved="+hasSavedAirSetup()+" temporary="+requestedEnable+" returned="+visitedSettings;
+        if(!previousState.equals(detail)){
+            Diagnostics.event(diagnosticId,"air.setup.helper",detail);
+            previousState=detail;
+        }
+        remotePermission.setText(UiColors.marks((ready?"✓ ":"")+FeatureStrings.get(this,
+                ready?"speakers_assisted_open":"speakers_assist")));
+        remoteHint.setText(ready?FeatureStrings.get(this,requestedEnable?"speakers_temporary":"speakers_enabled"):
+            DirectText.get(this,"enabled".equals(grant)?"air_connecting":visitedSettings?"air_not_enabled":"air_remote_hint"));
+        wizard.setEnabled(canOpen);
+        remotePermission.setEnabled(!ready||canOpen);
+        if(initialFocus&&canOpen){
+            initialFocus=false;
+            if(getCurrentFocus()==null||remotePermission.hasFocus())wizard.requestFocus();
+        }
     }
-
-    private void endRemoteAssist(){
-        if(!wizardLaunched)return;
-        wizardLaunched=false;
-        PairingAccessibility.setAirRemote(false);
+    private void releasePending(String reason){
+        if(!requestedEnable)return;
+        requestedEnable=false;
+        Diagnostics.event(diagnosticId,"air.setup.helper.release","reason="+reason+" bound="+PairingAccessibility.ready());
         PairingAccessibility.disableAfterPairing();
+    }
+    private void endRemoteAssist(String reason){
+        wizardLaunched=false;
+        if(remote!=null){
+            Diagnostics.event(diagnosticId,"air.setup.remote.end","reason="+reason);
+            remote.close();remote=null;
+        }
+        releasePending(reason);
     }
 
     private boolean hasSavedAirSetup(){
@@ -283,9 +356,8 @@ public final class AirSetupActivity extends Activity {
     private void closeListener(){
         if(stopped)return;
         stopped=true;
-        endRemoteAssist();
-        // Permission can be enabled even if the Philips wizard was never opened.
-        PairingAccessibility.disableAfterPairing();
+        endRemoteAssist("setup_closed");
+        PairingAccessibility.removeReadinessListener(refresh);
         handler.removeCallbacksAndMessages(null);
         if(server!=null)try{server.close();}catch(IOException ignored){}
         if(current==this)current=null;

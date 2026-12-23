@@ -35,6 +35,24 @@ final class PhilipsStatus {
   return "3000669".equals(android.os.Build.VERSION.INCREMENTAL)
       &&c.getSharedPreferences("root_features",0).getBoolean("read_philips",false);
  }
+ // Explicit opt-in only. Never take a Hue configuration lock for diagnostics.
+ static int immersion(Context c)throws InterruptedException{
+  if(!enabled(c))return -1;
+  String su=RootAccess.executable(),apk=c.getApplicationContext().getPackageCodePath();
+  if(su==null||!apk.matches("/[a-zA-Z0-9_./~+=-]+\\.apk"))return -1;
+  Process p=null;
+  try{
+   p=new ProcessBuilder(su,"-c","CLASSPATH='"+apk+"' /system/bin/timeout 5 /system/bin/app_process32 /system/bin local.tv.hue.PhilipsRead immersion").start();
+   p.getOutputStream().close();
+   if(!p.waitFor(6500,TimeUnit.MILLISECONDS)||p.exitValue()!=0||!enabled(c))return -1;
+   try(BufferedReader in=new BufferedReader(new InputStreamReader(p.getInputStream(),"UTF-8"))){
+    String line=in.readLine();
+    if(line==null||in.readLine()!=null||!line.matches("OK 122=([0-9]|10) batch_us=\\[[0-9]+, [0-9]+, [0-9]+\\]"))return -1;
+    return Integer.parseInt(line.substring(7,line.indexOf(' ',7)));
+   }
+  }catch(java.io.IOException|SecurityException unavailable){return -1;}
+  finally{if(p!=null&&p.isAlive())p.destroyForcibly();}
+ }
  static boolean candidate(Context c){return JointSpace.useAir(c)&&enabled(c);}
  static boolean musicActive(){
   PhilipsStatus value=recent;

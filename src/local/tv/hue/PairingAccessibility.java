@@ -21,12 +21,13 @@ public final class PairingAccessibility extends AccessibilityService {
  static void disableAfterPairing(){
   PairingAccessibility service=instance;
   if(service==null)return;
-  try{service.disableSelf();}
+  try{Diagnostics.event("air","air.helper.disable","reason=temporary_session_end");service.disableSelf();}
   catch(RuntimeException error){Diagnostics.error("pairing","accessibility.disable.failed",error);}
  }
 
  @Override protected void onServiceConnected(){
   instance=this;
+  Diagnostics.event("air","air.helper.connected","bound=true");
   configureWindowAccess(false);
   reportReadiness();
  }
@@ -48,7 +49,7 @@ public final class PairingAccessibility extends AccessibilityService {
   if(service.airRemote==null)service.startRemote(false,false);
  }
 
- // The speaker shortcut owns only its own session. Never borrow an active Hue wizard.
+ // Both setup paths go through Philips settings. Never borrow another wizard session.
  static AirWizardRemote startSpeakerRemote(boolean temporary){
   PairingAccessibility service=instance;
   if(service==null||(service.airRemote!=null&&!service.airRemote.isClosed()))return null;
@@ -73,6 +74,7 @@ public final class PairingAccessibility extends AccessibilityService {
  @Override public void onInterrupt(){closeAirRemote();}
 
  @Override public void onDestroy(){
+  Diagnostics.event("air","air.helper.disconnected","bound=false");
   if(instance==this){instance=null;reportReadiness();}
   closeAirRemote();
   super.onDestroy();

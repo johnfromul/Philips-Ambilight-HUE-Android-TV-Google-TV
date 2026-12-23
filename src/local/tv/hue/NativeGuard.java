@@ -46,6 +46,14 @@ final class NativeGuard {
    }
   }
  }
+ // Compare the entire package and library for the newly supported revision.
+ static final String JNI107="65f63c1bee93e925a1fd3cfe985f0c52d571d78122ae1d8622a019e9ea610480";
+ static final String APK107="1270d6a725569342c63e93ff2376a03e1f8d11ddd4c27cf65a3f46bed381786a";
+ static boolean pair107(String fw,String library,String apk){
+  return "TPM231WW_R.201.100.107.002".equals(fw)&&JNI107.equals(library)&&APK107.equals(apk);
+ }
+ private static volatile String binary="";
+ static String library(){affected();return binary;}
  private static volatile Boolean broken;
  // The JNI getHueStreamStatus in this build always returns zero. Match the binary,
  // not just a chassis name. A firmware change must opt out of this workaround.
@@ -56,6 +64,7 @@ final class NativeGuard {
    byte[] b=new byte[8192];
    for(int n;(n=in.read(b))!=-1;)digest.update(b,0,n);
    String hex=String.format(java.util.Locale.ROOT,"%064x",new java.math.BigInteger(1,digest.digest()));
+   binary=hex;
    return broken="932d912ac7c4e2e7851f9d788663c8ef3dbbcf394e8c374fbc1672c4571584ba".equals(hex);
   }catch(Exception unsupported){return broken=false;}
  }

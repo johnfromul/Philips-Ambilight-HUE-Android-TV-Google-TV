@@ -9,6 +9,14 @@ final class DirectText {
    case "source_auto_hint":a=new String[]{"Automatika porovná oba zdroje JointSpace. Pokud processed vrací jen černou a measured barvy, použije measured.","Automatic compares both JointSpace sources. If processed returns only black and measured has colour, it uses measured.","Automatik prüft beide JointSpace-Quellen. Liefert processed nur Schwarz und measured Farben, wird measured verwendet.","Le mode automatique compare les deux sources JointSpace. Si processed ne renvoie que du noir et measured des couleurs, il choisit measured.","El modo automático compara ambas fuentes JointSpace. Si processed solo devuelve negro y measured ofrece colores, elige measured.","Tryb automatyczny porównuje oba źródła JointSpace. Jeśli processed zwraca tylko czerń, a measured kolory, wybiera measured."};break;
    case "source_measured_hint":a=new String[]{"Barvy vycházejí z obrazu. Změna stylu Ambilight je obvykle neovlivní.","Colours follow the picture. Changing the Ambilight style usually has no effect.","Die Farben folgen dem Bild. Der Ambilight-Stil hat meist keinen Einfluss.","Les couleurs suivent l’image. Le style Ambilight est généralement sans effet.","Los colores siguen la imagen. El estilo Ambilight no suele afectarles.","Kolory zależą od obrazu. Zmiana stylu Ambilight zwykle nie ma na nie wpływu."};break;
    case "source_processed_hint":a=new String[]{"Podle TV mohou barvy zohlednit styl Ambilight. Pokud Hue zůstanou zhasnuté, zkuste automatiku nebo measured.","Depending on the TV, colours may reflect the Ambilight style. If Hue lights stay dark, try Automatic or measured.","Je nach TV kann der Ambilight-Stil die Farben beeinflussen. Bleiben die Hue-Lampen dunkel, wählen Sie Automatik oder measured.","Selon le téléviseur, le style Ambilight peut influer sur les couleurs. Si les lampes Hue restent éteintes, essayez le mode automatique ou measured.","Según el televisor, el estilo Ambilight puede afectar a los colores. Si las luces Hue siguen apagadas, pruebe el modo automático o measured.","W zależności od telewizora styl Ambilight może wpływać na kolory. Jeśli światła Hue pozostają zgaszone, wybierz tryb automatyczny lub measured."};break;
+   case "processed_unsupported":a=new String[]{
+    "Tento firmware vrací v Processed jen černou. Zvolte Measured.",
+    "Processed returns only black on this firmware. Select Measured.",
+    "Processed liefert bei dieser Firmware nur Schwarz. Wählen Sie Measured.",
+    "Avec ce micrologiciel, Processed ne renvoie que du noir. Choisissez Measured.",
+    "Con este firmware, Processed solo devuelve negro. Elige Measured.",
+    "W tej wersji oprogramowania Processed zwraca tylko czerń. Wybierz Measured."
+   };break;
    case "processed_black":a=new String[]{"Při kontrole jen černá. Zkuste measured.","Only black during the check. Try measured.","Beim Test nur Schwarz. Versuchen Sie measured.","Uniquement du noir au test. Essayez measured.","Solo negro en la prueba. Pruebe measured.","Podczas testu tylko czerń. Wypróbuj measured."};break;
    case "music_short":a=new String[]{"Hudba","Music","Musik","Musique","Música","Muzyka"};break;
    case "music_auto":a=new String[]{"Automaticky při stylu Hudba (Philips)","Auto when Philips follows audio","Automatisch beim Philips-Musikstil","Automatique en mode Musique Philips","Automático en modo Música de Philips","Automatycznie w trybie Muzyka Philips"};break;
@@ -149,14 +157,29 @@ final class DirectText {
    case "subset_unavailable":a=new String[]{"Samostatnou oblast pro vybraná světla se nepodařilo připravit. V aplikaci Philips Hue vytvořte zábavní oblast pouze s těmito světly a zvolte ji v nastavení světel na TV.", "Could not prepare a separate area for the selected lights. Create an Entertainment area containing only those lights in the Philips Hue app, then select it in Light settings on the TV.", "Für die ausgewählten Lampen konnte kein eigener Hue-Entertainment-Bereich vorbereitet werden. Erstellen Sie in der Philips Hue App einen neuen Hue-Entertainment-Bereich nur mit diesen Lampen und wählen Sie ihn in den Lampeneinstellungen am Fernseher.", "Impossible de préparer une zone pour les lampes sélectionnées. Dans l’application Philips Hue, créez une zone de loisirs contenant uniquement ces lampes, puis sélectionnez-la dans les réglages des lampes du téléviseur.", "No se pudo preparar una zona para las luces seleccionadas. Crea en la aplicación Philips Hue una zona de ocio que contenga solo esas luces y selecciónala en los ajustes de luces del televisor.", "Nie udało się przygotować odrębnej strefy dla wybranych świateł. Utwórz w aplikacji Philips Hue strefę rozrywki tylko z tymi światłami i wybierz ją w ustawieniach lamp na telewizorze."};break;
    case "sync_failed":a=new String[]{"Přímá synchronizace selhala. Podrobnosti jsou v diagnostice.","Direct synchronization failed. See the diagnostic log for details.","Direkte Synchronisierung fehlgeschlagen. Details stehen im Diagnoseprotokoll.","Échec de la synchronisation directe. Consultez le journal de diagnostic.","Falló la sincronización directa. Consulte el registro de diagnóstico.","Synchronizacja bezpośrednia nie powiodła się. Szczegóły znajdują się w dzienniku diagnostycznym."};break;
    case "finish_air_setup":a=new String[]{"Nejprve dokončete nebo ukončete párování Ambilight Air.","Finish or close Ambilight Air pairing first.","Schließen oder beenden Sie zuerst die Ambilight Air-Kopplung.","Terminez ou fermez d’abord l’association Ambilight Air.","Primero termine o cierre la vinculación de Ambilight Air.","Najpierw zakończ lub zamknij parowanie Ambilight Air."};break;
-   case "air_remote_permission":a=new String[]{"Povolit opravu ovladače v průvodci","Enable remote control assistance in the wizard","Bedienungshilfe \"Ambilight Air - Assistentenhilfe\" aktivieren","Activer l’aide à la télécommande dans l’assistant","Activar la ayuda del mando en el asistente","Włącz obsługę pilota w kreatorze"};break;
    case "air_remote_hint":a=new String[]{
-    "Nejprve povolte pomocníka v nastavení zpřístupnění. Jakmile se zobrazí zelená fajfka, můžete otevřít nastavení reproduktorů.",
-    "Enable the helper in Accessibility settings first. Once the green check mark appears, you can open the speaker settings.",
-    "Aktivieren Sie zuerst die Assistentenhilfe in den Bedienungshilfen. Sobald das grüne Häkchen erscheint, können Sie die Lautsprechereinstellungen öffnen.",
-    "Activez d’abord l’aide dans les paramètres d’accessibilité. Lorsque la coche verte apparaît, vous pouvez ouvrir les paramètres des enceintes.",
-    "Activa primero la ayuda en los ajustes de accesibilidad. Cuando aparezca la marca verde, podrás abrir los ajustes de los altavoces.",
-    "Najpierw włącz pomocnika w ustawieniach ułatwień dostępu. Gdy pojawi się zielony znacznik, możesz otworzyć ustawienia głośników."
+    "Pomocníka použijte jen tehdy, když v průvodci nefungují šipky nebo OK.",
+    "Use assistance only if the arrow keys or OK do not work in the wizard.",
+    "Nutzen Sie die Hilfe nur, wenn Pfeiltasten oder OK im Assistenten nicht funktionieren.",
+    "Utilisez l’aide uniquement si les flèches ou OK ne fonctionnent pas dans l’assistant.",
+    "Usa la ayuda solo si las flechas o el botón OK no funcionan en el asistente.",
+    "Użyj pomocy tylko wtedy, gdy w kreatorze nie działają strzałki lub OK."
+   };break;
+   case "air_not_enabled":a=new String[]{
+    "Pomocník není zapnutý. Můžete pokračovat bez něj.",
+    "Assistance is off. You can continue without it.",
+    "Die Hilfe ist aus. Sie können ohne Hilfe fortfahren.",
+    "L’aide est désactivée. Vous pouvez continuer sans elle.",
+    "La ayuda está desactivada. Puedes continuar sin ella.",
+    "Pomoc jest wyłączona. Możesz kontynuować bez niej."
+   };break;
+   case "air_connecting":a=new String[]{
+    "Služba je povolená, čekám na připojení. Lze pokračovat bez ní.",
+    "Service enabled. Waiting for connection. You can continue without it.",
+    "Dienst aktiviert. Warte auf Verbindung. Sie können ohne Hilfe fortfahren.",
+    "Service activé, en attente de connexion. Vous pouvez continuer sans aide.",
+    "Servicio activado. Esperando conexión. Puedes continuar sin ayuda.",
+    "Usługa włączona. Oczekiwanie na połączenie. Możesz kontynuować bez pomocy."
    };break;
    case "air_setup":a=new String[]{"Spárovat Ambilight Air","Pair Ambilight Air","Ambilight Air koppeln","Associer Ambilight Air","Vincular Ambilight Air","Sparuj Ambilight Air"};break;
    case "air_network":a=new String[]{"Otevřít nastavení sítě","Open network settings","Netzwerkeinstellungen öffnen","Ouvrir les réglages réseau","Abrir los ajustes de red","Otwórz ustawienia sieci"};break;
