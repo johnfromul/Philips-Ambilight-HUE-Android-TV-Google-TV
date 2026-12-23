@@ -2,7 +2,7 @@
 
 ## Export a ZIP on the TV
 
-In test51, reproduce the issue once and note the local time, what you saw on the TV and lights, and any operation ID. Open **Advanced settings → Export diagnostics to ZIP** before clearing data or reinstalling.
+In test51 and test52, reproduce the issue once and note the local time, what you saw on the TV and lights, and any operation ID. Open **Advanced settings → Export diagnostics to ZIP** before clearing data or reinstalling.
 
 On Android 10 and later the file is in `Download/Ambilight+HUE/Diag`. Older versions can use app storage. Check the path in the confirmation dialog. Export only saves a local file. Review `summary.txt` and the diagnostic history for device names, network addresses and identifiers before sharing privately. For an existing forum report, use your nickname as the ZIP filename.
 

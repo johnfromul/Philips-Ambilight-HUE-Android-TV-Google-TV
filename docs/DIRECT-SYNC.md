@@ -1,14 +1,14 @@
 # Direct Sync
 
-Direct Sync sends colours to a Hue Entertainment area. In 1.15 and test51, stop sync and open **Advanced settings → Direct Sync colour source**. Select Automatic, measured, processed or Ambilight Air where available. Keep TV Ambilight enabled and native Hue synchronization disabled.
+Direct Sync sends colours to a Hue Entertainment area. In 1.15, test51 and test52, stop sync and open **Advanced settings → Direct Sync colour source**. Select Automatic, measured, processed or Ambilight Air where available. Keep TV Ambilight enabled and native Hue synchronization disabled.
 
 - [Set up Ambilight Air](AIR-SETUP.md) or use the TV API for measured colours. Pair the app with the TV from the Direct Sync screen before starting.
 - Pair the Bridge over HTTPS and approve its certificate when prompted. Select the paired Bridge and save the Entertainment area and lights in **Light settings**. Set position, brightness and transition smoothing there. Stop Direct Sync before editing lights or switching Bridges.
 - Set light behaviour after stopping in the Philips Hue mobile app under the selected Entertainment area.
 - Direct Sync remembers a running session across standby and full reboot. Choosing **Stop** clears that request. See the [OLED909 tests and prerequisites](RELEASE-1.15-test2.md#automatic-resume).
-- For unexpected stops in test51, [export a diagnostic ZIP](DIAGNOSTICS.md#export-a-zip-on-the-tv) after the issue. For longer tests, see [USB diagnostics](DIAGNOSTICS.md#long-running-direct-sync-log-to-usb).
+- For unexpected stops in test51 and test52, [export a diagnostic ZIP](DIAGNOSTICS.md#export-a-zip-on-the-tv) after the issue. For longer tests, see [USB diagnostics](DIAGNOSTICS.md#long-running-direct-sync-log-to-usb).
 
-## Unreachable lights in test51
+## Unreachable lights in test51 and test52
 
 If a lamp is still unreachable on the second check, try again after restoring power, cancel or continue with the reachable lamps. Continuing can create a matching Entertainment area. Your saved lamp selection stays intact.
 
@@ -22,7 +22,7 @@ Direct Sync infers that Ambilight Air is enabled when the running session uses A
 
 > **Warning about live TV channel scrolling**
 >
-> On the OLED909, the Philips channel list sometimes scrolled by itself during live DVB-S2 viewing with the Accessibility helper enabled. The issue stopped when the helper was turned off. In 1.15 and test51, enable it for **Open Ambilight Air settings** in the app and check that it is off after the wizard. QR pairing and normal Air sync work with it off. See [Air setup](AIR-SETUP.md).
+> On the OLED909, the Philips channel list sometimes scrolled by itself during live DVB-S2 viewing with the Accessibility helper enabled. The issue stopped when the helper was turned off. In 1.15, test51 and test52, enable it for **Open Ambilight Air settings** in the app and check that it is off after the wizard. QR pairing and normal Air sync work with it off. See [Air setup](AIR-SETUP.md).
 
 ## Ambilight Air in 1.15
 

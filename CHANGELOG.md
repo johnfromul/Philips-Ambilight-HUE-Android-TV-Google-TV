@@ -1,10 +1,12 @@
 # Changelog
 
+## 1.15.1-test52 (development preview)
+
+Test52 preserves white and grey in JointSpace, reduces colour flashes near black in Direct Sync and records brief RGB differences between diagnostic snapshots. See the [release notes and OLED909 test results](docs/RELEASE-1.15.1-test52.md).
+
 ## 1.15.1-test51 (development preview)
 
-**Replacement build 130.** JointSpace preserves neutral colours and applies less correction to pale shades. Direct Sync uses separate thresholds for fading to black and lighting up again. New diagnostics track colour differences between snapshots. Users of build 129 need to install the replacement APK manually because the version name is unchanged.
-
-Test51 checks conflicting Ambilight status before stopping an active Air session on Philips build 3000669. It resolves Hue channels within the selected area, supports larger inventories and lets users retry or skip unreachable lamps. It also improves Bridge discovery and manual IP entry, adds PIN entry via an authorised ADB computer, reports native recovery results and exports diagnostics to ZIP. See the [release notes, limitations and test results](docs/RELEASE-1.15.1-test51.md).
+Android version code 129. Test51 checks conflicting Ambilight status before stopping an active Air session on Philips build 3000669. It resolves Hue channels within the selected area, supports larger inventories and lets users retry or skip unreachable lamps. It also improves Bridge discovery and manual IP entry, adds PIN entry via an authorised ADB computer, reports native recovery results and exports diagnostics to ZIP. See the [release notes, limitations and test results](docs/RELEASE-1.15.1-test51.md).
 
 ## 1.15 (stable)
 

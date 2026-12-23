@@ -1,12 +1,12 @@
-# Installation and setup for 1.15 and test51
+# Installation and setup for 1.15 and test52
 
 Use a compatible Philips Android TV or Google TV running Android 8 or later. Connect the TV and Hue Bridge to the same local network and enable Ambilight. See [Compatibility](COMPATIBILITY.md) for tested models.
 
 ## Install or update
 
-**Replacing an earlier test51 installation.** Android version code 130 replaces code 129. The version name is unchanged, so you need to download the replacement APK manually and install it over the existing app. Keep your saved data. You can check the APK against [SHA256SUMS.txt](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/download/v1.15.1-test51/SHA256SUMS.txt).
+Test52 has Android version code 130. You can verify the APK against [SHA256SUMS.txt](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/download/v1.15.1-test52/SHA256SUMS.txt).
 
-- **Preview** · [Download test51](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/download/v1.15.1-test51/Ambilight-Hue-1.15.1-test51.apk). From 1.15 or test41–test50, you can also open **Advanced settings → Check for updates**, enable **Include beta releases** and check again.
+- **Preview** · [Download test52](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/download/v1.15.1-test52/Ambilight-Hue-1.15.1-test52.apk). From 1.15 or test41–test51, you can also open **Advanced settings → Check for updates**, enable **Include beta releases** and check again.
 - **Stable** · [Download the latest stable APK](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/latest/download/Ambilight-Hue-latest.apk). Leave beta releases off to stay on the stable channel.
 
 Stop sync before a manual update. Keep the existing app installed to preserve its data. Confirm the Android installer and reopen the app. Disabling beta releases after installing a preview affects future update checks only.
@@ -16,7 +16,7 @@ If you already use ADB, you can install the downloaded APK from a computer. Repl
 ```sh
 export TV_SERIAL=192.0.2.10:5555
 adb connect "$TV_SERIAL"
-adb -s "$TV_SERIAL" install -r Ambilight-Hue-1.15.1-test51.apk
+adb -s "$TV_SERIAL" install -r Ambilight-Hue-1.15.1-test52.apk
 adb -s "$TV_SERIAL" shell am start -W -n local.tv.hue/.RootAreasActivity
 ```
 
@@ -31,7 +31,7 @@ adb -s "$TV_SERIAL" shell am start -W -n local.tv.hue/.RootAreasActivity
 
 Test51 still uses QR pairing on supported TVs. On a PIN-only TV, try **TV** first. If the Philips prompt covers the input field, use **PC · ADB** with a computer already authorised for ADB on that TV.
 
-1. With Python 3 and ADB available, open a terminal at the root of the test51 source tree. Run `adb devices` and find the TV serial. Replace `SERIAL` below with that entry.
+1. With Python 3 and ADB available, open a terminal at the root of the test52 source tree. Run `adb devices` and find the TV serial. Replace `SERIAL` below with that entry.
 2. Run `python3 tools/pair_pin.py -s SERIAL` using the [included script](../tools/pair_pin.py).
 3. Select **PC · ADB** on the TV. Leave the Philips prompt open and enter the four digits at the terminal within 30 seconds. Check the result on the TV.
 4. If the request expires, start a fresh request and use the new PIN. Never share your PIN or pairing data.

@@ -18,7 +18,12 @@ class UpdateHarness {
         check(!UpdateVersion.eligible("hue-notifications-v1.0.0", false, false));
         check(!UpdateVersion.eligible("hue-notifications-v1.0.0", false, true));
         String preview = "v1.15.1-test51";
-        // A reissued preview with the same tag needs a manual APK update.
+        String next = "v1.15.1-test52";
+        check(UpdateVersion.compare(next, "1.15.1-test51") > 0);
+        check(UpdateVersion.compare(next, "1.15.1-test52") == 0);
+        check(UpdateVersion.compare("v1.15.1", "1.15.1-test52") > 0);
+        check(UpdateVersion.eligible(next, true, true));
+        check(!UpdateVersion.eligible(next, true, false));
         check(UpdateVersion.compare(preview, "1.15.1-test51") == 0);
         check(UpdateVersion.compare(preview, "1.15-test50") > 0);
         check(UpdateVersion.compare(preview, "1.15") > 0);

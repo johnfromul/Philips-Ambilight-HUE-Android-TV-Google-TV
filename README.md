@@ -2,15 +2,15 @@
 
 Synchronise Hue colour lights with compatible Philips Android TV or Google TV models running Android 8 or later. Choose Ambilight Air or JointSpace for Direct Sync, or use the TV’s built-in Philips Hue service where available. Titan OS is unsupported.
 
-## Development preview · 1.15.1-test51 · build 130
+## Development preview · 1.15.1-test52 · build 130
 
-[**Download test51**](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/download/v1.15.1-test51/Ambilight-Hue-1.15.1-test51.apk) · [Full release notes and test results](docs/RELEASE-1.15.1-test51.md) · [Install and pair](docs/INSTALL.md) · [Export diagnostics](docs/DIAGNOSTICS.md#export-a-zip-on-the-tv)
+[**Download test52**](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/download/v1.15.1-test52/Ambilight-Hue-1.15.1-test52.apk) · [Full release notes and test results](docs/RELEASE-1.15.1-test52.md) · [Install and pair](docs/INSTALL.md) · [Export diagnostics](docs/DIAGNOSTICS.md#export-a-zip-on-the-tv)
 
-**Already on test51?** This build replaces version code 129 under the same name. Stop sync and install the new APK manually over your existing app. The updater skips releases with the same version name.
+Test52 keeps whites and greys neutral in JointSpace and reduces colour flashes when Direct Sync fades to black.
 
-Build 130 keeps neutral whites and greys in JointSpace and reduces colour flashes near black in Direct Sync. Test51 also addresses unexpected Air stops during dark scenes on Philips firmware build 3000669. It also improves Bridge discovery and area selection, lets you continue with reachable lights and adds PIN entry from an authorised computer. Use 1–10 standard Philips Hue colour lamps with one Entertainment channel per lamp. Gradient and third-party lights are outside this preview.
+It includes the [test51 improvements](docs/RELEASE-1.15.1-test51.md) to Air reliability, Bridge discovery, Hue area selection and diagnostics. Use 1–10 standard Philips Hue colour lamps with one Entertainment channel per lamp. Gradient and third-party lights are outside this preview.
 
-From 1.15 or test41–test50, open **Advanced settings → Check for updates**, enable **Include beta releases** and check again. For a manual update, stop sync and install the APK over the existing app. Confirm installation and reopen the app.
+From 1.15 or test41–test51, open **Advanced settings → Check for updates**, enable **Include beta releases** and check again. For a manual update, stop sync and install the APK over the existing app. Confirm installation and reopen the app.
 
 **Prefer stable?** [Download the latest stable APK](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/latest/download/Ambilight-Hue-latest.apk) · [Stable 1.15 release notes](docs/RELEASE-1.15.md) · [Compatibility](docs/COMPATIBILITY.md)
 
@@ -48,7 +48,7 @@ Keep TV Ambilight on. Use one sync mode at a time. Direct Sync and native V2 on 
 
 ### Direct Sync
 
-**Ambilight Air setup in 1.15 and test51** — To use **Open Ambilight Air settings** in the app, temporarily enable the Android Accessibility helper and wait for the Air receiver to be ready. QR pairing, the receiver itself and normal sync work with the helper off. See [Air setup and the alternative using ADB](docs/AIR-SETUP.md).
+**Ambilight Air setup in 1.15, test51 and test52** — To use **Open Ambilight Air settings** in the app, temporarily enable the Android Accessibility helper and wait for the Air receiver to be ready. QR pairing, the receiver itself and normal sync work with the helper off. See [Air setup and the alternative using ADB](docs/AIR-SETUP.md).
 
 - Pair the Bridge over HTTPS, pair the app with your TV and select your lights in a Hue Entertainment area. Check the behaviour after sync in the Hue mobile app.
 - Use [Ambilight Air](docs/AIR-SETUP.md) for effects supplied by the TV. With JointSpace, try **Automatic** first. **Measured** follows the picture. **Processed** may follow the TV’s Ambilight style or return black, depending on firmware.
