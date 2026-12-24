@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15.1-test54 (development preview)
+
+Build 132 adds Philips speaker settings, optional Air assistance and a virtual bottom position in JointSpace. It improves L3/R3 sampling, pause and resume, zero-brightness handling, native handoff, firmware checks and diagnostics. See [all changes since test52, including the test53 work](docs/RELEASE-1.15.1-test54.md).
+
 ## 1.15.1-test52 (development preview)
 
 Test52 preserves white and grey in JointSpace, reduces colour flashes near black in Direct Sync and records brief RGB differences between diagnostic snapshots. See the [release notes and OLED909 test results](docs/RELEASE-1.15.1-test52.md).

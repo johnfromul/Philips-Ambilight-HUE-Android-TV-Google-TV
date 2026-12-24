@@ -2,7 +2,7 @@
 
 ## Export a ZIP on the TV
 
-In test51 and test52, reproduce the issue once and note the local time, what you saw on the TV and lights, and any operation ID. Open **Advanced settings → Export diagnostics to ZIP** before clearing data or reinstalling.
+In test51 or later, reproduce the issue once and note the local time, what you saw on the TV and lights, and any operation ID. Open **Advanced settings → Export diagnostics to ZIP** before clearing data or reinstalling.
 
 On Android 10 and later the file is in `Download/Ambilight+HUE/Diag`. Older versions can use app storage. Check the path in the confirmation dialog. Export only saves a local file. Review `summary.txt` and the diagnostic history for device names, network addresses and identifiers before sharing privately. For an existing forum report, use your nickname as the ZIP filename.
 
@@ -58,6 +58,12 @@ For a read-only API health check without changing synchronization:
 
 ```sh
 adb -s TV_IP:5555 shell content call --uri content://local.tv.hue.tvapi --method diagnostic-check
+```
+
+In test54, stop Direct Sync before using the following read-only check. It compares Measured and Processed samples, reports the automatic source choice and logs supported native timing estimates. It leaves the saved source and Bridge settings unchanged.
+
+```sh
+adb -s TV_IP:5555 shell content call --uri content://local.tv.hue.tvapi --method diagnostic-zones
 ```
 
 Export and health-check operations require Android DUMP permission, available to authorized ADB shell. They are unavailable to ordinary apps. Export excludes provisioning preferences, credentials, certificate values, response bodies and authentication headers. Do not publish raw logcat or the application's shared preferences.

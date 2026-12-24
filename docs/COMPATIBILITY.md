@@ -31,7 +31,7 @@ A [48OLED810/12 owner](https://github.com/johnfromul/Philips-Ambilight-HUE-Andro
 
 [Thomas][thomas] and [Steini][steini] originally reported duplicate “LED 2” entries on the OLED810. In a follow-up test, Steini opened the hidden Philips menu using a separate shortcut app. After shortening his Wi-Fi network name, the TV listed two physical W6205 speakers under LED 1 and LED 2. He reported that Ambilight worked with the home cinema setup and still worked after restarting. We have no follow-up result from Thomas.
 
-**test54** uses the same [Philips settings shortcut](AIR-SETUP.md#philips-wireless-home-speakers). The TV handles speaker discovery and LED control. Steini tested the separate shortcut, so testing the integrated button with these speakers is still pending. His result does not establish simultaneous operation with Hue lights.
+**test54** uses the same [Philips settings shortcut](AIR-SETUP.md#philips-wireless-home-speakers). The TV handles speaker discovery and LED control. The tester also opened the integrated menu without assistance and selected two W6205 speaker LEDs. Both worked, although the TV later marked one unavailable for brightness changes. Simultaneous operation with Hue lights remains unverified.
 
 [806]: https://toengel.net/philipsblog/supportforum/topic/philips-google-tv-ambilighthue-ist-zurueck-tpm231ww-hue-bridge-pro-https-und-vieles-mehr/#post-221248
 [806-settings]: https://toengel.net/philipsblog/supportforum/topic/philips-google-tv-ambilighthue-ist-zurueck-tpm231ww-hue-bridge-pro-https-und-vieles-mehr/#post-221253

@@ -1,18 +1,20 @@
 # Direct Sync
 
-Direct Sync sends colours to a Hue Entertainment area. In 1.15, test51 and test52, stop sync and open **Advanced settings → Direct Sync colour source**. Select Automatic, measured, processed or Ambilight Air where available. Keep TV Ambilight enabled and native Hue synchronization disabled.
+Direct Sync sends colours to a Hue Entertainment area. Stop sync and open **Advanced settings → Direct Sync colour source**. Select Automatic, measured, processed or Ambilight Air where available. Keep TV Ambilight enabled and native Hue synchronization disabled.
 
 - [Set up Ambilight Air](AIR-SETUP.md) or use the TV API for measured colours. Pair the app with the TV from the Direct Sync screen before starting.
 - Pair the Bridge over HTTPS and approve its certificate when prompted. Select the paired Bridge and save the Entertainment area and lights in **Light settings**. Set position, brightness and transition smoothing there. Stop Direct Sync before editing lights or switching Bridges.
 - Set light behaviour after stopping in the Philips Hue mobile app under the selected Entertainment area.
 - Direct Sync remembers a running session across standby and full reboot. Choosing **Stop** clears that request. See the [OLED909 tests and prerequisites](RELEASE-1.15-test2.md#automatic-resume).
-- For unexpected stops in test51 and test52, [export a diagnostic ZIP](DIAGNOSTICS.md#export-a-zip-on-the-tv) after the issue. For longer tests, see [USB diagnostics](DIAGNOSTICS.md#long-running-direct-sync-log-to-usb).
+- For unexpected stops in test51 or later, [export a diagnostic ZIP](DIAGNOSTICS.md#export-a-zip-on-the-tv) after the issue. For longer tests, see [USB diagnostics](DIAGNOSTICS.md#long-running-direct-sync-log-to-usb).
 
 ## Virtual bottom position in test54
 
 For a Hue light such as a horizontal Play bar centred below the TV, stop Direct Sync and open **Light settings**. Load the Entertainment area and open the light’s position. On a three-sided TV using JointSpace, move down from **L1** or **R1** to **B – Virtual**, press **OK**, save the selection and restart Direct Sync. Each area keeps its own assignments.
 
-The TV supplies colours for the left, top and right edges. The app averages the lowest left and right colours (L1 and R1) equally on each frame. This estimates the colour below the TV. A bright object in the bottom centre alone may have no effect. Automatic, Measured and Processed support this option. Ambilight Air and the native Philips Hue service retain their existing positions.
+The TV supplies colours for the left, top and right edges. The app averages the lowest left and right colours (L1 and R1) equally on each frame. This estimates the colour below the TV. A bright object in the bottom centre alone may have no effect. Automatic, Measured and Processed support this option. Ambilight Air and the native Philips Hue service retain their existing positions in test54.
+
+For JointSpace sides reporting exactly three zones, L3 and R3 now favour the upper side band. The middle band contributes 1/16 of the side sample. Top blending still uses the original lamp height.
 
 On a four-sided TV **B** follows the middle of the physical bottom edge, including black frames. The app checks the layout at startup. When B is assigned, the diagnostic event `direct.bottom` records `source=virtual` or `source=physical`. A three-sided TV continues to report its original physical mask of 511.
 
