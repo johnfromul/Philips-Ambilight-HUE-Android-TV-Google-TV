@@ -16,6 +16,7 @@ import android.provider.MediaStore;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -29,6 +30,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Arrays;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -40,6 +42,7 @@ public final class BackupActivity extends Activity {
  private final List<Button> buttons=new ArrayList<>();
  private TextView status;
  private boolean busy;
+ private char[] pendingExportPassword;
 
  @Override protected void attachBaseContext(Context base){super.attachBaseContext(AppLanguage.wrap(base));}
 
@@ -121,11 +124,16 @@ public final class BackupActivity extends Activity {
  private Runnable textResult(String key){return ()->status.setText(label(key));}
 
  private void confirm(String key,View extra,Runnable action){
+  confirm(key,extra,action,null);
+ }
+
+ private void confirm(String key,View extra,Runnable action,Runnable dismissed){
   AlertDialog.Builder builder=new AlertDialog.Builder(this)
       .setMessage(label(key)).setNegativeButton(Strings.get(this,"cancel"),null)
       .setPositiveButton(android.R.string.ok,(d,w)->action.run());
   if(extra!=null)builder.setView(extra);
   AlertDialog dialog=builder.create();
+  if(dismissed!=null)dialog.setOnDismissListener(d->dismissed.run());
   dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus());
   dialog.show();
  }
@@ -153,18 +161,30 @@ public final class BackupActivity extends Activity {
  }
 
  private boolean sharedLegacyStorage(){
-  return Build.VERSION.SDK_INT<29&&checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+  return Build.VERSION.SDK_INT<29&&checkCallingOrSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
       ==android.content.pm.PackageManager.PERMISSION_GRANTED;
  }
 
  private java.io.File legacyFolder(){return new java.io.File(Environment.getExternalStorageDirectory(),PATH);}
 
  private void export(){
+  if(TvApiClient.legacyTv()){
+   requestPassword(true,false,this::exportWithPassword);
+   return;
+  }
+  exportWithPassword(null);
+ }
+
+ private void exportWithPassword(char[] password){
+  if(busy){
+   if(password!=null)Arrays.fill(password,'\0');
+   return;
+  }
   if(sharedLegacyStorage()){
    run(()->{
     java.io.File folder=legacyFolder();
     if(!folder.isDirectory()&&!folder.mkdirs())throw new IOException("Backup folder unavailable");
-    byte[] data=SettingsBackup.export(this);
+    byte[] data=exportData(password);
     String name=fileName();
     android.util.AtomicFile file=new android.util.AtomicFile(new java.io.File(folder,name));
     java.io.FileOutputStream out=file.startWrite();
@@ -175,12 +195,13 @@ public final class BackupActivity extends Activity {
    return;
   }
   if(Build.VERSION.SDK_INT<29){
+   pendingExportPassword=password;
    openPicker(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/octet-stream")
        .putExtra(Intent.EXTRA_TITLE,fileName()),CREATE);
    return;
   }
   run(()->{
-   byte[] data=SettingsBackup.export(this);
+   byte[] data=exportData(password);
    String name=fileName();
    ContentResolver resolver=getContentResolver();
    ContentValues values=new ContentValues();
@@ -200,6 +221,48 @@ public final class BackupActivity extends Activity {
    }finally{if(!published)resolver.delete(file,null,null);}
    return ()->status.setText(label("backup_created")+"\n"+PATH+name);
   },false);
+ }
+
+ private byte[] exportData(char[] password)throws Exception{
+  if(TvApiClient.legacyTv()&&password==null)throw new IOException("Backup passphrase required");
+  try{return password==null?SettingsBackup.export(this):SettingsBackup.export(this,password);}
+  finally{if(password!=null)Arrays.fill(password,'\0');}
+ }
+
+ private interface PasswordAction {void accept(char[] password);}
+
+ private void requestPassword(boolean confirm,boolean allowEmpty,PasswordAction action){
+  EditText password=new EditText(this);
+  password.setSingleLine(true);
+  password.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+  password.setHint(label("backup_password"));
+  LinearLayout fields=new LinearLayout(this);fields.setOrientation(LinearLayout.VERTICAL);fields.addView(password);
+  EditText repeated=null;
+  if(confirm){
+   repeated=new EditText(this);
+   repeated.setSingleLine(true);
+   repeated.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+   repeated.setHint(label("backup_password_confirm"));
+   fields.addView(repeated);
+  }
+  EditText confirmation=repeated;
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle(label("backup_password_title"))
+      .setMessage(label(allowEmpty?"backup_password_import_help":"backup_password_help"))
+      .setView(fields).setNegativeButton(Strings.get(this,"cancel"),null)
+      .setPositiveButton(android.R.string.ok,null).create();
+  dialog.setOnShowListener(ignored->{
+   dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view->{
+    String value=password.getText().toString();
+    if(confirm&&value.length()<12){password.setError(label("backup_password_short"));return;}
+    if(confirm&&!value.equals(confirmation.getText().toString())){
+     confirmation.setError(label("backup_password_mismatch"));return;
+    }
+    dialog.dismiss();
+    action.accept(value.toCharArray());
+   });
+   password.requestFocus();
+  });
+  dialog.show();
  }
 
  private void choose(){
@@ -244,29 +307,60 @@ public final class BackupActivity extends Activity {
 
  private void openPicker(Intent intent,int request){
   try{startActivityForResult(intent.addCategory(Intent.CATEGORY_OPENABLE),request);}
-  catch(android.content.ActivityNotFoundException unavailable){status.setText(label("backup_picker_missing"));}
+  catch(android.content.ActivityNotFoundException unavailable){
+   if(request==CREATE)clearPendingExportPassword();
+   status.setText(label("backup_picker_missing"));
+  }
  }
 
  @Override protected void onActivityResult(int request,int result,Intent data){
   super.onActivityResult(request,result,data);
-  if(result!=RESULT_OK||data==null||data.getData()==null)return;
+  if(result!=RESULT_OK||data==null||data.getData()==null){
+   if(request==CREATE)clearPendingExportPassword();
+   return;
+  }
   Uri file=data.getData();
   if(request==OPEN)restore(file);
-  else if(request==CREATE)run(()->{write(file,SettingsBackup.export(this));return textResult("backup_created");},false);
+  else if(request==CREATE){
+   char[] password=pendingExportPassword;pendingExportPassword=null;
+   if(TvApiClient.legacyTv()&&password==null){
+    status.setText(label("backup_password_retry"));
+    return;
+   }
+   run(()->{write(file,exportData(password));return textResult("backup_created");},false);
+  }
  }
 
  private void restore(Uri file){
-  confirm("backup_confirm_import",null,()->run(()->{
+  if(TvApiClient.legacyTv()){
+   requestPassword(false,true,password->confirmRestore(file,password));
+   return;
+  }
+  confirmRestore(file,null);
+ }
+
+ private void confirmRestore(Uri file,char[] password){
+  confirm("backup_confirm_import",null,()->{
+   if(busy){
+    if(password!=null)Arrays.fill(password,'\0');
+    return;
+   }
+   char[] restorePassword=password==null?null:password.clone();
+   run(()->{
    org.json.JSONObject incoming;
-   try(InputStream stream=getContentResolver().openInputStream(file)){incoming=SettingsBackup.read(stream);}
-   catch(Exception error){
+   try{
+    try(InputStream stream=getContentResolver().openInputStream(file)){
+    incoming=restorePassword==null?SettingsBackup.read(stream):SettingsBackup.read(stream,restorePassword);
+    }
+   }catch(Exception error){
     Diagnostics.error("backup","backup.invalid",error);
     return textResult("backup_invalid");
-   }
+   }finally{if(restorePassword!=null)Arrays.fill(restorePassword,'\0');}
    SettingsBackup.restore(this,incoming);
    Diagnostics.event("backup","backup.restore.completed","reload=true");
    return textResult("backup_restored");
-  },true));
+   },true);
+  },password==null?null:()->Arrays.fill(password,'\0'));
  }
 
  private void write(Uri file,byte[] data)throws IOException{
@@ -306,5 +400,10 @@ public final class BackupActivity extends Activity {
  }
 
  @Override public void onBackPressed(){if(!busy)super.onBackPressed();}
- @Override protected void onDestroy(){worker.shutdown();super.onDestroy();}
+ private void clearPendingExportPassword(){
+  if(pendingExportPassword!=null)Arrays.fill(pendingExportPassword,'\0');
+  pendingExportPassword=null;
+ }
+
+ @Override protected void onDestroy(){worker.shutdown();clearPendingExportPassword();super.onDestroy();}
 }

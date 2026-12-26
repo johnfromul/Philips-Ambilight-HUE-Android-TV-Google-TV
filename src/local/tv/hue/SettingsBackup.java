@@ -32,14 +32,22 @@ final class SettingsBackup {
  }
 
  static byte[] export(Context context)throws Exception{
+  return export(context,null);
+ }
+
+ static byte[] export(Context context,char[] password)throws Exception{
   checkIdle(context);
   if(hasInterruptedRestore(context))throw new IOException("Restore rollback required");
   try(NativeLink link=JointSpace.privateOnly(context)?null:new NativeLink(context)){
-   return encode(snapshot(context,link));
+   return encode(snapshot(context,link),password);
   }
  }
 
  static JSONObject read(InputStream stream)throws Exception{
+  return read(stream,null);
+ }
+
+ static JSONObject read(InputStream stream,char[] password)throws Exception{
   if(stream==null)throw new IOException("Backup stream unavailable");
   ByteArrayOutputStream out=new ByteArrayOutputStream();
   byte[] buffer=new byte[8192];
@@ -48,7 +56,7 @@ final class SettingsBackup {
    if(count>BackupCipher.MAX_FILE_BYTES-out.size())throw new IOException("Backup too large");
    out.write(buffer,0,count);
   }
-  return decode(out.toByteArray());
+  return decode(out.toByteArray(),password);
  }
 
  static void restore(Context context,JSONObject incoming)throws Exception{
@@ -147,8 +155,17 @@ final class SettingsBackup {
   return BackupCipher.encrypt(value.toString().getBytes(StandardCharsets.UTF_8));
  }
 
+ private static byte[] encode(JSONObject value,char[] password)throws Exception{
+  if(password==null)return encode(value);
+  return BackupCipher.encrypt(value.toString().getBytes(StandardCharsets.UTF_8),password);
+ }
+
  private static JSONObject decode(byte[] data)throws Exception{
-  JSONObject backup=new JSONObject(new String(BackupCipher.decrypt(data),StandardCharsets.UTF_8));
+  return decode(data,null);
+ }
+
+ private static JSONObject decode(byte[] data,char[] password)throws Exception{
+  JSONObject backup=new JSONObject(new String(BackupCipher.decrypt(data,password),StandardCharsets.UTF_8));
   if(backup.getInt("version")!=1&&backup.getInt("version")!=2)throw new IOException("Unsupported backup version");
   JSONObject preferences=backup.getJSONObject("preferences");
   for(String store:STORES){
@@ -158,8 +175,9 @@ final class SettingsBackup {
     if(value instanceof String||value instanceof Boolean||value instanceof Integer||value instanceof Long)continue;
     if(value instanceof JSONObject){
      JSONObject number=(JSONObject)value;
+     float decimal=(float)number.optDouble("float");
      if(number.length()==1&&(number.opt("long") instanceof Number||
-         Float.isFinite((float)number.optDouble("float"))))continue;
+         !Float.isNaN(decimal)&&!Float.isInfinite(decimal)))continue;
     }
     throw new IOException("Invalid preference");
    }

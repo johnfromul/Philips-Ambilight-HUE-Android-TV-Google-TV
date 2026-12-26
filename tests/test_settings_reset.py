@@ -17,6 +17,7 @@ public class Editor {boolean clear;java.util.Map<String,String> put=new java.uti
    'org/json/JSONArray.java': '''package org.json;public class JSONArray {int count;public JSONArray(int n){count=n;}public int length(){return count;}}''',
    'local/tv/hue/UiStatus.java': '''package local.tv.hue;import android.content.*;final class UiStatus {static boolean paired(Context c){return !c.getSharedPreferences("api",0).getString("user","").isEmpty();}}''',
    'local/tv/hue/RootSyncService.java': '''package local.tv.hue;final class RootSyncService {static final String RESUME_PREFS="direct_resume";static boolean sessionActive(){return false;}static String state(){return "off";}}''',
+   'local/tv/hue/LegacySyncGuard.java': '''package local.tv.hue;final class LegacySyncGuard {static final String PREFS="legacy_sync";}''',
    'local/tv/hue/RootSessionGate.java': '''package local.tv.hue;final class RootSessionGate {static boolean busy(){return false;}}''',
    'local/tv/hue/RootRecovery.java': '''package local.tv.hue;import android.content.*;final class RootRecovery {static boolean pending(Context c){return c.getSharedPreferences("root_sync_private",0).contains("recovery");}}''',
    'local/tv/hue/TvApiClient.java': '''package local.tv.hue;import android.content.*;final class TvApiClient {static final String PREFS="api";static String power="On";TvApiClient(Context c){if(!UiStatus.paired(c))throw new IllegalStateException("No auth");}String getPower(){return power;}void setPower(boolean on,Runnable notify){power=on?"On":"Off";notify.run();}}''',
@@ -31,12 +32,13 @@ void restore(JSONObject s){bridges=1;lamps=2;groups=1;user="old-user";key="old-k
 }''',
    'local/tv/hue/ResetHarness.java': '''package local.tv.hue;import android.content.*;import org.json.*;
 public class ResetHarness {
- static Context prepared(){Context c=new Context();for(String name:new String[]{"api","hue_bridge","light_drafts","tv_pair_flow","tv_pair_pending","direct_resume"})c.getSharedPreferences(name,0).values.put("user","old-user");NativeLink.bridges=1;NativeLink.lamps=2;NativeLink.groups=1;NativeLink.user="old-user";NativeLink.key="old-key";NativeLink.ip="old-ip";TvApiClient.power="On";return c;}
+ static Context prepared(){Context c=new Context();for(String name:new String[]{"api","hue_bridge","light_drafts","tv_pair_flow","tv_pair_pending","direct_resume","legacy_sync"})c.getSharedPreferences(name,0).values.put("user","old-user");NativeLink.bridges=1;NativeLink.lamps=2;NativeLink.groups=1;NativeLink.user="old-user";NativeLink.key="old-key";NativeLink.ip="old-ip";TvApiClient.power="On";return c;}
  static void check(boolean b){if(!b)throw new AssertionError();}
  public static void main(String[]args)throws Exception{
  Context c=prepared();JointSpace.legacy=true;SettingsReset.run(c);
  check(NativeLink.bridges==1&&NativeLink.lamps==2&&NativeLink.groups==1&&"old-user".equals(NativeLink.user));
  check("On".equals(TvApiClient.power)&&c.getSharedPreferences("api",0).values.isEmpty());
+ check(c.getSharedPreferences("legacy_sync",0).values.isEmpty());
  JointSpace.legacy=false;c=prepared();SettingsReset.run(c);check(NativeLink.bridges==0&&NativeLink.lamps==0&&NativeLink.groups==0);check(NativeLink.user==null&&NativeLink.key==null&&NativeLink.ip==null);check(TvApiClient.power.equals("Off"));check(c.getSharedPreferences("api",0).values.isEmpty());check(c.getSharedPreferences("direct_resume",0).values.isEmpty());check(c.getSharedPreferences("native_setup_recovery",0).values.isEmpty());
  c=prepared();NativeLink.failGroup=true;try{SettingsReset.run(c);throw new AssertionError();}catch(Exception expected){}check(NativeLink.bridges==1&&NativeLink.lamps==2&&NativeLink.groups==1);check(TvApiClient.power.equals("On"));check(c.getSharedPreferences("api",0).getString("user","").equals("old-user"));check(!c.getSharedPreferences("native_setup_recovery",0).contains("snapshot"));
  c=prepared();c.getSharedPreferences("api",0).failClear=true;try{SettingsReset.run(c);throw new AssertionError();}catch(Exception expected){}check(c.getSharedPreferences("native_setup_recovery",0).contains("snapshot"));check(JSONObject.snapshot.fields.containsKey("reset_tv_api"));
