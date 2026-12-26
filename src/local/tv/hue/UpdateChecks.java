@@ -61,7 +61,7 @@ final class UpdateChecks {
         }
     }
 
-    static boolean scheduled(Context c) { return days(c)>0 && moduleActive(c); }
+    static boolean scheduled(Context c) { return AppUpdates.enabled() && days(c)>0 && moduleActive(c); }
 
     static void cancelLaunchCheck(){
         generation++;
@@ -77,6 +77,7 @@ final class UpdateChecks {
     // Called on the main thread only. Reserve the day before dispatch so two
     // launcher intents, process recreation and network errors cannot repeat it.
     static void onLaunch(RootAreasActivity activity){
+        if(!AppUpdates.enabled())return;
         Context c=activity.getApplicationContext();
         SharedPreferences p=prefs(c);
         LocalDate today=LocalDate.now();
@@ -111,6 +112,7 @@ final class UpdateChecks {
     static boolean waitingForCheck(){return checking;}
 
     static void offer(RootAreasActivity activity){
+        if(!AppUpdates.enabled())return;
         if(!launchEnabled(activity) || activity.hasNotificationModule())return;
         String tag=available(activity);
         SharedPreferences p=prefs(activity);
@@ -219,6 +221,7 @@ final class UpdateChecks {
     }
 
     static String banner(RootAreasActivity c){
+        if(!AppUpdates.enabled())return "";
         String tag=available(c);
         return tag.isEmpty()?"":AppUpdates.label(c,"found")+" · "+tag;
     }
@@ -262,8 +265,8 @@ final class UpdateChecks {
 
     static boolean reconcile(Context c) {
         boolean module=moduleActive(c);
-        schedule(c, module?days(c):0);
-        if(!module){
+        schedule(c, module&&AppUpdates.enabled()?days(c):0);
+        if(!module||!AppUpdates.enabled()){
             clearNotice(c);
             c.getSystemService(NotificationManager.class).cancel(NOTICE+1);
         }

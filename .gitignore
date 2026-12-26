@@ -3,8 +3,12 @@
 **/api-*.json
 *.keystore
 *.jks
+*.p12
+*.pfx
 *.pem
 *.key
+*.ambihue
+ambilight-hue-diagnostics*.jsonl
 .env
 .env.*
 # Build products and local files

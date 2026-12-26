@@ -28,6 +28,8 @@ final class AppUpdates {
     private static final int LIMIT = 64 * 1024 * 1024;
     private static boolean busy;
 
+    static boolean enabled() { return false; }
+
     static String label(Context activity, String key) {
         String[] values;
         switch (key) {
@@ -56,6 +58,8 @@ final class AppUpdates {
             case "permission_settings": values = new String[]{"Oprávnění k instalaci", "Installation permission", "Installationsberechtigung", "Autorisation d’installation", "Permiso de instalación", "Uprawnienie do instalacji"}; break;
             case "permission_help": values = new String[]{"Aby mohla aplikace Ambilight + Hue instalovat stažené aktualizace, povolte jí v nastavení Androidu instalaci neznámých aplikací. Zelená fajfka znamená, že oprávnění již má.", "To install downloaded updates, Ambilight + Hue needs permission to install unknown apps. Select Installation permission to change this in Android settings. A green checkmark means permission is already granted.", "Damit Ambilight + Hue heruntergeladene Updates installieren kann, benötigt die App die Berechtigung zur Installation unbekannter Apps. Wählen Sie Installationsberechtigung, um dies in den Android-Einstellungen zu ändern. Ein grünes Häkchen bedeutet, dass die Berechtigung bereits erteilt wurde.", "Pour installer les mises à jour téléchargées, Ambilight + Hue doit être autorisée à installer des applications inconnues. Sélectionnez Autorisation d’installation pour modifier ce réglage dans Android. Une coche verte indique que l’autorisation est accordée.", "Para instalar las actualizaciones descargadas, Ambilight + Hue necesita permiso para instalar aplicaciones desconocidas. Selecciona Permiso de instalación para cambiarlo en los ajustes de Android. Una marca verde indica que el permiso ya está concedido.", "Aby instalować pobrane aktualizacje, Ambilight + Hue potrzebuje uprawnienia do instalowania nieznanych aplikacji. Wybierz Uprawnienie do instalacji, aby zmienić to w ustawieniach Androida. Zielony znacznik oznacza, że uprawnienie zostało przyznane."}; break;
             case "permission_unavailable": values = new String[]{"Na této TV se nepodařilo otevřít nastavení instalace neznámých aplikací.", "This TV could not open the settings for installing unknown apps.", "Die Einstellungen für die Installation unbekannter Apps konnten auf diesem Fernseher nicht geöffnet werden.", "Ce téléviseur n’a pas pu ouvrir les paramètres d’installation des applications inconnues.", "Este televisor no ha podido abrir los ajustes para instalar aplicaciones desconocidas.", "Na tym telewizorze nie udało się otworzyć ustawień instalowania nieznanych aplikacji."}; break;
+            case "legacy_asset_hint": values = new String[]{"Nabízejí se pouze podepsané aktualizace označené pro Android 5.", "Only signed updates explicitly marked for Android 5 are offered.", "Es werden nur signierte, ausdrücklich für Android 5 markierte Updates angeboten.", "Seules les mises à jour signées et explicitement destinées à Android 5 sont proposées.", "Solo se ofrecen actualizaciones firmadas y marcadas explícitamente para Android 5.", "Oferowane są tylko podpisane aktualizacje wyraźnie oznaczone jako przeznaczone dla Androida 5."}; break;
+            case "manual_update": values = new String[]{"Kontrola aktualizací je v tomto soukromém portu vypnutá. Nainstalujte aktualizace ručně přes ADB.", "Update checks are disabled in this private port. Install updates manually using ADB.", "Die Update-Prüfung ist in diesem privaten Port deaktiviert. Updates bitte manuell über ADB installieren.", "La recherche de mises à jour est désactivée dans ce port privé. Installez-les manuellement via ADB.", "La búsqueda de actualizaciones está desactivada en esta adaptación privada. Instálalas manualmente mediante ADB.", "Sprawdzanie aktualizacji jest wyłączone w tej prywatnej wersji. Instaluj je ręcznie przez ADB."}; break;
             case "check": values = new String[]{"Zkontrolovat aktualizace", "Check for updates", "Nach Updates suchen", "Rechercher des mises à jour", "Buscar actualizaciones", "Sprawdź aktualizacje"}; break;
             case "current": values = new String[]{"Vaše verze této aplikace je aktuální.", "Your version of this app is up to date.", "Ihre App-Version ist aktuell.", "Votre version de l’application est à jour.", "Tu versión de la aplicación está actualizada.", "Masz aktualną wersję aplikacji."}; break;
             case "available": values = new String[]{"Je dostupná verze %s. Chcete ji stáhnout a nainstalovat? Vaše nastavení zůstane uložené.", "Version %s is available. Download and install it? Your settings will be preserved.", "Version %s ist verfügbar. Möchten Sie sie herunterladen und installieren? Ihre Einstellungen bleiben erhalten.", "La version %s est disponible. Voulez-vous la télécharger et l’installer ? Vos réglages seront conservés.", "La versión %s está disponible. ¿Quieres descargarla e instalarla? Se conservarán tus ajustes.", "Dostępna jest wersja %s. Pobrać i zainstalować? Twoje ustawienia zostaną zachowane."}; break;
@@ -65,7 +69,7 @@ final class AppUpdates {
             case "downloading": values = new String[]{"Stahuji a ověřuji aktualizaci…", "Downloading and verifying the update…", "Das Update wird heruntergeladen und geprüft …", "Téléchargement et vérification de la mise à jour…", "Descargando y verificando la actualización…", "Pobieranie i weryfikowanie aktualizacji…"}; break;
             default: values = new String[]{"Aktualizaci se nepodařilo ověřit nebo zahájit.", "Could not verify or start the update.", "Das Update konnte nicht geprüft oder gestartet werden.", "Impossible de vérifier ou de lancer la mise à jour.", "No se pudo verificar o iniciar la actualización.", "Nie udało się zweryfikować ani rozpocząć aktualizacji."};
         }
-        switch (activity.getResources().getConfiguration().getLocales().get(0).getLanguage()) {
+        switch (activity.getResources().getConfiguration().locale.getLanguage()) {
             case "cs": return values[0];
             case "de": return values[2];
             case "fr": return values[3];
@@ -76,25 +80,40 @@ final class AppUpdates {
     }
 
     static void showOptions(RootAreasActivity activity, boolean focusPermission) {
+        if (!enabled()) {
+            message(activity, "manual_update");
+            return;
+        }
         LinearLayout options = new LinearLayout(activity);
         options.setOrientation(LinearLayout.VERTICAL);
         Button check = new Button(activity);
         check.setText(label(activity, "check"));
         options.addView(check);
-        UpdateChecks.addOptions(activity, options);
-        Button permission = new Button(activity);
-        String title = label(activity, "permission_settings");
-        boolean granted = activity.getPackageManager().canRequestPackageInstalls();
-        permission.setText(UiColors.marks((granted ? "✓ " : "") + title));
-        options.addView(permission);
+        boolean legacyPlatform = android.os.Build.VERSION.SDK_INT < 26;
+        Button permission = null;
+        String title = null;
+        if (legacyPlatform) {
+            TextView hint = new TextView(activity);
+            hint.setText(label(activity, "legacy_asset_hint"));
+            options.addView(hint);
+        } else {
+            UpdateChecks.addOptions(activity, options);
+            permission = new Button(activity);
+            title = label(activity, "permission_settings");
+            boolean granted = activity.getPackageManager().canRequestPackageInstalls();
+            permission.setText(UiColors.marks((granted ? "✓ " : "") + title));
+            options.addView(permission);
+        }
         for (int i = 0; i < options.getChildCount(); i++) {
             MenuStyle.apply(options.getChildAt(i));
         }
-        InfoBadge.attach(permission, 14);
-        TextView hint = new TextView(activity);
-        hint.setGravity(android.view.Gravity.CENTER);
-        hint.setText("ⓘ  " + DirectText.get(activity, "calibration_help_hint"));
-        options.addView(hint);
+        if (permission != null) {
+            InfoBadge.attach(permission, 14);
+            TextView hint = new TextView(activity);
+            hint.setGravity(android.view.Gravity.CENTER);
+            hint.setText("ⓘ  " + DirectText.get(activity, "calibration_help_hint"));
+            options.addView(hint);
+        }
         android.widget.ScrollView scroll=new android.widget.ScrollView(activity);
         scroll.addView(options);
         AlertDialog menu = new AlertDialog.Builder(activity)
@@ -103,27 +122,37 @@ final class AppUpdates {
                 .setNegativeButton(Strings.get(activity, "back"), null).create();
         // Keep the focused button under the progress and result dialogs.
         check.setOnClickListener(v -> check(activity));
-        permission.setOnLongClickListener(v -> {
-            new AlertDialog.Builder(activity).setTitle(title).setMessage(label(activity, "permission_help"))
-                    .setPositiveButton(android.R.string.ok, null).show();
-            return true;
-        });
-        permission.setOnClickListener(v -> {
-            try {
-                activity.manageInstallPermission();
-                menu.dismiss();
-            } catch (android.content.ActivityNotFoundException | SecurityException unavailable) {
-                message(activity, "permission_unavailable");
-            }
-        });
+        if (permission != null) {
+            Button installPermission = permission;
+            String permissionTitle = title;
+            installPermission.setOnLongClickListener(v -> {
+                new AlertDialog.Builder(activity).setTitle(permissionTitle).setMessage(label(activity, "permission_help"))
+                        .setPositiveButton(android.R.string.ok, null).show();
+                return true;
+            });
+            installPermission.setOnClickListener(v -> {
+                try {
+                    activity.manageInstallPermission();
+                    menu.dismiss();
+                } catch (android.content.ActivityNotFoundException | SecurityException unavailable) {
+                    message(activity, "permission_unavailable");
+                }
+            });
+        }
+        Button installPermission = permission;
         menu.setOnShowListener(dialog -> {
             MenuStyle.apply(menu.getButton(AlertDialog.BUTTON_NEGATIVE));
-            (focusPermission ? permission : check).requestFocus();
+            (focusPermission && installPermission != null ? installPermission : check).requestFocus();
         });
         menu.show();
     }
 
     static JSONObject findRelease(String installedVersion, boolean previews) throws Exception {
+        return findRelease(installedVersion, previews, android.os.Build.VERSION.SDK_INT < 26);
+    }
+
+    static JSONObject findRelease(String installedVersion, boolean previews, boolean legacyPlatform) throws Exception {
+        if (!enabled()) throw new IOException("Automatic updates are disabled");
         JSONArray releases = previews ? new JSONArray(text(API + "/releases?per_page=100"))
                 : new JSONArray().put(new JSONObject(text(API + "/releases/latest")));
         JSONObject best = null;
@@ -135,21 +164,28 @@ final class AppUpdates {
                     || best != null && UpdateVersion.compare(tag, best.getString("tag_name")) <= 0) continue;
             String branch = release.getBoolean("prerelease") ? "development" : "main";
             String status = new JSONObject(text(API + "/compare/" + Uri.encode(tag) + "..." + branch)).getString("status");
-            if ("identical".equals(status) || "ahead".equals(status)) best = release;
+            if ("identical".equals(status) || "ahead".equals(status)) {
+                String asset = apkAsset(release.getJSONArray("assets"), legacyPlatform);
+                if (asset != null) best = release;
+            }
         }
-        if (best != null) apkAsset(best.getJSONArray("assets"));
         return best;
     }
 
     static void check(RootAreasActivity activity) {
+        if (!enabled()) {
+            message(activity, "manual_update");
+            return;
+        }
         if (busy) return;
         UpdateChecks.cancelLaunchCheck();
         run(activity, "checking", () -> {
             String version = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0).versionName;
-            JSONObject best = findRelease(version, UpdateChecks.includeBeta(activity, version));
+            boolean legacyPlatform = android.os.Build.VERSION.SDK_INT < 26;
+            JSONObject best = findRelease(version, UpdateChecks.includeBeta(activity, version), legacyPlatform);
             if (best != null) {
                 String tag = best.getString("tag_name");
-                String asset = apkAsset(best.getJSONArray("assets"));
+                String asset = apkAsset(best.getJSONArray("assets"), legacyPlatform);
                 return () -> {
                     UpdateChecks.manualResult(activity,tag);
                     new AlertDialog.Builder(activity)
@@ -165,19 +201,26 @@ final class AppUpdates {
         });
     }
 
-    private static String apkAsset(JSONArray assets) throws Exception {
+    private static String apkAsset(JSONArray assets, boolean legacyPlatform) throws Exception {
         for (int i = 0; i < assets.length(); i++) {
             JSONObject item = assets.getJSONObject(i);
             String name = item.getString("name");
             String url = item.getString("browser_download_url");
-            if (name.matches("(?i)ambilight[-_]hue[-_].*\\.apk") && url.startsWith(DOWNLOAD)) return url;
+            String pattern = legacyPlatform
+                    ? "(?i)ambilight[-_]hue[-_]android5(?:[-_].*)?\\.apk"
+                    : "(?i)ambilight[-_]hue[-_].*\\.apk";
+            if (name.matches(pattern) && url.startsWith(DOWNLOAD)) return url;
         }
-        throw new IOException("Release contains no app APK");
+        return null;
     }
 
     static void install(RootAreasActivity activity, String asset, String tag) {
+        if (!enabled()) {
+            message(activity, "manual_update");
+            return;
+        }
         PackageManager manager = activity.getPackageManager();
-        if (!manager.canRequestPackageInstalls()) {
+        if (android.os.Build.VERSION.SDK_INT >= 26 && !manager.canRequestPackageInstalls()) {
             new AlertDialog.Builder(activity).setMessage(label(activity, "permission"))
                     .setNegativeButton(Strings.get(activity, "cancel"), null)
                     .setPositiveButton(android.R.string.ok, (d, w) -> {

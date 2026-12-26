@@ -1,10 +1,14 @@
-# Ambilight + Hue for Philips Android TV and Google TV
+# Ambilight + Hue: experimental Android 5 port
 
-Synchronise Hue colour lights with your Philips TV using Ambilight Air, JointSpace or the TV’s built-in Philips Hue service. **Version 1.15** supports compatible Philips Android TV and Google TV models running Android 8 or later. Titan OS is unsupported.
+This private port adapts [the original Ambilight + Hue project](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV) for Android 5.1/API 22. It has been tested on a Philips QV151E with firmware 0.5.38.219 and a Hue Bridge Pro using Direct Sync and JointSpace API 5. Other Android 5 devices are unverified.
 
-[**Download the latest stable APK**](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/latest/download/Ambilight-Hue-latest.apk) · [Changes since 1.12](docs/RELEASE-1.15.md) · [Install and pair](docs/INSTALL.md) · [Compatibility](docs/COMPATIBILITY.md)
+- The QV151E cannot reliably report native Hue or Ambilight power status. Direct Sync requires explicit consent to operate without those checks; keep native Hue sync off and Ambilight on.
+- Automatic resume after boot/wake and switching selected lights off on standby were tested on this TV. Power or network loss before standby is detected can prevent immediate switch-off.
+- Native Philips integration, TV QR pairing and Ambilight Air are not available on this TV. Bridge stream interruptions and automatic recovery have been observed. Ownership checks timed out while waiting for HTTPS responses; the underlying cause remains under investigation.
+- Backup/restore has automated tests but has not been validated end-to-end on the TV.
+- **Updates are manual via ADB.** The in-app updater and automatic checks are disabled in this port. Sign updates with the same private key to preserve settings.
 
-Upgrading from 1.12 or an early preview? Stop sync and install the APK over the existing app to preserve settings. From test41 through test50, use **Advanced settings → Check for updates**. Confirm installation and reopen the app. You can turn off **Include beta releases** to stay on the stable channel.
+[Build and device notes](docs/BUILD.md) · [Upstream installation guide](docs/INSTALL.md) · [Upstream compatibility](docs/COMPATIBILITY.md)
 
 ![Ambilight + Hue artwork](artwork/ambilight-hue-approved.png)
 
@@ -13,7 +17,11 @@ Upgrading from 1.12 or an early preview? Stop sync and install the APK over the 
 - **johnfromul** — project author
 - **Toengel** — co-author · [Toengel’s Philips blog](https://toengel.net/philipsblog) · [Support Toengel via PayPal](https://www.paypal.me/PhilipsToengel)
 
-## Confirmed Hue light sync
+## Upstream project information
+
+The following compatibility reports and feature descriptions refer to the original Android 8+ project, not verified support in this Android 5 port.
+
+### Confirmed Hue light sync
 
 | Philips TV | Platform | Working configuration | Confirmation |
 | --- | --- | --- | --- |
@@ -62,7 +70,7 @@ The app can offer additional status checks and a temporary Lounge network exempt
 
 [Technical notes](docs/TECHNICAL.md) · [Diagnostics](docs/DIAGNOSTICS.md) · [Build from source](docs/BUILD.md) · [Changelog](CHANGELOG.md) · [Earlier native versions](docs/NATIVE-HISTORY.md)
 
-The source is in `src/`, `native/`, `res/` and `assets/`. The `release/` directory contains historical packages. Use [GitHub Releases](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases) for current builds.
+The source is in `src/`, `native/`, `res/` and `assets/`. The `release/` directory contains historical upstream packages, not builds of this port.
 
 ## Project status and attribution
 
