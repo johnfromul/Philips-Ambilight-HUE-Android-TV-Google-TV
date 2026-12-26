@@ -1,6 +1,8 @@
 # Ambilight + Hue: experimental Android 5 port
 
-This private port adapts [the original Ambilight + Hue project](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV) for Android 5.1/API 22. It has been tested on a Philips QV151E with firmware 0.5.38.219 and a Hue Bridge Pro using Direct Sync and JointSpace API 5. Other Android 5 devices are unverified.
+This fork adapts [the original Ambilight + Hue project](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV) for Android 5.1/API 22. It has been tested on a Philips 65PUK7120/12 (QV151E) with firmware 0.5.38.219 and a Hue Bridge Pro using Direct Sync and JointSpace API 5. Other Android 5 devices are unverified.
+
+**This fork has not been tested on an Android 8 or newer TV.** Native mode remains in the code for compatible newer TVs, but its behaviour in this fork is unverified.
 
 - The QV151E cannot reliably report native Hue or Ambilight power status. Direct Sync requires explicit consent to operate without those checks; keep native Hue sync off and Ambilight on.
 - Automatic resume after boot/wake and switching selected lights off on standby were tested on this TV. Power or network loss before standby is detected can prevent immediate switch-off.

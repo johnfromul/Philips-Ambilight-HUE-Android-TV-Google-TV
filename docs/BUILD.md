@@ -25,6 +25,10 @@ The output is `build/ambilight-hue-launcher.apk`. The script creates its output 
 
 The sources include the shaded Bouncy Castle 1.85 libraries in `libs/` for Hue Entertainment. The licence is included in `assets/licenses/`. This experimental build targets a minimum Android API of 22.
 
+This fork has not been tested on an Android 8 or newer TV. Native mode remains
+available in the code for compatible newer TVs, but its behaviour in this fork
+is unverified.
+
 On the QV151E with Android 5.1, the JointSpace API does not expose a reliable
 native Hue or Ambilight power state. Direct Sync requires explicit one-time
 consent to operate with both states unverified. Keep native Philips Hue sync
@@ -49,7 +53,7 @@ ownership monitor recorded HTTPS response timeouts while streaming. The
 underlying cause remains unconfirmed.
 Backups on API 22 are
 passphrase-protected; keep the passphrase safe because it cannot be recovered.
-In-app and automatic update checks are disabled in this private port. Install
+In-app and automatic update checks are disabled in this fork. Install
 updates manually via ADB; do not embed GitHub credentials in the APK.
 
 Run the tests with `python3 -m unittest discover -s tests -v`. To update an existing installation, use an APK signed with the same identity. Uninstalling a differently signed build removes its saved settings.
