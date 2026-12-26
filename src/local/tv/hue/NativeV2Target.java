@@ -19,14 +19,15 @@ final class NativeV2Target implements NativeV2Restart.Port {
  private final NativeLink link;
  private final long token;
  private final TvApiClient tv;
+ private final NativeWarmStart.Permit permit;
  private String step="initial";
 
- static void restart(Context context,String mac,String id,long token)throws Exception{
+ static void restart(Context context,String mac,String id,long token,NativeWarmStart.Permit permit)throws Exception{
   Context app=context.getApplicationContext();
   Object owner=new Object();
   RootSessionGate.claim(owner);
   try(NativeLink link=new NativeLink(app)){
-   NativeV2Target target=new NativeV2Target(app,mac,id,token,link);
+   NativeV2Target target=new NativeV2Target(app,mac,id,token,link,permit);
    try{NativeV2Restart.run(target);}
    catch(Exception failure){
     Diagnostics.event(id,"native.v2.restart.failed","step="+target.step+" lights="+target.lamps.size());
@@ -35,8 +36,9 @@ final class NativeV2Target implements NativeV2Restart.Port {
   }finally{RootSessionGate.release(owner);}
  }
 
- private NativeV2Target(Context app,String mac,String id,long token,NativeLink link)throws Exception{
+ private NativeV2Target(Context app,String mac,String id,long token,NativeLink link,NativeWarmStart.Permit permit)throws Exception{
   this.app=app;this.mac=mac;this.id=id;this.token=token;this.link=link;
+  this.permit=permit;
   host=link.call(10);
   lamps=selectedLamps();
   tv=new TvApiClient(app,id);
@@ -62,7 +64,7 @@ final class NativeV2Target implements NativeV2Restart.Port {
   if(!NativeObservation.current(token)||!UiStatus.paired(app)||RootSyncService.sessionActive()
       ||RootRecovery.pending(app)||AirSetupActivity.isRunning()||SettingsBackup.hasInterruptedRestore(app)
       ||app.getSharedPreferences("native_setup_recovery",0).contains("snapshot")
-      ||!mac.equals(UiStatus.nativeMac(app))||!"BSB002".equalsIgnoreCase(UiStatus.bridgeModel(app,mac))
+      ||!NativeIdentity.registered(app,mac)||!mac.equals(UiStatus.nativeMac(app))||!"BSB002".equalsIgnoreCase(UiStatus.bridgeModel(app,mac))
       ||!lamps.equals(selectedLamps())
       ||host==null||!host.equals(link.call(10)))
    throw new IOException("Native V2 configuration changed or unavailable");
@@ -99,7 +101,23 @@ final class NativeV2Target implements NativeV2Restart.Port {
  @Override public String active(){return UiStatus.nativeActiveValue();}
  @Override public void set(boolean on)throws Exception{
   checkSelection();
-  tv.setPower(on,()->NativeLink.notifyService(app,on,id));
+  if(on){
+   tv.guardRelease(NativeSession.settle(app,id,token,true));
+   checkSelection();
+  }
+  if(permit!=null){
+   // Never fall back to a fresh Philips search if this service disappears
+   // during the stop or the settling delay.
+   if(on)permit.setPower(tv,token);
+   else{
+    tv.guardRelease(()->{
+     checkSelection();
+     permit.recheck();
+    });
+    tv.setPower(false,()->NativeLink.notifyService(app,false,id));
+   }
+  }else tv.setPower(on,()->NativeLink.notifyService(app,on,id));
+  if(on)NativeSession.started(app,token);
  }
  @Override public void awaitFree()throws Exception{link.awaitFree();}
  @Override public void pause(long millis)throws InterruptedException{Thread.sleep(millis);}

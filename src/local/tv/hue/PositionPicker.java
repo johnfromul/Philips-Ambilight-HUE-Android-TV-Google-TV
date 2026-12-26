@@ -13,6 +13,7 @@ final class PositionPicker {
   Dialog dialog=new Dialog(activity);LinearLayout panel=new MenuLayout(activity);panel.setOrientation(1);panel.setPadding(32,20,32,20);panel.setBackgroundColor(Color.rgb(25,38,65));
   TextView title=new TextView(activity);title.setText(name);title.setTextSize(24);title.setTextColor(Color.WHITE);panel.addView(title);
   TextView hint=new TextView(activity);hint.setText(SetupStrings.get(activity,"position_hint"));hint.setTextColor(Color.LTGRAY);hint.setTextSize(17);panel.addView(hint);
+  if(positions.airBottom)hint.append("\n"+SetupStrings.get(activity,"air_bottom_hint"));
   if(positions.virtualBottom)hint.append("\n"+SetupStrings.get(activity,"virtual_bottom_hint"));
   TextView label=new TextView(activity);label.setTextSize(23);label.setTextColor(Color.WHITE);label.setGravity(Gravity.CENTER);
   ZoneView zones=new ZoneView(activity,angle,label,positions);panel.addView(zones,new LinearLayout.LayoutParams(-1,(int)(activity.getResources().getDisplayMetrics().heightPixels*.50)));panel.addView(label);
@@ -25,7 +26,7 @@ final class PositionPicker {
   ZoneView(Context c,int angle,TextView l,JointSpace.Positions positions){
    super(c);this.positions=positions;current=Math.max(0,Math.min(9,angle-1));
    if(!enabled(current))current=Integer.numberOfTrailingZeros(positions.mask);
-   label=l;names=SetupStrings.positions(c,positions.virtualBottom);setFocusable(true);setFocusableInTouchMode(true);update();
+   label=l;names=SetupStrings.positions(c,positions.virtualBottom,positions.airBottom);setFocusable(true);setFocusableInTouchMode(true);update();
   }
   void update(){label.setText(names[current]);setContentDescription(names[current]);invalidate();}
   protected void onDraw(Canvas canvas){super.onDraw(canvas);float w=getWidth(),h=getHeight();float r=Math.min(w*.027f,h*.05f);

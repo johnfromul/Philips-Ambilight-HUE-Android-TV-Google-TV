@@ -29,6 +29,9 @@ class BridgeTransport {
  static Map<Integer,Boolean> on = new HashMap<>();
 
  BridgeTransport(Context c, boolean https) {}
+ String observedPin(String host){return "";}
+ static boolean hsError;
+ static JSONObject hsBody;
  HttpsURLConnection verifyMove(String oldHost,String host)throws Exception{return (HttpsURLConnection)open(host,"/auth/v1");}
  static JSONObject ref(String id,String type) throws Exception {return new JSONObject().put("rid",id).put("rtype",type);}
  static JSONObject area(String id,int... ids) throws Exception {
@@ -60,6 +63,11 @@ class BridgeTransport {
       subset=area(SUB,20,6).put("metadata",create.getJSONObject("metadata"));
       response.put(ref(SUB,"entertainment_configuration"));return 201;
      }
+     if(path.equals("/api/example-key/config"))return 200;
+     if(path.equals("/api/example-key/lights/1/state")){
+      check("PUT".equals(method));hsBody=new JSONObject(body.toString("UTF-8"));
+      return 200;
+     }
      if("PUT".equals(method)){
       check(path.equals(BASE+"/"+SUB));
       String action=new JSONObject(body.toString("UTF-8")).getString("action");
@@ -71,6 +79,7 @@ class BridgeTransport {
      }else if(path.equals(BASE)){response.put(original);if(subset!=null)response.put(subset);}
      else if(path.equals(BASE+"/"+PARENT))response.put(original);
      else if(path.equals(BASE+"/"+SUB))response.put(subset);
+     else if(path.equals("/auth/v1"))return reject?403:200;
      else if(path.endsWith("/resource/light"))response=lights;
      else if(path.endsWith("/resource/entertainment"))response=services;
      else throw new AssertionError(path);
@@ -78,9 +87,14 @@ class BridgeTransport {
     } catch(Exception e){throw new IOException(e);}
    }
    public InputStream getInputStream() throws IOException{
+    if(path.equals("/api/example-key/config"))return new ByteArrayInputStream(
+      "{'modelid':'BSB002','mac':'aa:bb:cc:12:34:56','bridgeid':'aabbccfffe123456','whitelist':{'example-key':{},'tv-paired':{}}}".getBytes("UTF-8"));
+    if(path.equals("/api/example-key/lights/1/state"))return new ByteArrayInputStream(
+      (hsError?"[{'success':{}},{'error':{'type':7}}]":"[{'success':{'/lights/1/state/on':false}}]").getBytes("UTF-8"));
     try{return new ByteArrayInputStream(new JSONObject().put("data",response).put("errors",new JSONArray()).toString().getBytes("UTF-8"));}
     catch(JSONException e){throw new IOException(e);}
    }
+   public String getHeaderField(String name){return "hue-application-id".equals(name)?PARENT:null;}
    public OutputStream getOutputStream(){return body;}
    public void connect(){} public void disconnect(){} public boolean usingProxy(){return false;}
    public String getCipherSuite(){return "";}
@@ -98,6 +112,30 @@ class BridgeTransport {
    services.put(new JSONObject().put("id","s"+id).put("owner",ref("d"+id,"device")));
   }
   HueEntertainmentApi api=new HueEntertainmentApi(null,"127.0.0.1","example-key");
+  check(api.registrationStatus("aabbcc123456","aabbccfffe123456","tv-paired").equals("present"));
+  check(api.registrationStatus("aabbcc123456","aabbccfffe123456","missing").equals("tv_not_listed"));
+  check(api.registrationStatus("aabbcc123457","aabbccfffe123456","tv-paired").equals("bridge_mismatch"));
+  check(api.hasRegistration("aabbcc123456","aabbccfffe123456","tv-paired"));
+  check(!api.hasRegistration("aabbcc123456","aabbccfffe123456","missing"));
+  check(!api.hasRegistration("aabbcc123457","aabbccfffe123456","tv-paired"));
+  check(!api.hasRegistration("aabbcc123456","aabbccfffe123458","tv-paired"));
+  JSONObject change=new JSONObject(HueV2RestorePlan.hsCommand(new HueV2RestorePlan.Snapshot(
+      true,false,0,"hs",0,0,0,"no_effect","none",false,65535,254,1)));
+  api.updateHs(1,change);
+  check(!hsBody.has("on")&&hsBody.getInt("bri")==1&&hsBody.getInt("hue")==65535&&hsBody.getInt("sat")==254);
+  hsError=true;
+  try{api.updateHs(1,change);throw new AssertionError();}catch(IOException expected){check(!expected.toString().contains("example-key"));}
+  HsReplay.main(args);
+  JSONArray streams=new JSONArray().put(new JSONObject().put("id",SUB).put("status","active")
+      .put("active_streamer",ref(PARENT,"auth_v1")))
+      .put(new JSONObject().put("id",PARENT).put("status","inactive"));
+  AreaUsage snapshot=api.usage(streams);
+  check(snapshot.get(PARENT)==AreaUsage.Status.AVAILABLE&&snapshot.get(SUB)==AreaUsage.Status.OURS);
+  reject=true;
+  check(new HueEntertainmentApi(null,"127.0.0.1","example-key").usage(streams).get(SUB)==AreaUsage.Status.BUSY);
+  reject=false;
+  streams.getJSONObject(0).put("active_streamer",ref(SUB,"auth_v1"));
+  check(api.usage(streams).get(SUB)==AreaUsage.Status.BUSY);
   check(api.sessionArea(PARENT,selected(4,5,6,20)).area.getString("id").equals(PARENT)&&creates==0);
   List<RootSyncCore.Lamp> two=selected(6,20);
   // Temporary exclusions never create an area in unattended mode.
@@ -177,6 +215,67 @@ class BridgeTransport {
   inventory.getJSONObject("7").getJSONObject("state").put("reachable",true);
   check(new HueEntertainmentApi.Availability(inventory,saved).online.equals(saved));
   previewAtZero();
+  channelChanges(api);
+ }
+ static void channelChanges(HueEntertainmentApi api)throws Exception{
+  // Recorded five-light layout, in L3, R2, L1, R3 and B order.
+  int[] ids={1,6,10,19,23}, angles={2,7,0,6,9};
+  List<RootSyncCore.Lamp> lamps=new ArrayList<>();
+  lights=new JSONArray();services=new JSONArray();reject=false;
+  for(int i=0;i<ids.length;i++){
+   int id=ids[i];
+   lamps.add(new RootSyncCore.Lamp(id,angles[i],1,10));
+   lights.put(new JSONObject().put("id","l"+id).put("id_v1","/lights/"+id).put("owner",ref("d"+id,"device")));
+   services.put(new JSONObject().put("id","s"+id).put("owner",ref("d"+id,"device")));
+  }
+  original=area(PARENT,ids).put("status","active").put("active_streamer",ref(PARENT,"auth_v1"));
+  EntertainmentMapping.Entry[] map=api.sessionArea(PARENT,lamps,false).mapping;
+  EntertainmentAreaSelection checked=api.verifyMapping(PARENT,lamps,map);
+  EntertainmentAreaSelection.ChannelWatch watch=checked.new ChannelWatch();
+  // Reordered JSON is harmless when the IDs stay with their services.
+  JSONArray rows=original.getJSONArray("channels"),reversed=new JSONArray();
+  for(int i=4;i>=0;i--)reversed.put(rows.getJSONObject(i));
+  original.put("channels",reversed);
+  checked.verifyBeforeStart(original);
+  for(int i=0;i<2;i++)check(api.owner(PARENT,watch)==EntertainmentLease.Owner.OURS);
+  // Hypothetical L3/L1/B reassignment, with the same five area members.
+  rows.getJSONObject(0).put("channel_id",2);
+  rows.getJSONObject(2).put("channel_id",4);
+  rows.getJSONObject(4).put("channel_id",0);
+  check(checked.matches(original));
+  try{api.verifyMapping(PARENT,lamps,map);throw new AssertionError();}
+  catch(EntertainmentAreaSelection.ChannelsChanged expected){}
+  try{checked.verifyBeforeStart(original);throw new AssertionError();}
+  catch(EntertainmentAreaSelection.ChannelsChanged expected){}
+  check(api.owner(PARENT,watch)==EntertainmentLease.Owner.OURS);
+  // Neither an incomplete poll nor a duplicate ID should confirm a remap.
+  original.put("channels",new JSONArray().put(rows.getJSONObject(0)));
+  check(api.owner(PARENT,watch)==EntertainmentLease.Owner.OURS);
+  original.put("channels",rows);
+  check(api.owner(PARENT,watch)==EntertainmentLease.Owner.OURS);
+  rows.getJSONObject(4).put("channel_id",2);
+  check(api.owner(PARENT,watch)==EntertainmentLease.Owner.OURS);
+  rows.getJSONObject(4).put("channel_id",0);
+  check(api.owner(PARENT,watch)==EntertainmentLease.Owner.OURS);
+  original.put("channels",area(PARENT,ids).getJSONArray("channels"));
+  check(api.owner(PARENT,watch)==EntertainmentLease.Owner.OURS);
+  original.put("channels",rows);
+  check(api.owner(PARENT,watch)==EntertainmentLease.Owner.OURS);
+  // The unmonitored ownership path for lease cleanup must still work.
+  check(api.owner(PARENT)==EntertainmentLease.Owner.OURS);
+  original.put("channels",reversed);
+  try{api.owner(PARENT,watch);throw new AssertionError();}
+  catch(EntertainmentAreaSelection.ChannelsChanged expected){}
+  original.put("active_streamer",ref(SUB,"auth_v1"));
+  check(api.owner(PARENT,watch)==EntertainmentLease.Owner.OTHER);
+  // Resolve the new binding from scratch and check each zone reaches its lamp.
+  EntertainmentMapping.Entry[] rebound=api.sessionArea(PARENT,lamps,false).mapping;
+  api.verifyMapping(PARENT,lamps,rebound).verifyBeforeStart(original);
+  int[][] pixels=new int[10][3];
+  for(int i=0;i<5;i++)pixels[i][0]=lamps.get(i).angle+1;
+  int[] zoneByChannel={10,8,3,7,1};
+  for(HueStreamV2Frame.Channel ch:EntertainmentMapping.channels(rebound,pixels))
+   check(ch.red==zoneByChannel[ch.id]);
  }
  static void previewAtZero()throws Exception{
   // A BSB003 reported bri=1 and 0.0% for the same off lamp in three failed previews.
@@ -208,6 +307,88 @@ class BridgeTransport {
   }
  }
 }
+class HsReplay {
+ static void check(boolean ok){if(!ok)throw new AssertionError();}
+ static final String UUID="12345678-1234-1234-1234-123456789012";
+ public static void main(String[] args)throws Exception{
+  JSONObject lamp=new JSONObject().put("reachable",true).put("effect","none");
+  JSONObject resource=new JSONObject().put("id",UUID).put("id_v1","/lights/1");
+  int[] writes={0},off={0};boolean[] fail={false};
+  HueLightRestorer r=new HueLightRestorer(new HueLightRestorer.Api(){
+   public JSONArray lights(){return new JSONArray().put(resource);}
+   public JSONObject legacy(int id)throws Exception{check(id==1);return new JSONObject().put("state",lamp);}
+   public JSONObject light(String uuid){check(UUID.equals(uuid));return resource;}
+   public void update(String uuid,JSONObject change){throw new AssertionError("Unexpected XY/CT");}
+   public void updateHs(int id,JSONObject c)throws Exception{
+    check(id==1&&c.getInt("transitiontime")==0);
+    if(c.has("on")&&!c.getBoolean("on")){
+     check(c.length()==2);
+     lamp.put("on",false);resource.getJSONObject("on").put("on",false);off[0]++;return;
+    }
+    check(c.length()==(c.has("on")?5:4));
+    check(lamp.getBoolean("on")||c.optBoolean("on"));
+    if(fail[0])throw new IOException("Bridge rejected colour");
+    for(String key:Arrays.asList("on","hue","sat","bri"))if(c.has(key))lamp.put(key,c.get(key));
+    lamp.put("colormode","hs");
+    resource.getJSONObject("on").put("on",lamp.getBoolean("on"));
+    resource.getJSONObject("dimming").put("brightness",c.getInt("bri")==1?0.0:c.getInt("bri")*100.0/254);
+    writes[0]++;
+   }
+  });
+  for(int n=0;n<20;n++){
+   boolean on=n>=16;int hue=n==0?0:n==1?65535:925*n,sat=n==0?0:n==1?254:10*n;
+   int bri=!on?1:n==19?254:100;
+   lamp.put("colormode","hs").put("on",on).put("bri",bri).put("hue",hue).put("sat",sat);
+   resource.put("on",new JSONObject().put("on",on)).put("dimming",
+      new JSONObject().put("brightness",on?bri*100.0/254:0));
+   String saved=r.capture(1);
+   check(r.matchesSnapshot(1,saved)&&writes[0]==n);
+   lamp.put("hue",hue^1);
+   check(!r.matchesSnapshot(1,saved));
+   if(!on){
+    try{r.restore(1,saved);throw new AssertionError();}
+    catch(HueLightRestorer.OffColourPending expected){check(expected.id==1&&writes[0]==n);}
+   }
+   lamp.put("on",!on).put("colormode","xy").put("bri",80);
+   resource.getJSONObject("on").put("on",!on);
+   resource.getJSONObject("dimming").put("brightness",31.5);
+   r.restore(1,saved);
+   check(r.matchesSnapshot(1,saved)&&writes[0]==n+1);
+   r.restore(1,saved);
+   check(writes[0]==n+1&&off[0]==Math.min(n+1,16));
+   check(lamp.getInt("hue")==hue&&lamp.getInt("sat")==sat&&lamp.getInt("bri")==bri&&lamp.getBoolean("on")==on);
+   for(String key:Arrays.asList("sat","hue","bri","version","id")){
+    String bad=new JSONObject(saved).put(key,-1).toString();
+    try{r.restore(1,bad);throw new AssertionError(key);}catch(IllegalArgumentException|IOException expected){}
+   }
+   resource.put("mode","streaming");
+   try{r.restore(1,saved);throw new AssertionError();}catch(IOException expected){}
+   resource.remove("mode");
+   check(writes[0]==n+1);
+  }
+  for(Object bad:new Object[]{-1,65536,1.5,"50",JSONObject.NULL}){
+   lamp.put("hue",bad);
+   try{r.capture(1);throw new AssertionError("bad hue");}
+   catch(HueLightRestorer.UnsupportedState e){check(e.id==1);}
+  }
+  lamp.put("hue",0).put("sat",255);
+  try{r.capture(1);throw new AssertionError();}catch(HueLightRestorer.UnsupportedState e){check(e.id==1);}
+  lamp.put("sat",60).put("effect","colorloop");
+  try{r.capture(1);throw new AssertionError();}catch(HueLightRestorer.ActiveEffect expected){check(expected.id==1);}
+  lamp.put("effect","none");
+  resource.put("gradient",new JSONObject());
+  try{r.capture(1);throw new AssertionError();}catch(HueLightRestorer.UnsupportedState expected){}
+  check(writes[0]==20);
+  resource.remove("gradient");
+  lamp.put("on",false);resource.getJSONObject("on").put("on",false);
+  String failed=r.capture(1);
+  lamp.put("hue",1234).put("on",true);resource.getJSONObject("on").put("on",true);
+  fail[0]=true;
+  try{r.restore(1,failed);throw new AssertionError();}catch(IOException expected){}
+  check(off[0]==17&&!lamp.getBoolean("on")&&writes[0]==20);
+  System.out.println("PASS HS off at bri=1 and 0% x16, on x4, exact restoration, tampering, streaming, effects, gradient, bad data");
+ }
+}
 '''
 
 
@@ -232,7 +413,7 @@ class EntertainmentSubsetTests(unittest.TestCase):
             harness = out / 'BridgeTransport.java'
             harness.write_text(HARNESS)
             code = ROOT / 'src/local/tv/hue'
-            names = ('EntertainmentAreaSelection', 'HueEntertainmentApi', 'EntertainmentLease',
+            names = ('EntertainmentAreaSelection', 'HueEntertainmentApi', 'EntertainmentLease', 'AreaUsage',
                      'EntertainmentMapping', 'RootSyncCore', 'HueStreamV2Frame',
                      'HueLightRestorer', 'HueV2RestorePlan', 'BrightnessCheck')
             jar = str(platforms[-1])

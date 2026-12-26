@@ -72,6 +72,9 @@ final class DiagnosticsZip {
      .append("\nFirmware: ").append(MainMenuFooter.firmware())
      .append("\nSource: ").append(JointSpace.useAir(a)?"Air":JointSpace.selected(a)+" -> "+JointSpace.resolved(a))
      .append("\nDirect Sync: ").append(RootSyncService.state()).append('\n');
+  String nativeFlags=UiStatus.tpm191eDiagnostics();
+  if(!nativeFlags.isEmpty())summary.append("TPM191E at export: HueIsActive=").append(UiStatus.nativeActiveValue())
+      .append(' ').append(nativeFlags).append('\n');
   DirectBridgeProfiles.Profile bridge=DirectBridgeProfiles.currentProfile(a);
   if(bridge!=null){
    try{
@@ -99,7 +102,8 @@ final class DiagnosticsZip {
      zip.write(data);
      zip.closeEntry();
      for(String line:new String(data,"UTF-8").split("\n")){
-      if(!(line.contains("bridge.")||line.contains("direct.")||line.contains("setup.commit")||line.contains("pin.stage.failed")))continue;
+      if(!(line.contains("bridge.")||line.contains("direct.")||line.contains("setup.")||line.contains("pin.")||line.contains("native.identity")||line.contains("native.start.")||line.contains("native.bridge.")
+          ||line.contains("native.tpm191e.flags")||line.contains("lights.preview.")||line.contains("native.release.")||line.contains("speakers.open")||line.contains("native.snapshot.")||line.contains("native.stop.")||line.contains("native.restore.")))continue;
       try{
        JSONObject entry=new JSONObject(line);
        String stage=entry.optString("stage");
@@ -107,11 +111,32 @@ final class DiagnosticsZip {
         case "bridge.response":case "bridge.resources":case "bridge.limit":case "bridge.discovery.complete":
         case "direct.mapping.owners":case "direct.bridge.ready":case "direct.failed":case "direct.offline":
         case "direct.lights.loaded":case "direct.retry.exhausted":case "setup.commit.step":
+        case "pin.request.start":case "pin.request.ok":case "pin.input.expired":case "pin.granted":case "pin.verified":
+        case "pin.request.failed":case "pin.grant.failed":case "native.identity":case "native.identity.compare":
+        case "native.start.availability":case "direct.snapshot.blocked":case "direct.snapshot.unsupported":
+        case "direct.blackout.observed":case "direct.blackout.unverified":case "direct.blackout.sent":
         case "direct.before_start":case "direct.source.selected":case "pin.stage.failed":
-        case "direct.session.ended":case "direct.stream.window":
+        case "direct.session.ended":case "direct.stream.window":case "direct.bottom":
+        case "air.setup.dispatch":case "air.setup.outcome":case "air.setup.fallback":
+        case "air.setup.route":case "lights.preview.restored":case "lights.preview.blocked":
+        case "setup.baseline.checked":case "setup.switch.blocked":case "native.bridge.selection":
+        case "native.snapshot.bound":case "native.restore.write":case "native.restore.observed":
+        case "native.release.wait":case "native.release.ready":case "native.release.unverified":
+        case "direct.air.wait":case "direct.air.rejoin":case "direct.air.first_frame":
+        case "direct.air.startup":case "direct.air.window":case "native.tpm191e.flags":
+        case "direct.eco.off":case "direct.stop.modes":case "direct.stop.modes_unavailable":case "speakers.open":
+        case "native.stop.begin":case "native.stop.lights":case "native.restore.complete":case "native.restore.skipped":
          String detail=entry.optString("detail");
          String key=stage+(detail.startsWith("type=")?" "+detail.split(" ")[0]:"");
-         latest.put(key,stage+" ["+entry.optString("id")+"] "+detail);
+         if(stage.equals("direct.air.startup")){
+          if(detail.startsWith("attempt=1 ")){
+           latest.remove("direct.air.startup attempt=2");
+           latest.remove("direct.air.startup attempt=3");
+          }
+          key+=" "+detail.split(" ")[0];
+         }
+         if(stage.equals("native.stop.lights")||stage.startsWith("direct.blackout."))key+=" "+detail.split(" ")[0];
+         latest.put(key,stage+" ["+entry.optString("id")+"] "+detail+" time_ms="+entry.optLong("time_ms"));
          break;
        }
       }catch(org.json.JSONException ignored){}

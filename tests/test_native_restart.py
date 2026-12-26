@@ -164,6 +164,7 @@ class UiStatus {
  static String bridgeModel(Context c,String mac){return "BSB002";}
 }
 class JointSpace {static boolean privateOnly(Context c){return false;}}
+class NativeIdentity {static String registration(Context c,String mac){return "same_registration";}}
 class NativeBridgeSelection {static boolean hasLamps(Context c){return true;}}
 class DirectBridgeProfiles {
  static class Profile {String host="bridge",mac="identity",token="dummy";}

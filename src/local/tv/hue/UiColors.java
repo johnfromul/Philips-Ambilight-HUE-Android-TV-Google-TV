@@ -13,7 +13,7 @@ final class UiColors {
  }
  static CharSequence marks(String value){SpannableString text=new SpannableString(value);for(int i=0;i<value.length();i++){char ch=value.charAt(i);if(ch=='✓'||ch=='✕')text.setSpan(new ForegroundColorSpan(ch=='✓'?GREEN:RED),i,i+1,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);}return text;}
  // The stored switch is neutral. Only a confirmed service state is green.
- static CharSequence nativeSummary(Context c,String summary,NativeStopState.State state,String extra){
+ static CharSequence nativeSummary(Context c,String summary,NativeStopState.State state,String extra,boolean switchOnly){
   int color=Color.WHITE;
   String label;
   switch(state){
@@ -27,7 +27,9 @@ final class UiColors {
    case INACTIVE: label=SetupStrings.get(c,"native_unconfirmed");color=Color.rgb(255,166,78);break;
    case ERROR: label=SetupStrings.get(c,"native_read_error");color=RED;break;
    case UNPAIRED: return marks(summary+extra);
-   default: label=FeatureStrings.get(c,"service_unknown");color=YELLOW;
+   default:
+    if(switchOnly)label=SetupStrings.get(c,"native_switch_only");
+    else{label=FeatureStrings.get(c,"service_unknown");color=YELLOW;}
   }
   SpannableString text=new SpannableString(marks(summary+"\n"+label+extra));
   int start=summary.length()+1;

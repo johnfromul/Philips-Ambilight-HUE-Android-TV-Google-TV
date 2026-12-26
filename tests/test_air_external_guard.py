@@ -56,7 +56,8 @@ final class RootSyncService {
    static String ambisleep(){return "false";}
    static String lounge(){return "false";}
    static boolean paired(Object a){return true;}
-   static boolean panelOff(){return false;}
+   static boolean eco;
+   static boolean panelOff(){return eco;}
    static String nativeActiveValue(){return "false";}
  }
  static class Diagnostics {
@@ -101,6 +102,11 @@ final class RootSyncService {
      check("ADDAC",style,null,5,1,1);
      check("AZZ"+"D".repeat(120)+"C",style,null,124,1,1);
    }
+   UiStatus.eco=true;
+   check("AM","Off","ambilight_off",2,0,0);
+   check("AZZ","On",null,3,0,0);
+   check("AN","On","native_sync_enabled",2,0,0);
+   UiStatus.eco=false;
    check("DD","On",null,2,0,0);
    check("DCDD","On",null,4,0,0);
    check("ADEDD","On",null,5,0,0);

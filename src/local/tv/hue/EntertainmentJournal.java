@@ -32,5 +32,11 @@ final class EntertainmentJournal implements EntertainmentLease.Journal {
   if(!prefs.edit().putString("lease",record.toString()).commit())throw new IllegalStateException("Lease confirmation write failed");
  }
  @Override public synchronized boolean confirmed()throws Exception{JSONObject record=read();return record.getInt("version")==2&&record.optBoolean("confirmed",false);}
+ // Only an explicit v2 false proves that stream.open() could not have run.
+ // Older records lack this information and must use the conservative path.
+ synchronized boolean neverOpened()throws Exception{
+  JSONObject record=read();
+  return record.getInt("version")==2&&Boolean.FALSE.equals(record.opt("confirmed"));
+ }
  @Override public synchronized void clear(){if(!prefs.edit().remove("lease").commit())throw new IllegalStateException("Lease clear failed");}
 }

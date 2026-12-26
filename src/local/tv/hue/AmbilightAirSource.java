@@ -17,12 +17,22 @@ import java.util.function.BooleanSupplier;
 final class AmbilightAirSource implements RootSyncCore.Source {
  static final String MARKER="ambilight_air_v1";
  private static final long MAX_FRAME_AGE_MS=1500;
- static final class Unavailable extends IOException {}
+ static final class Unavailable extends IOException {
+  final boolean received;
+  boolean pairedBursts;
+  Unavailable(boolean received){this.received=received;}
+  String messageKey(boolean previousAttemptReceived){
+   if(pairedBursts)return "air_bursts";
+   return received||previousAttemptReceived?"air_intermittent":"air_unavailable";
+  }
+ }
  private final Context context;
  private final BooleanSupplier activateAir;
  private final BooleanSupplier cancelled;
  private final CountDownLatch firstFrame=new CountDownLatch(1);
- private final String diagnosticId=Diagnostics.id();
+ private final String diagnosticId;
+ private final int attempt;
+ private AirFrameStats startup;
  private MulticastSocket socket;
  private WifiManager.MulticastLock lock;
  private List<RootSyncCore.Lamp> lamps;
@@ -36,12 +46,40 @@ final class AmbilightAirSource implements RootSyncCore.Source {
  }
  AmbilightAirSource(Context context){this(context,()->false,()->false);}
  AmbilightAirSource(Context context,BooleanSupplier activateAir,BooleanSupplier cancelled){
+  this(context,activateAir,cancelled,Diagnostics.id(),1);
+ }
+ AmbilightAirSource(Context context,BooleanSupplier activateAir,BooleanSupplier cancelled,String id,int attempt){
+  this.diagnosticId=id;
+  this.attempt=attempt;
   this.context=context.getApplicationContext();
   this.activateAir=activateAir;
   this.cancelled=cancelled;
  }
  public String capture(){return MARKER;}
+ public boolean listenFirst(){return true;}
+ public void verifyInput()throws Exception{
+  if(cancelled.getAsBoolean())throw new InterruptedException("Direct start cancelled");
+  if(!fresh(latest))throw new Unavailable(latest!=null);
+ }
  public void start(List<RootSyncCore.Lamp> selection)throws Exception{
+  startup=new AirFrameStats(SystemClock.elapsedRealtime());
+  String outcome="error";
+  try{
+   startReceiver(selection);
+   outcome="ready";
+  }catch(Unavailable e){
+   e.pairedBursts=startup.pairedBursts();
+   outcome=e.received?"interrupted":"no_frames";
+   throw e;
+  }catch(InterruptedException e){
+   outcome="cancelled";
+   throw e;
+  }finally{
+   Diagnostics.event(diagnosticId,"direct.air.startup","attempt="+attempt+" outcome="+outcome+" "+
+       startup.finish(SystemClock.elapsedRealtime()));
+  }
+ }
+ private void startReceiver(List<RootSyncCore.Lamp> selection)throws Exception{
   lamps=selection;
   smoother=DirectSmoothing.create(context);
   WifiManager wifi=context.getSystemService(WifiManager.class);
@@ -60,7 +98,7 @@ final class AmbilightAirSource implements RootSyncCore.Source {
     joined++;
    }catch(IOException error){Diagnostics.error(diagnosticId,"direct.air.join.error",error);}
   }
-  if(joined==0)throw new Unavailable();
+  if(joined==0)throw new Unavailable(false);
   MulticastSocket receiver=socket;
   Thread reader=new Thread(()->receive(receiver,local),"ambilight-air-receiver");
   reader.setDaemon(true);
@@ -71,11 +109,18 @@ final class AmbilightAirSource implements RootSyncCore.Source {
   }
   if(!ready){
    boolean repairing=activateAir.getAsBoolean();
-   if(!awaitFrame(repairing?6000:2250))throw new Unavailable();
-   awaitContinuousFrames(repairing?6000:2250);
+   // Wait on the same socket during a delayed wake, even without a foreground wizard.
+   int budget=repairing?6000:4500;
+   Diagnostics.event(diagnosticId,"direct.air.wait","wizard="+repairing+" timeout_ms="+budget);
+   if(!awaitFrame(budget))throw new Unavailable(latest!=null);
+   awaitContinuousFrames(budget);
   }
   read();
   Diagnostics.event(diagnosticId,"direct.air.first_frame","zones=10");
+  for(RootSyncCore.Lamp lamp:selection)if(lamp.angle==9){
+   Diagnostics.event(diagnosticId,"direct.bottom","source=air zone_id=10");
+   break;
+  }
  }
  private boolean awaitFrame(long timeoutMs)throws InterruptedException,Unavailable{
   long deadline=SystemClock.elapsedRealtime()+timeoutMs;
@@ -84,7 +129,7 @@ final class AmbilightAirSource implements RootSyncCore.Source {
    long remaining=deadline-SystemClock.elapsedRealtime();
    if(remaining<=0)return false;
    if(firstFrame.await(Math.min(remaining,200),TimeUnit.MILLISECONDS)){
-    if(receiveError!=null||latest==null)throw new Unavailable();
+    if(receiveError!=null||latest==null)throw new Unavailable(latest!=null);
     if(cancelled.getAsBoolean())throw new InterruptedException("Direct start cancelled");
     return true;
    }
@@ -97,10 +142,13 @@ final class AmbilightAirSource implements RootSyncCore.Source {
    if(cancelled.getAsBoolean())throw new InterruptedException("Direct start cancelled");
    Frame current=latest;
    if(receiveError!=null)break;
-   if(current!=null&&current.time-first.time>=350&&SystemClock.elapsedRealtime()-current.time<250)return;
+   long now=SystemClock.elapsedRealtime();
+   if(current==null||now-current.time>=250)first=null;
+   else if(first==null)first=current;
+   else if(current.time-first.time>=350)return;
    Thread.sleep(40);
   }
-  throw new Unavailable();
+  throw new Unavailable(latest!=null);
  }
  private void receive(MulticastSocket receiver,Set<InetAddress> local){
   byte[] data=new byte[512];
@@ -113,9 +161,11 @@ final class AmbilightAirSource implements RootSyncCore.Source {
     receiver.receive(packet);
     if(!local.contains(packet.getAddress()))continue;
     int[][] zones=AirFrame.decode(data,packet.getLength());
-    if(zones==null)continue;
-    latest=new Frame(zones);
+    if(zones==null){if(startup!=null)startup.rejected();continue;}
+    Frame frame=new Frame(zones);
+    latest=frame;
     firstFrame.countDown();
+    if(startup!=null)startup.sample(frame.time,zones);
     frames++;
     long now=SystemClock.elapsedRealtime();
     if(now-window>=5000){
@@ -148,7 +198,7 @@ final class AmbilightAirSource implements RootSyncCore.Source {
  public int[][] read()throws Exception{
   Frame frame=latest;
   if(!fresh(frame))
-   throw new Unavailable();
+   throw new Unavailable(frame!=null);
   int[][] rgb=new int[lamps.size()][];
   for(int i=0;i<rgb.length;i++)rgb[i]=frame.zones[lamps.get(i).angle];
   return smoother.apply(rgb,System.nanoTime());

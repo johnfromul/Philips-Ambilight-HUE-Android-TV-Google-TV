@@ -46,6 +46,7 @@ final class DirectStatus {
     // Preserve a running Air stream during a JointSpace outage. Never wake
     // a session that already observed Off until the TV confirms On again.
     if(awaitingAmbilight)return new DirectStatus("Off","unknown");
+    if(UiStatus.panelOff())return new DirectStatus("Off","On",true);
    }
    return new DirectStatus("Off",root.light?"On":"Off");
   }

@@ -37,6 +37,12 @@ public class Harness {
   check(waits.equals(Arrays.asList(350,700,1200))&&Diagnostics.last.contains("attempt=4"));
   waits.clear();
   BrightnessCheck.verify(4,1,127,50.79);
+  check(BrightnessCheck.retry(n->{if(n<3)throw new BrightnessCheck.Changed("color");return "stable";},waits::add).equals("stable"));
+  check(waits.equals(Arrays.asList(350,700)));
+  waits.clear();
+  try{BrightnessCheck.retry(n->{throw new BrightnessCheck.Changed("state");},waits::add);throw new AssertionError();}
+  catch(BrightnessCheck.Changed expected){check(waits.equals(Arrays.asList(350,700)));}
+  waits.clear();
   try{BrightnessCheck.retry(n->{throw new java.io.IOException("offline");},waits::add);throw new AssertionError();}
   catch(java.io.IOException expected){check(waits.isEmpty());}
   try{BrightnessCheck.retry(n->{throw new BrightnessCheck.Mismatch();},ms->{throw new InterruptedException();});throw new AssertionError();}

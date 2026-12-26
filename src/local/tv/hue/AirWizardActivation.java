@@ -11,8 +11,6 @@ final class AirWizardActivation {
  static final String REPLY="air_activation_reply";
  private static final long RETURN_DELAY_MS=2800;
  private static final long RETURN_TIMEOUT_MS=6500;
- private static final String PACKAGE="org.droidtv.ambiair";
- private static final String WIZARD=PACKAGE+".ambiairwizard.AmbiAirWizardActivity";
  private final Activity activity;
  private final Runnable finished;
  private final Handler handler=new Handler(Looper.getMainLooper());
@@ -44,7 +42,7 @@ final class AirWizardActivation {
     }
    }
    if(task==null)return false;
-   Intent wizard=new Intent("org.droidtv.intent.action.ambiAir.LAUNCHWIZARD").setClassName(PACKAGE,WIZARD);
+   Intent wizard=AirCapability.wizardIntent();
    wizard.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_NO_ANIMATION);
    new Thread(() -> {
     try {

@@ -7,23 +7,35 @@ import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 
-/** The TV owns physical speaker pairing. Never fall back to the Hue Air wizard. */
+/** Physical speaker setup stays inside Philips UI. Never start the Hue receiver. */
 final class SpeakerSettings {
  static final String SETTINGS="com.android.tv.settings";
  private static final String ACTION="android.settings.AMBILIGHT_AIR";
  enum Result { READY, BUSY, UNAVAILABLE, OPENED }
 
  static Result check(Activity host,boolean pairing){
-  return access(host,pairing,false);
+  return speakers(host,pairing,false);
+ }
+
+ static Result openForAirSetup(Activity host){
+  return settings(host,true);
  }
 
  static Result open(Activity host,boolean pairing){
   // The target or the Hue pairing state can change while the instructions are visible.
-  return access(host,pairing,true);
+  return speakers(host,pairing,true);
  }
 
- private static Result access(Activity host,boolean pairing,boolean launch){
+ private static Result speakers(Activity host,boolean pairing,boolean launch){
   if(pairing)return Result.BUSY;
+  if(AirSetupLauncher.directFirst()){
+   if(!launch&&AirCapability.available(host))return Result.READY;
+   if(launch&&AirSetupLauncher.openSpeakerWizard(host))return Result.OPENED;
+  }
+  return settings(host,launch);
+ }
+
+ private static Result settings(Activity host,boolean launch){
   Intent menu=new Intent(ACTION).setPackage(SETTINGS);
   try{
    ResolveInfo resolved=host.getPackageManager().resolveActivity(menu,PackageManager.MATCH_DEFAULT_ONLY);

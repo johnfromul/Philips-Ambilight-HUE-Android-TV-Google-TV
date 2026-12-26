@@ -1,0 +1,4 @@
+<resources>
+    <!-- Google TV crops icons to a circle. Keep the wide artwork in android:banner. -->
+    <item type="drawable" name="tv_launcher_icon">@drawable/hue_icon</item>
+</resources>

@@ -11,6 +11,10 @@ public class TvApiConfigProvider extends ContentProvider {
  public boolean onCreate(){return true;}
  @Override public Bundle call(String method,String arg,Bundle extras){
   getContext().enforceCallingOrSelfPermission("android.permission.DUMP","ADB provisioning only");
+  if("diagnostic-native".equals(method)){
+   Context c=getContext();Diagnostics.init(c);
+   return NativeSession.inspect(c,Diagnostics.id());
+  }
   if("diagnostic-zones".equals(method)){
    // Read-only comparison. Never change the TV source, the saved choice or the bridge.
    Context c=getContext();Diagnostics.init(c);String id=Diagnostics.id();

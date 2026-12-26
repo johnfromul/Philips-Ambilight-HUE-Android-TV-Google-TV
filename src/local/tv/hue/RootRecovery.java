@@ -11,7 +11,9 @@ import java.util.Map;
 /** Recover a durable root session after the original engine/process has gone away. */
 final class RootRecovery {
  private final Context activity;
- RootRecovery(Context activity){this.activity=activity;}
+ private final Runnable checking;
+ RootRecovery(Context activity){this(activity,()->{});}
+ RootRecovery(Context activity,Runnable checking){this.activity=activity;this.checking=checking;}
  static boolean pending(android.content.Context activity){return RootSyncPreferences.hasRecovery(activity)||new EntertainmentJournal(activity).pending();}
  void run()throws Exception {
   RootSessionGate.claim(this);
@@ -49,6 +51,40 @@ final class RootRecovery {
   String pin=activity.getSharedPreferences("bridge_tls",0).getString(host,"");
   boolean pinned=pin.matches("[0-9a-f]{64}");
   HueEntertainmentApi api=paired&&pinned?new HueEntertainmentApi(activity,host,key):null;
+  String inactive=store.inactiveStart();
+  if(inactive!=null&&!journal.pending()){
+   // The previous run verified inactivity and removed the lease before exiting.
+   source.restore(marker);
+   store.clear();
+   Diagnostics.event("direct","direct.recovery.inactive_start","completed_after_interruption=true");
+   return;
+  }
+  if(inactive!=null&&(!journal.matches(bridge,inactive)||!journal.neverOpened()))
+   throw new IOException("Recovery records disagree");
+  if(journal.pending()&&journal.neverOpened()){
+   if(api==null)throw new IOException("Original Bridge pairing or certificate pin unavailable");
+   String area=journal.area();
+   checking.run();
+   // An immediate FREE after a lost PUT response can race a late start.
+   // Observe the original area over time, including old records without a timestamp.
+   for(int sample=1;sample<=3;sample++){
+    if(sample>1)Thread.sleep(5000);
+    if(!journal.matches(bridge,area)||!journal.neverOpened())throw new IOException("Recovery changed");
+    api.verifyBridge(bridge);
+    EntertainmentLease.Owner owner=api.owner(area);
+    Diagnostics.event("direct","direct.recovery.probe","sample="+sample+" owner="+owner);
+    if(owner==EntertainmentLease.Owner.OURS&&inactive==null)break; // Normal ownership-checked stop below.
+    if(owner!=EntertainmentLease.Owner.FREE)throw new IOException("Area not verifiably inactive");
+    if(sample==3){
+     source.restore(marker);
+     store.markInactiveStart(area);
+     journal.clear();
+     store.clear();
+     Diagnostics.event("direct","direct.recovery.inactive_start","inactive_reads=3 light_writes=0");
+     return;
+    }
+   }
+  }
   HueLightRestorer restorer=api==null?null:new HueLightRestorer(api);
   RootSyncCore.Lights lights=new RootSyncCore.Lights(){
    public String capture(int id){throw new UnsupportedOperationException();}

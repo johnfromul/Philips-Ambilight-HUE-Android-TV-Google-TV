@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.tv.hue" android:versionCode="132" android:versionName="1.15.1-test54">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.tv.hue" android:versionCode="134" android:versionName="1.15.1-test56">
  <permission android:name="local.tv.hue.permission.NATIVE_BRIDGE_SELECTION" android:protectionLevel="signature"/>
  <uses-permission android:name="local.tv.hue.permission.NATIVE_BRIDGE_SELECTION"/>
  <uses-permission android:name="android.permission.INTERNET"/>
@@ -19,7 +19,7 @@
  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
  <uses-feature android:name="android.software.leanback" android:required="true"/>
  <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
- <application android:label="Ambilight + Hue" android:icon="@drawable/tv_launcher_icon" android:banner="@drawable/tv_home_banner" android:allowBackup="false" android:usesCleartextTraffic="true" android:theme="@android:style/Theme.Material.NoActionBar">
+ <application android:label="Ambilight + Hue" android:icon="@drawable/tv_launcher_icon" android:banner="@drawable/hue_banner" android:allowBackup="false" android:usesCleartextTraffic="true" android:theme="@android:style/Theme.Material.NoActionBar">
   <service android:name=".UpdateCheckJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
   <service android:name=".RootSyncService" android:exported="false" android:foregroundServiceType="specialUse"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Local ambient light synchronization"/></service>
   <service android:name=".NativeBootService" android:exported="false" android:foregroundServiceType="specialUse"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Restore the saved Philips Hue synchronization after TV boot"/></service>
@@ -42,8 +42,8 @@
   <service android:name=".QrPairingService" android:exported="false" android:foregroundServiceType="mediaProjection"/>
   <activity android:name=".BackupActivity" android:exported="false"/>
   <activity android:name=".MainActivity" android:exported="true" android:excludeFromRecents="true" android:launchMode="singleTop"/>
-  <activity android:name=".RootAreasActivity" android:launchMode="singleTop" android:icon="@drawable/tv_launcher_icon" android:banner="@drawable/tv_home_banner" android:exported="true" android:excludeFromRecents="true">
-   <intent-filter>
+  <activity android:name=".RootAreasActivity" android:launchMode="singleTop" android:icon="@drawable/tv_launcher_icon" android:banner="@drawable/hue_banner" android:exported="true" android:excludeFromRecents="true">
+   <intent-filter android:icon="@drawable/tv_launcher_icon">
     <action android:name="android.intent.action.MAIN"/>
     <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
     <category android:name="android.intent.category.LAUNCHER"/>

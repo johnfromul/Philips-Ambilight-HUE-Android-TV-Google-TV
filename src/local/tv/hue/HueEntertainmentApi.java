@@ -21,9 +21,15 @@ final class HueEntertainmentApi implements EntertainmentLease.Bridge {
  private static final String BASE="/clip/v2/resource/entertainment_configuration";
  private final String host,applicationKey;private final BridgeTransport transport;
  private String applicationId;
+ private final boolean brief;
+ // A best-effort colour check after release must not delay Stop on a lost link.
+ private HueEntertainmentApi(HueEntertainmentApi source){
+  host=source.host;applicationKey=source.applicationKey;transport=source.transport;applicationId=source.applicationId;brief=true;
+ }
+ HueEntertainmentApi forStop(){return new HueEntertainmentApi(this);}
  HueEntertainmentApi(Context activity,String host,String applicationKey){
   if(host==null||!host.matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}")||applicationKey==null||!applicationKey.matches("[A-Za-z0-9_-]{8,128}"))throw new IllegalArgumentException("Invalid Bridge credentials");
-  this.host=host;this.applicationKey=applicationKey;transport=new BridgeTransport(activity,true);
+  this.host=host;this.applicationKey=applicationKey;transport=new BridgeTransport(activity,true);brief=false;
  }
  String applicationId() throws Exception {
   if(applicationId!=null)return applicationId;
@@ -43,6 +49,36 @@ final class HueEntertainmentApi implements EntertainmentLease.Bridge {
   } finally {c.disconnect();}
  }
  JSONArray areas() throws Exception {return request("GET",BASE,null).getJSONArray("data");}
+ AreaUsage usage(JSONArray data)throws Exception {
+  AreaUsage usage=new AreaUsage();
+  String identity=null;
+  for(int i=0;i<data.length();i++){
+   JSONObject area=data.getJSONObject(i),owner=area.optJSONObject("active_streamer");
+   String status=area.optString("status"),type=owner==null?"":owner.optString("rtype");
+   String rid=owner==null?"":owner.optString("rid");
+   if(identity==null&&"active".equals(status)&&"auth_v1".equals(type)&&!rid.isEmpty()){
+    try{identity=applicationId();}catch(Exception unavailable){identity="";}
+   }
+   usage.put(area.getString("id"),status,type,rid,identity);
+  }
+  return usage;
+ }
+ String observedPin(){return transport.observedPin(host);}
+ // The app authenticates as itself. Return only non-sensitive status codes.
+ String registrationStatus(String mac,String id,String other)throws Exception{
+  JSONObject config=request("GET","/api/"+applicationKey+"/config",null);
+  if(!mac.equals(config.optString("mac").replace(":","").toLowerCase(Locale.ROOT))
+      ||!id.equals(config.optString("bridgeid").replace(":","").toLowerCase(Locale.ROOT))
+      ||!"BSB002".equals(config.optString("modelid")))return "bridge_mismatch";
+  JSONObject registrations=config.optJSONObject("whitelist");
+  if(registrations==null)return "list_unavailable";
+  if(registrations.optJSONObject(applicationKey)==null)return "app_not_listed";
+  if(other==null||registrations.optJSONObject(other)==null)return "tv_not_listed";
+  return "present";
+ }
+ boolean hasRegistration(String mac,String id,String other)throws Exception{
+  return "present".equals(registrationStatus(mac,id,other));
+ }
  JSONObject verifyBridge(String bridgeId)throws Exception{
   String expected=bridgeId==null?"":bridgeId.replace(":","").toLowerCase(Locale.ROOT);
   if(!expected.matches("[0-9a-f]{12}|[0-9a-f]{16}"))throw new IOException("Invalid stored Bridge identity");
@@ -64,10 +100,18 @@ final class HueEntertainmentApi implements EntertainmentLease.Bridge {
   if(mapping.length==0||mapping.length!=lamps.size()||mapping.length>channels.length())throw new IOException("Incomplete selected light mapping");
   Map<Integer,Integer> channelToLamp=channelLights(channels,lights,services);
   HashSet<Integer> matched=new HashSet<>();
+  boolean changed=false;
   for(EntertainmentMapping.Entry entry:mapping){
    if(entry==null||entry.pixelIndex<1||entry.pixelIndex>lamps.size())throw new IOException("Invalid pixel mapping");
    int lamp=lamps.get(entry.pixelIndex-1).id;Integer actual=channelToLamp.get(entry.channelId);
-   if(actual==null||actual!=lamp||!matched.add(lamp))throw new IOException("Entertainment channels do not match selected lights");
+   if(!matched.add(lamp))throw new IOException("Repeated light in Entertainment mapping");
+   if(actual==null||actual!=lamp)changed=true;
+  }
+  if(changed){
+   // The area can be renumbered between selection and the preflight read.
+   // Only retry when we can still identify the exact same set of lights.
+   if(matched.equals(new HashSet<>(channelToLamp.values())))throw new EntertainmentAreaSelection.ChannelsChanged();
+   throw new IOException("Entertainment channels do not match selected lights");
   }
  }
  private static Map<Integer,Integer> channelLights(JSONArray channels,JSONArray lights,JSONArray services)throws Exception {
@@ -227,6 +271,27 @@ final class HueEntertainmentApi implements EntertainmentLease.Bridge {
   if(e instanceof java.net.SocketException)return new java.net.SocketException(fallback);
   return new IOException(fallback);
  }
+ void updateHs(int id,JSONObject state)throws Exception{
+  if(id<=0)throw new IllegalArgumentException("Invalid lamp");
+  // Use the same pinned HTTPS connection as the v2 endpoints. Do not expose
+  // a V1 URL or bridge error body in diagnostics.
+  try{
+   HttpURLConnection c=open("/api/"+applicationKey+"/lights/"+id+"/state");
+   try{
+    c.setRequestMethod("PUT");c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");
+    byte[] data=state.toString().getBytes(StandardCharsets.UTF_8);
+    c.setFixedLengthStreamingMode(data.length);
+    try(OutputStream out=c.getOutputStream()){out.write(data);}
+    if(c.getResponseCode()!=200)throw new IOException("HS update rejected");
+    JSONArray replies=new JSONArray(new String(readLimited(c.getInputStream()),StandardCharsets.UTF_8));
+    if(replies.length()==0)throw new IOException("HS update unconfirmed");
+    for(int i=0;i<replies.length();i++){
+     JSONObject item=replies.getJSONObject(i);
+     if(item.has("error")||!item.has("success"))throw new IOException("HS update incomplete");
+    }
+   }finally{c.disconnect();}
+  }catch(Exception e){throw safeFailure(e,"HS update failed");}
+ }
  JSONObject legacyLight(int id)throws Exception {
   if(id<=0)throw new IllegalArgumentException("Invalid light ID");
   // The key is part of the V1 URL; never propagate an exception containing that URL.
@@ -234,6 +299,9 @@ final class HueEntertainmentApi implements EntertainmentLease.Bridge {
   catch(Exception e){throw safeFailure(e,"Legacy light state unavailable");}
  }
  @Override public EntertainmentLease.Owner owner(String areaId) throws Exception {
+  return owner(areaId,null);
+ }
+ EntertainmentLease.Owner owner(String areaId,EntertainmentAreaSelection.ChannelWatch watch) throws Exception {
   String id=areaId(areaId);JSONArray data=request("GET",BASE+"/"+id,null).getJSONArray("data");
   if(data.length()!=1)return EntertainmentLease.Owner.UNKNOWN;
   JSONObject area=data.getJSONObject(0);if(!id.equalsIgnoreCase(area.optString("id")))return EntertainmentLease.Owner.UNKNOWN;
@@ -241,7 +309,10 @@ final class HueEntertainmentApi implements EntertainmentLease.Bridge {
   if(!"active".equals(state))return EntertainmentLease.Owner.UNKNOWN;
   JSONObject owner=area.optJSONObject("active_streamer");if(owner==null||!"auth_v1".equals(owner.optString("rtype")))return EntertainmentLease.Owner.UNKNOWN;
   String ownerId=owner.optString("rid");if(ownerId.isEmpty())return EntertainmentLease.Owner.UNKNOWN;
-  return ownerId.equalsIgnoreCase(applicationId())?EntertainmentLease.Owner.OURS:EntertainmentLease.Owner.OTHER;
+  if(!ownerId.equalsIgnoreCase(applicationId()))return EntertainmentLease.Owner.OTHER;
+  // Reuse the existing ownership read. Lease cleanup never depends on mapping.
+  if(watch!=null)watch.observe(area);
+  return EntertainmentLease.Owner.OURS;
  }
  @Override public void start(String areaId)throws Exception {action(areaId,"start");}
  @Override public void stop(String areaId)throws Exception {action(areaId,"stop");}
@@ -252,7 +323,7 @@ final class HueEntertainmentApi implements EntertainmentLease.Bridge {
  private HttpURLConnection open(String path)throws Exception {
   HttpURLConnection c=transport.open(host,path);
   if(!(c instanceof HttpsURLConnection)){c.disconnect();throw new IOException("Entertainment requires HTTPS and trusted Bridge certificate");}
-  c.setConnectTimeout(6000);c.setReadTimeout(8000);c.setInstanceFollowRedirects(false);
+  c.setConnectTimeout(brief?650:6000);c.setReadTimeout(brief?900:8000);c.setInstanceFollowRedirects(false);
   if(!"/api/config".equals(path))c.setRequestProperty("hue-application-key",applicationKey);
   c.setRequestProperty("Accept","application/json");return c;
  }
@@ -261,7 +332,7 @@ final class HueEntertainmentApi implements EntertainmentLease.Bridge {
   catch(Exception e){throw safeFailure(e,"Post-stop state unavailable");}
  }
  private JSONObject request(String method,String path,String body)throws Exception {
-  return request(method,path,body,false);
+  return request(method,path,body,brief);
  }
  private JSONObject request(String method,String path,String body,boolean brief)throws Exception {
   HttpURLConnection c=open(path);

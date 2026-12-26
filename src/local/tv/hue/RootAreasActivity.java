@@ -29,6 +29,11 @@ public final class RootAreasActivity extends Activity {
  private final ExecutorService worker=Executors.newSingleThreadExecutor();
  private final ExecutorService nativeStatusWorker=Executors.newSingleThreadExecutor();
  private final List<String> areaIds=new ArrayList<>();
+ private final List<String> areaNames=new ArrayList<>();
+ private final List<String> areaLabels=new ArrayList<>();
+ private ArrayAdapter<String> areaAdapter;
+ private volatile int usageGeneration;
+ private final Runnable pollUsage=this::refreshUsage;
  private Spinner areas;
  private int lightRequest;
  private Button saveLights;
@@ -38,13 +43,28 @@ public final class RootAreasActivity extends Activity {
   if(issue==null||issue.operation.equals(displayedIssue)||!foreground||isFinishing()||isDestroyed()
      ||!hasWindowFocus()||mainPanel.getParent()!=screen||advancedMenu!=null)return;
   displayedIssue=issue.operation;
+  boolean airIssue="air_bursts".equals(issue.reason)||"air_intermittent".equals(issue.reason)
+      ||"air_unavailable".equals(issue.reason);
+  if(airIssue)focusDirectStart(issue);
   android.app.AlertDialog.Builder dialog=new android.app.AlertDialog.Builder(this)
       .setTitle(DirectText.get(this,"option")).setMessage(issue.message(this))
       .setPositiveButton(SetupStrings.get(this,"again"),(d,w)->startSession())
       .setNegativeButton(Strings.get(this,"cancel"),null);
-  if(issue.available>0)dialog.setNeutralButton(SetupStrings.get(this,"available_only"),
+  if("air_bursts".equals(issue.reason)&&JointSpace.useAir(this)&&UiStatus.paired(this))
+   dialog.setNeutralButton(SetupStrings.get(this,"try_measured"),(d,w)->tryMeasured(issue));
+  else if(issue.available>0)dialog.setNeutralButton(SetupStrings.get(this,"available_only"),
       (d,w)->startSession(issue.consent));
+  if(airIssue)dialog.setOnDismissListener(d->start.post(()->focusDirectStart(issue)));
   dialog.show();
+ }
+ private void focusDirectStart(SyncIssue issue){
+  if(isFinishing()||isDestroyed()||!foreground||probing||mainPanel.getParent()!=screen
+      ||advancedMenu!=null||RootSyncService.issue()!=issue||!"error".equals(RootSyncService.state()))return;
+  updateDirectStart();
+  // syncFocus disables focusability while probing. Restore it before asking
+  // Android to focus Start, even if it already moved to the language selector.
+  syncFocus();
+  if(start.isEnabled())start.requestFocus();
  }
  private String loadedLightArea="";
  private Spinner bridgePicker;
@@ -61,7 +81,7 @@ public final class RootAreasActivity extends Activity {
  private String nativeSummary="";
  private boolean nativeSyncOn,nativeStatusReading,recentNativeStop;
  private String lastNativeStatus="";
- private boolean airAvailable,probing;
+ private boolean airAvailable,probing,sourceHelpVisible;
  private String zoneState="zones_pending";
  private android.app.AlertDialog advancedMenu;
  private ArrayAdapter<String> advancedOptions;
@@ -143,6 +163,8 @@ public final class RootAreasActivity extends Activity {
   airSettings=new Button(this);
   airSettings.setText(DirectText.get(this,"air_setup"));
   MenuStyle.apply(airSettings);
+  int airInset=Math.round(24*getResources().getDisplayMetrics().density);
+  airSettings.setPaddingRelative(airInset,airSettings.getPaddingTop(),airInset,airSettings.getPaddingBottom());
   airSettings.setOnClickListener(v->{
    if(!airAvailable){probeZones();return;}
    if(!JointSpace.useAir(this)){showSourceOptions();return;}
@@ -175,7 +197,9 @@ public final class RootAreasActivity extends Activity {
   ((LinearLayout.LayoutParams)areas.getLayoutParams()).gravity=Gravity.CENTER_HORIZONTAL;
   areas.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
    public void onNothingSelected(android.widget.AdapterView<?> parent){clearLights();}
-   public void onItemSelected(android.widget.AdapterView<?> parent,android.view.View view,int position,long id){loadLights();}
+   public void onItemSelected(android.widget.AdapterView<?> parent,android.view.View view,int position,long id){
+    if(position>=0&&position<areaIds.size()&&!areaIds.get(position).equals(selectedEditorArea))loadLights();
+   }
   });
   lightRows=new MenuLayout(this);lightRows.setOrientation(LinearLayout.VERTICAL);lightsPanel.addView(lightRows);
   TextView gainLabel=new TextView(this);gainLabel.setTextColor(Color.WHITE);gainLabel.setTextSize(17);gainLabel.setGravity(Gravity.CENTER);lightsPanel.addView(gainLabel);
@@ -325,13 +349,15 @@ public final class RootAreasActivity extends Activity {
   footer=new MainMenuFooter(this);page.addView(footer,new LinearLayout.LayoutParams(-1,-2));
   setContentView(page);
   InfoBadge.attach(load,14);
-  load.setOnLongClickListener(v->{
+  View.OnLongClickListener areaHelp=v->{
    new android.app.AlertDialog.Builder(this).setTitle(load.getText())
-     .setMessage(SetupStrings.get(this,"area_help"))
+     .setMessage(SetupStrings.get(this,"area_usage_help")+"\n\n"+SetupStrings.get(this,"area_help"))
      .setPositiveButton(Strings.get(this,"back"),null)
-     .setOnDismissListener(dialog->load.requestFocus()).show();
+     .setOnDismissListener(dialog->v.requestFocus()).show();
    return true;
-  });
+  };
+  load.setOnLongClickListener(areaHelp);
+  areas.setOnLongClickListener(areaHelp);
   load.setOnClickListener(v->{if(!loadingAreas)loadAreas(true);});
   start.setOnClickListener(v->startSession());
   save.setOnClickListener(v->{if(saveSelection()){smoothingNotice.setVisibility(android.view.View.INVISIBLE);showLights(false);status.setText(DirectText.get(this,"saved"));}});
@@ -421,7 +447,8 @@ public final class RootAreasActivity extends Activity {
     if(showRoot&&position==rootIndex){
      ((TextView)row).setText(rootFeatures.title());
      InfoBadge.attach(row,14);
-    }else row.setForeground(null);
+    }else if(position==count-2)InfoBadge.attach(row,14);
+    else row.setForeground(null);
     row.setEnabled(isEnabled(position));
     row.setAlpha(isEnabled(position)?1f:.45f);
     return row;
@@ -440,11 +467,18 @@ public final class RootAreasActivity extends Activity {
    if(position==count-1){DiagnosticsZip.export(this);return;}
    if(position==count-2){
     SharedPreferences tuning=getSharedPreferences("direct_tuning",0);
-    new android.app.AlertDialog.Builder(this).setTitle(SetupStrings.get(this,"skip_offline"))
-        .setMultiChoiceItems(new String[]{SetupStrings.get(this,"skip_help")},
-          new boolean[]{tuning.getBoolean("skip_unreachable",false)},
-          (d,index,on)->tuning.edit().putBoolean("skip_unreachable",on).apply())
+    android.app.AlertDialog.Builder builder=new android.app.AlertDialog.Builder(this);
+    CheckBox auto=new CheckBox(builder.getContext());
+    auto.setText(SetupStrings.get(this,"skip_help"));
+    auto.setChecked(tuning.getBoolean("skip_unreachable",false));
+    auto.setOnCheckedChangeListener((button,on)->tuning.edit().putBoolean("skip_unreachable",on).apply());
+    LinearLayout box=new LinearLayout(builder.getContext());
+    int pad=Math.round(20*getResources().getDisplayMetrics().density);
+    box.setPadding(pad,pad/2,pad,0);box.addView(auto,new LinearLayout.LayoutParams(-1,-2));
+    builder.setTitle(SetupStrings.get(this,"skip_offline"))
+        .setMessage(SetupStrings.get(this,"skip_explain")).setView(box)
         .setPositiveButton(android.R.string.ok,null).show();
+    auto.requestFocus();
     return;
    }
    if(item<=1&&directBusy())return;
@@ -470,6 +504,12 @@ public final class RootAreasActivity extends Activity {
    }
   });
   options.setOnItemLongClickListener((parent,row,position,id)->{
+   if(position==count-2){
+    new android.app.AlertDialog.Builder(this).setTitle(SetupStrings.get(this,"skip_offline"))
+        .setMessage(SetupStrings.get(this,"skip_example")+"\n\n"+SetupStrings.get(this,"skip_explain"))
+        .setPositiveButton(Strings.get(this,"back"),null).show();
+    return true;
+   }
    if(!showRoot||position!=rootIndex)return false;
    rootFeatures.help();return true;
   });
@@ -542,6 +582,53 @@ public final class RootAreasActivity extends Activity {
   }
   try{startActivity(new Intent().setClassName("org.droidtv.alhuewizard","org.droidtv.alhuewizard.ALHueWizardActivity"));}
   catch(RuntimeException e){status.setText(Strings.get(this,"wizard_missing"));}
+ }
+ // This path is only reached by an explicit choice in the Air error dialog.
+ // Probe without changing the saved source, the cached topology, or the Hue lights.
+ private int measuredTrial;
+ private boolean canTryMeasured(SyncIssue issue){
+  return foreground&&!isFinishing()&&!isDestroyed()&&mainPanel.getParent()==screen&&advancedMenu==null
+      &&!nativeSyncOn&&!switchingBridge&&!directBusy()&&JointSpace.useAir(this)&&UiStatus.paired(this)
+      &&RootSyncService.issue()==issue&&"error".equals(RootSyncService.state());
+ }
+ private void tryMeasured(SyncIssue issue){
+  if(probing||!canTryMeasured(issue))return;
+  int ticket=++measuredTrial;
+  probing=true;
+  status.setText(SetupStrings.get(this,"zones_wait"));
+  updateDirectStart();refreshIndicators(RootSyncService.state());
+  worker.execute(()->{
+   int[] valid=null;
+   try{
+    TvApiClient api=new TvApiClient(this);
+    api.limitOperationTime(8000);
+    int[] sizes=JointSpace.topology(api.getAmbilightTopology());
+    JointSpace.Sample sample=JointSpace.measuredProbe(this,sizes,"measured");
+    if(sample.usableForSwitch())valid=sizes;
+    Diagnostics.event(issue.operation,"direct.air.measured_probe",sample.toString());
+   }catch(Exception e){Diagnostics.error(issue.operation,"direct.air.measured_failed",e);}
+   int[] sizes=valid;
+   runOnUiThread(()->{
+    if(isDestroyed()||isFinishing())return;
+    probing=false;
+    if(ticket!=measuredTrial||!canTryMeasured(issue)||!hasWindowFocus()){
+     status.setText("");updateDirectStart();return;
+    }
+    if(sizes!=null){
+     JointSpace.rememberSides(this,sizes);
+     getSharedPreferences("direct_tuning",0).edit().putString("pixels","measured").putBoolean("use_air",false).apply();
+     JointSpace.processedBlack=false;
+     zoneState="zones_ready";
+     refreshPositions();
+     status.setText(SetupStrings.get(this,"measured_selected"));
+    }else{
+     status.setText(SetupStrings.get(this,"measured_kept_air"));
+    }
+    Diagnostics.event(issue.operation,"direct.air.measured_selected","selected="+(sizes!=null));
+    updateDirectStart();refreshIndicators(RootSyncService.state());
+    focusDirectStart(issue);
+   });
+  });
  }
  private void probeZones(){
   if(probing||directBusy())return;
@@ -782,12 +869,14 @@ public final class RootAreasActivity extends Activity {
       UiColors.marks((paired?"✓ ":"✕ ")+SetupStrings.get(this,"tv_qr_pair")));
   pairTv.setEnabled(!RootSyncService.sessionActive());
   boolean airChosen=JointSpace.useAir(this);
-  airSettings.setText(UiColors.marks(airChosen?(configured?"✓ ":"")+DirectText.get(this,"air_setup"):
-      SetupStrings.get(this,"air_unused")));
+  boolean detected=!configured&&AirSetupActivity.receiverDetected();
+  String airButton=detected?"✓ "+SetupStrings.get(this,"air_detected"):(configured?"✓ ":"")+DirectText.get(this,"air_setup");
+  updateSourceHelp(airAvailable&&!airChosen);
+  airSettings.setText(UiColors.marks(airChosen?airButton:SetupStrings.get(this,"air_unused")));
   openLights.setEnabled(bridgePaired&&!switchingBridge&&!directBusy());
   openLights.setText(UiColors.marks((lights?"✓ ":"✕ ")+DirectText.get(this,"lights_settings")));
   start.setText(UiColors.marks((running?"✓ ":"")+DirectText.get(this,"start")));
-  airSettings.setEnabled(airAvailable&&!directBusy());
+  airSettings.setEnabled(airAvailable&&!probing&&!directBusy());
   bridgeSetup.setEnabled(!directBusy());
   bridgeSetup.setText(UiColors.marks((bridgePaired?"✓ ":"✕ ")+DirectText.get(this,"bridge_manage")));
   boolean useAir=JointSpace.useAir(this);
@@ -799,9 +888,11 @@ public final class RootAreasActivity extends Activity {
   String sourceLabel;
   if(useAir){
    sourceLabel=DirectText.get(this,"air_source");
-   if(!configured&&!running&&!"starting".equals(state))sourceLabel+=" · "+SetupStrings.get(this,"air_required");
-   if("error".equals(state)&&"air_unavailable".equals(RootSyncService.failureKey()))
-    sourceLabel+=" · "+DirectText.get(this,"air_unavailable");
+   String error="error".equals(state)?RootSyncService.failureKey():"";
+   if("air_bursts".equals(error)||"air_intermittent".equals(error)||"air_unavailable".equals(error))
+    sourceLabel+=" · "+DirectText.get(this,error).split("\n")[0];
+   else if(!configured&&!running&&!"starting".equals(state))
+    sourceLabel+=" · "+SetupStrings.get(this,detected?"air_detected_hint":"air_required");
    if(RootSyncService.airEnabledInferred())sourceLabel+=" · ✓ "+DirectText.get(this,"air_receiving");
    else if(running||"starting".equals(state))sourceLabel+=" · "+DirectText.get(this,"air_awaiting_stream");
   }else{
@@ -816,7 +907,7 @@ public final class RootAreasActivity extends Activity {
       "starting".equals(state)?DirectText.get(this,"starting"):"✕ "+DirectText.get(this,"direct_stopped");
   String summary=nativeSyncOn?nativeSummary:sourceLabel+"\n"+DirectText.get(this,"direct_status")+": "+syncLabel;
   String areaName=RootSyncService.activeAreaName();
-  if(running&&!areaName.isEmpty())summary+="\n"+DirectText.get(this,"subset_area")+" "+areaName;
+  if(running&&!areaName.isEmpty())summary+="\n"+areaName+" ("+DirectText.get(this,"area_ours")+")";
   if(footer!=null)refreshUpdateHint();
   updateLaunchNotice();
   setupStatus.setText(UiColors.marks(summary));
@@ -826,9 +917,32 @@ public final class RootAreasActivity extends Activity {
    updateInfoLine();
   }
  }
+ private void updateSourceHelp(boolean show){
+  if(sourceHelpVisible==show)return;
+  sourceHelpVisible=show;
+  if(!show){
+   airSettings.setForeground(null);
+   airSettings.setOnLongClickListener(null);
+   airSettings.setLongClickable(false);
+   return;
+  }
+  InfoBadge.attach(airSettings,14);
+  airSettings.setOnLongClickListener(v->{
+   String path=DirectText.get(this,"advanced_settings")+" → "+DirectText.get(this,"source_options");
+   new android.app.AlertDialog.Builder(this).setTitle(DirectText.get(this,"source_options"))
+     .setMessage(SetupStrings.get(this,"air_unused_help")+"\n\n"+path)
+     .setPositiveButton(Strings.get(this,"back"),null)
+     .setOnDismissListener(dialog->v.requestFocus()).show();
+   return true;
+  });
+ }
  private void updateInfoLine(){
   String retry=RootSyncService.retryLabel(this);
   CharSequence message=retry.isEmpty()?status.getText():retry;
+  if(message.length()==0&&sourceHelpVisible&&airSettings.isEnabled()){
+   mainInfo.setText("ⓘ  "+DirectText.get(this,"calibration_help_hint"));
+   return;
+  }
   mainInfo.setText(DirectText.get(this,"info_prefix")+": "+message);
  }
  private String smoothTitle(){
@@ -837,6 +951,7 @@ public final class RootAreasActivity extends Activity {
   return DirectText.get(this,"smoothing")+" · "+profile+": ";
  }
  private void showLights(boolean show){
+  stopUsageRefresh();
   footer.setVisibility(show?android.view.View.GONE:android.view.View.VISIBLE);
   if(show){
    status.setText("");refreshPositions();
@@ -847,6 +962,7 @@ public final class RootAreasActivity extends Activity {
    smoothing.setProgress(DirectSmoothing.load(this,editedProfile)-DirectSmoothing.MIN);
    initialArea=loadedLightArea;
    initialLights=lightState();
+   stateHandler.post(pollUsage);
    mainPanel.removeView(status);status.setVisibility(android.view.View.VISIBLE);lightsPanel.addView(status);screen.removeView(mainPanel);screen.addView(lightsPanel);lightsPanel.post(()->{if(load!=null)load.requestFocus();});}
   else {smoothingNotice.setVisibility(android.view.View.INVISIBLE);lightsPanel.removeView(status);status.setVisibility(android.view.View.GONE);mainPanel.addView(status,mainStatusIndex);screen.removeView(lightsPanel);screen.addView(mainPanel);Button target=lightsEntry;mainPanel.post(()->{if(target!=null)target.requestFocus();else restoreMainFocus();});}
  }
@@ -915,6 +1031,7 @@ public final class RootAreasActivity extends Activity {
   }
   showingRecovery=false;
   foreground=true;
+  if(lightsPanel.getParent()==screen)stateHandler.post(pollUsage);
   if(!directBusy()&&bridgePicker!=null){String mac=DirectBridgeProfiles.current(this).getString("mac","");boolean changed=bridgeProfiles.isEmpty()||!bridgeProfiles.get(0).mac.equals(mac)||!bridgeProfiles.get(0).host.equals(DirectBridgeProfiles.current(this).getString("host",""));refreshProfiles();if(changed)loadAreas();}stateHandler.removeCallbacks(stateRefresh);stateHandler.post(stateRefresh);stateHandler.removeCallbacks(nativeStatusRefresh);stateHandler.post(nativeStatusRefresh);restoreMainFocus();}
  @Override public void onWindowFocusChanged(boolean focused){
   super.onWindowFocusChanged(focused);
@@ -931,7 +1048,8 @@ public final class RootAreasActivity extends Activity {
   state.putString("update_tag",pendingUpdateTag);
  }
  @Override protected void onPause(){
-  foreground=false;
+  foreground=false;measuredTrial++;
+  stopUsageRefresh();
   if(airActivation!=null)airActivation.onPause();
   else acceptAirActivation=false;
   stateHandler.removeCallbacks(stateRefresh);
@@ -1048,17 +1166,58 @@ public final class RootAreasActivity extends Activity {
   HueLightPreview.show(this,worker,profile.host,profile.token,profile.mac,levels);
  }
  private boolean nativeBridgeMatches(String mac){
-  try(android.database.Cursor cursor=getContentResolver().query(android.net.Uri.parse("content://org.droidtv.ambihue.provider/HueBridgeInfo"),new String[]{"MacAddr"},null,null,null)){
-   return cursor!=null&&cursor.moveToFirst()&&DirectBridgeProfiles.mac(mac).equals(DirectBridgeProfiles.mac(cursor.getString(0)));
-  }catch(Exception e){return false;}
+  String expected=DirectBridgeProfiles.mac(mac);
+  return !expected.isEmpty()&&expected.equals(UiStatus.nativeMac(this));
  }
  private void show(String text){runOnUiThread(()->{if(!isDestroyed())status.setText(text);});}
  private boolean loadingAreas;
  private String selectedEditorArea="";
  private int areasGeneration;
+ private void stopUsageRefresh(){
+  ++usageGeneration;
+  stateHandler.removeCallbacks(pollUsage);
+ }
+ private void scheduleUsageRefresh(){
+  stateHandler.removeCallbacks(pollUsage);
+  if(foreground&&lightsPanel.getParent()==screen)stateHandler.postDelayed(pollUsage,10000);
+ }
+ // Re-read only occupancy. Reloading the editor would discard unsaved light choices.
+ private void refreshUsage(){
+  if(!foreground||lightsPanel.getParent()!=screen||loadingAreas||switchingBridge||areaIds.isEmpty())return;
+  int ticket=++usageGeneration;
+  SharedPreferences prefs=DirectBridgeProfiles.current(this);
+  String mac=prefs.getString("mac",""),host=prefs.getString("host",""),key=prefs.getString("token","");
+  worker.execute(()->{
+   if(ticket!=usageGeneration)return;
+   AreaUsage result;
+   try{
+    HueEntertainmentApi api=new HueEntertainmentApi(this,host,key);
+    api.verifyBridge(mac);
+    result=api.usage(api.areas());
+   }catch(Exception unavailable){result=new AreaUsage();}
+   AreaUsage snapshot=result;
+   runOnUiThread(()->{
+    if(ticket!=usageGeneration||isDestroyed()||!foreground||lightsPanel.getParent()!=screen)return;
+    SharedPreferences current=DirectBridgeProfiles.current(this);
+    if(!mac.equals(current.getString("mac",""))||!host.equals(current.getString("host","")))return;
+    updateUsage(snapshot);
+    scheduleUsageRefresh();
+   });
+  });
+ }
+ private void updateUsage(AreaUsage snapshot){
+  boolean changed=false;
+  for(int i=0;i<areaIds.size();i++){
+   String label=areaNames.get(i)+" ("+DirectText.get(this,snapshot.get(areaIds.get(i)).key)+")";
+   if(!label.equals(areaLabels.set(i,label)))changed=true;
+  }
+  if(changed&&areaAdapter!=null)areaAdapter.notifyDataSetChanged();
+ }
  private void loadAreas(){loadAreas(false);}
  private void loadAreas(boolean explicitReload){
   if(switchingBridge)return;
+  stopUsageRefresh();
+  areaAdapter=null;
   int generation=++areasGeneration;
   String requestedArea=explicitReload?selectedEditorArea:"";
   selectedEditorArea="";
@@ -1080,15 +1239,13 @@ public final class RootAreasActivity extends Activity {
     boolean labelChanged=DirectBridgeProfiles.cacheIdentity(this,mac,api.verifyBridge(mac));
     stage="area_read_failed";
     JSONArray data=api.areas();
+    AreaUsage usage=api.usage(data);
     ArrayList<String> ids=new ArrayList<>(),names=new ArrayList<>();
     for(int i=0;i<data.length();i++){
      JSONObject area=data.getJSONObject(i);
      ids.add(area.getString("id"));
      JSONObject metadata=area.optJSONObject("metadata");
-     String rawStatus=area.optString("status");
-     String areaStatus="active".equals(rawStatus)?DirectText.get(this,"area_active"):
-         "inactive".equals(rawStatus)?DirectText.get(this,"area_inactive"):FeatureStrings.get(this,"unknown");
-     names.add((metadata==null?"?":metadata.optString("name","?"))+" ("+areaStatus+")");
+     names.add(metadata==null?"?":metadata.optString("name","?"));
     }
     runOnUiThread(()->{
      if(generation!=areasGeneration||isDestroyed())return;
@@ -1098,10 +1255,21 @@ public final class RootAreasActivity extends Activity {
      int index=0;
      try{index=Math.max(0,ids.indexOf(new RootSyncPreferences(this,mac).loadArea()));}catch(Exception ignored){}
      if(ids.contains(requestedArea))index=ids.indexOf(requestedArea);
-     selectedEditorArea=ids.isEmpty()?"":ids.get(index);
-     areas.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,names));
+     areaNames.clear();areaNames.addAll(names);
+     areaLabels.clear();areaLabels.addAll(names);
+     updateUsage(usage);
+     areaAdapter=new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,areaLabels){
+      @Override public View getView(int pos,View recycled,android.view.ViewGroup parent){
+       TextView v=(TextView)super.getView(pos,recycled,parent);
+       v.setSingleLine(false);v.setMaxLines(2);v.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+       v.setAutoSizeTextTypeUniformWithConfiguration(11,16,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+       return v;
+      }
+     };
+     areas.setAdapter(areaAdapter);
      if(!ids.isEmpty())areas.setSelection(index);
      loadingAreas=false;
+     scheduleUsageRefresh();
      if(names.isEmpty())lightMessage.setText(DirectText.get(this,"no_areas"));
      status.setText("");
     });
@@ -1120,7 +1288,7 @@ public final class RootAreasActivity extends Activity {
  }
  private boolean refreshPositions(){
   JointSpace.Positions available=JointSpace.directPositions(this);
-  String[] names=SetupStrings.positions(this,available.virtualBottom);
+  String[] names=SetupStrings.positions(this,available.virtualBottom,available.airBottom);
   boolean valid=true;
   for(int i=0;i<positionButtons.size();i++){
    int pos=positions.get(i)-1;boolean bad=lightChoices.get(i).isChecked()&&!available.allows(pos);
@@ -1251,6 +1419,7 @@ public final class RootAreasActivity extends Activity {
   status.setText(DirectText.get(this,"starting"));
  }
  @Override protected void onDestroy(){
+  stopUsageRefresh();
   if(speakerMenu!=null)speakerMenu.close();
   if(advancedMenu!=null){advancedMenu.setOnDismissListener(null);advancedMenu.dismiss();advancedMenu=null;advancedOptions=null;}
   if(rootFeatures!=null)rootFeatures.close();

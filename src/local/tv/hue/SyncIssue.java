@@ -46,7 +46,7 @@ final class SyncIssue {
      message.startsWith("Light color")||message.startsWith("Active color")||message.startsWith("Light temperature")||
      message.startsWith("Unsupported legacy")||message.startsWith("Legacy light"))return "capture_failed";
   if(e instanceof HueEntertainmentApi.SelectionUnavailable)return "subset_unavailable";
-  if("tv_pair_required".equals(fallback)||"air_unavailable".equals(fallback)||"zones_failed".equals(fallback))return fallback;
+  if("tv_pair_required".equals(fallback)||"air_unavailable".equals(fallback)||"air_intermittent".equals(fallback)||"air_bursts".equals(fallback)||"zones_failed".equals(fallback))return fallback;
   if("native_sync".equals(step)||"tv_ambilight".equals(step))return "tv_not_ready";
   if(network(e)||e instanceof javax.net.ssl.SSLException||"bridge_identity".equals(step)||
      message.startsWith("Bridge request")||message.startsWith("Light list"))return "bridge_failed";

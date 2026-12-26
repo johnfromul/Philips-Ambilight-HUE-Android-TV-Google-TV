@@ -32,9 +32,11 @@ final class HueLightPreview {
   setAvailable(view,!previewing);
  }
  private static void setAvailable(View view,boolean enabled){
-  enabled=enabled&&!saving.contains(view);
-  view.setEnabled(enabled);
-  view.setAlpha(enabled?1f:0.45f);
+  // Disabling a focused Android TV button can send the D-pad back to row 1.
+  // Keep the focus target alive. show() still rejects any concurrent preview.
+  boolean locked=saving.contains(view);
+  view.setEnabled(!locked&&(enabled||view.isFocused()));
+  view.setAlpha(locked||!enabled?0.45f:1f);
  }
  private static void setPreviewing(boolean value){
   previewing=value;
@@ -65,6 +67,7 @@ final class HueLightPreview {
   Context context=button.getContext();
   String description=DirectText.get(context,label);
   button.setOnLongClickListener(v->{
+   if(previewing)return true;
    new AlertDialog.Builder(context).setTitle(description)
        .setMessage(DirectText.get(context,label+"_help"))
        .setPositiveButton(android.R.string.ok,null).show();
@@ -82,34 +85,33 @@ final class HueLightPreview {
 
  private static void show(Activity activity,Executor worker,String host,String key,String mac,Map<Integer,Double> levels,boolean single){
   if(previewing)return;
-  if(levels.isEmpty()||levels.size()>10||RootSyncService.sessionActive()||RootSessionGate.busy()||RootRecovery.pending(activity)){
-   message(activity,"preview_unavailable");
-   return;
-  }
+  if(levels.isEmpty()||levels.size()>10){message(activity,"preview_selection");return;}
+  if(RootSyncService.sessionActive()||RootSessionGate.busy()){message(activity,"busy");return;}
+  if(RootRecovery.pending(activity)){message(activity,"recovery_help");return;}
   Object owner=new Object();
   try{RootSessionGate.claim(owner);}
-  catch(IllegalStateException busy){message(activity,"preview_unavailable");return;}
+  catch(IllegalStateException busy){message(activity,"busy");return;}
   View focus=activity.getCurrentFocus();
   View trigger=controls.contains(focus)?focus:null;
   setPreviewing(true);
-  View fallback=activity.getCurrentFocus();
   Runnable finish=()->{
    setPreviewing(false);
    if(trigger==null||activity.isFinishing()||activity.isDestroyed())return;
    View current=activity.getCurrentFocus();
-   if(trigger.isAttachedToWindow()&&trigger.isShown()&&trigger.hasWindowFocus()
-       &&(current==null||current==fallback||current==trigger))trigger.requestFocus();
+   if(current==null&&trigger.isEnabled()&&trigger.isAttachedToWindow()
+       &&trigger.isShown()&&trigger.hasWindowFocus())trigger.requestFocus();
   };
   Context context=activity.getApplicationContext();
   try{worker.execute(()->{
    String failure=null;
    try{
+    Diagnostics.event("lights","lights.preview.begin","lights="+levels.size()+" single="+single);
     pulse(context,host,key,mac,levels,single);
     Diagnostics.event("lights","lights.preview.restored","lights="+levels.size());
    }
    catch(Exception e){
     Diagnostics.error("lights","lights.preview.failed",e);
-    failure=RootRecovery.pending(context)?"preview_restore_failed":"preview_unavailable";
+    failure=previewMessage(e,RootRecovery.pending(context));
    }finally{RootSessionGate.release(owner);activity.runOnUiThread(finish);}
    String result=failure;
    if(result!=null)activity.runOnUiThread(()->{
@@ -122,16 +124,36 @@ final class HueLightPreview {
  }
 
  private static void message(Activity activity,String key){
+  Diagnostics.event("lights","lights.preview.blocked","reason="+key);
   new AlertDialog.Builder(activity).setMessage(DirectText.get(activity,key))
       .setPositiveButton(android.R.string.ok,null).show();
  }
 
+ private static final class Blocked extends IOException {
+  final String key;
+  Blocked(String key){super(key);this.key=key;}
+  Blocked(String key,Exception cause){super(key,cause);this.key=key;}
+ }
+
+ static String previewMessage(Exception error,boolean restorePending){
+  if(restorePending)return "preview_restore_failed";
+  if(error instanceof Blocked)return ((Blocked)error).key;
+  if(error instanceof HueLightRestorer.MappingFailure)return "preview_mapping";
+  if(error instanceof HueLightRestorer.Offline)return "preview_offline";
+  if(error instanceof BrightnessCheck.Mismatch)return "preview_changed";
+  if(error instanceof HueV2RestorePlan.DynamicScene||error instanceof HueLightRestorer.ActiveEffect)
+   return "preview_effect";
+  return "preview_unavailable";
+ }
+
  private static void pulse(Context context,String host,String key,String mac,Map<Integer,Double> levels,boolean single)throws Exception{
   HueEntertainmentApi api=new HueEntertainmentApi(context,host,key);
-  api.verifyBridge(mac);
+  try{api.verifyBridge(mac);}
+  catch(Exception unavailable){throw new Blocked("preview_bridge",unavailable);}
   try(PreviewBatch batch=new PreviewBatch()){
    requireIdle(context,api,batch);
    HueLightRestorer restorer=new HueLightRestorer(api);
+   if(levels.size()>1)restorer.prepareBatch();
    Map<Integer,String> snapshots=new ConcurrentHashMap<>();
    batch.each(levels.keySet(),id->snapshots.put(id,restorer.capture(id)));
    requireIdle(context,api,batch);
@@ -167,22 +189,24 @@ final class HueLightPreview {
 
  private static void requireNativeIdle(Context context)throws Exception{
   String active=UiStatus.nativeActiveValue();
-  if("true".equals(active))throw new IOException("Native sync is active");
+  if("true".equals(active))throw new Blocked("preview_native");
   if(UiStatus.paired(context)){
    String power;
    try{power=new TvApiClient(context).getPower();}
    catch(Exception e){
-    if(!JointSpace.privateOnly(context)||!"false".equals(active))throw e;
+    if(!JointSpace.privateOnly(context)||!"false".equals(active))throw new Blocked("preview_unknown",e);
     power="Off";
    }
-   if(!"Off".equals(power))throw new IOException("Native sync must be off");
-  }else if(!"false".equals(active))throw new IOException("Native sync state unavailable");
+   if(!"Off".equals(power))throw new Blocked("On".equals(power)?"preview_native":"preview_unknown");
+  }else if(!"false".equals(active))throw new Blocked("preview_unknown");
  }
 
  private static void requireAreasIdle(HueEntertainmentApi api)throws Exception{
   JSONArray areas=api.areas();
-  for(int i=0;i<areas.length();i++)
-   if(!"inactive".equals(areas.getJSONObject(i).optString("status")))throw new IOException("Entertainment area in use");
+  for(int i=0;i<areas.length();i++){
+   String status=areas.getJSONObject(i).optString("status");
+   if(!"inactive".equals(status))throw new Blocked("active".equals(status)?"preview_area":"preview_unknown");
+  }
  }
 
  static void restore(Context context,HueEntertainmentApi api,RootSyncPreferences store)throws Exception{

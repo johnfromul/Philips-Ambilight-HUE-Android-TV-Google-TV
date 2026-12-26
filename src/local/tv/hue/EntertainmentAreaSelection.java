@@ -1,8 +1,10 @@
 package local.tv.hue;
 
 import java.io.IOException;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -11,6 +13,7 @@ import org.json.JSONObject;
 /** A Hue stop action affects every member of its Entertainment configuration. */
 final class EntertainmentAreaSelection {
  private final Set<String> services = new HashSet<>();
+ private final Map<String,Integer> channelIdsByService = new HashMap<>();
  private final Set<String> lights = new HashSet<>();
  private static final String APP_NAME = "Ambilight+Hue TV-App";
 
@@ -21,7 +24,12 @@ final class EntertainmentAreaSelection {
   JSONArray channels = source.getJSONArray("channels");
   for (int i = 0; i < channels.length(); i++) {
    JSONObject channel = channels.getJSONObject(i);
-   if (channelIds.contains(channel.getInt("channel_id"))) services.add(channelService(channel));
+   int id = channel.getInt("channel_id");
+   if (channelIds.contains(id)) {
+    String service = channelService(channel);
+    services.add(service);
+    channelIdsByService.put(service,id);
+   }
   }
   Set<Integer> lampIds = new HashSet<>();
   for (RootSyncCore.Lamp lamp : lamps) lampIds.add(lamp.id);
@@ -49,6 +57,44 @@ final class EntertainmentAreaSelection {
    throw new JSONException("Unsupported Entertainment channel");
   return reference(members.getJSONObject(0).getJSONObject("service"), "entertainment");
  }
+ // Membership alone is enough when finding a candidate area. The actual
+ // stream, however, addresses lamps by channel_id, not by service or row.
+ static final class ChannelsChanged extends IOException {}
+ void verifyBeforeStart(JSONObject area) throws IOException {
+  if (!matches(area)) throw new HueEntertainmentApi.SelectionUnavailable();
+  Map<String,Integer> actual = channelIds(area);
+  if (actual == null) throw new HueEntertainmentApi.SelectionUnavailable();
+  if (!actual.equals(channelIdsByService)) throw new ChannelsChanged();
+ }
+ private Map<String,Integer> channelIds(JSONObject area) {
+  try {
+   JSONArray channels = area.getJSONArray("channels");
+   if (channels.length() != services.size()) return null;
+   Set<Integer> ids = new HashSet<>();
+   Map<String,Integer> actual = new HashMap<>();
+   for (int i = 0; i < channels.length(); i++) {
+    JSONObject channel = channels.getJSONObject(i);
+    int id = channel.getInt("channel_id");
+    String service = channelService(channel);
+    if (id < 0 || id > 255 || !ids.add(id) || !services.contains(service)
+        || actual.put(service,id) != null) return null;
+   }
+   return actual;
+  } catch (JSONException malformed) { return null; }
+ }
+ // Only two consecutive complete observations of the same reassignment
+ // count. A stale poll, missing data or a different service set is not proof.
+ final class ChannelWatch {
+  private Map<String,Integer> pending;
+  void reset(){pending=null;}
+  void observe(JSONObject area) throws ChannelsChanged {
+   Map<String,Integer> actual = channelIds(area);
+   if (actual == null || actual.equals(channelIdsByService)) { reset(); return; }
+   if (actual.equals(pending)) throw new ChannelsChanged();
+   pending=actual;
+  }
+ }
+
  boolean matches(JSONObject area) {
   try {
    JSONArray channels = area.getJSONArray("channels");

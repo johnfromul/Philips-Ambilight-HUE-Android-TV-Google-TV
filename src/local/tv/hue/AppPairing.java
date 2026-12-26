@@ -60,7 +60,9 @@ final class AppPairing {
    JSONObject result=client.grantPin(new JSONObject().put("device",device).put("auth",auth));
    String code=result.optString("error_id");
    if(!"SUCCESS".equals(code)){
-    boolean expired=code.toUpperCase(java.util.Locale.ROOT).matches(".*(EXPIR|TIMEOUT|CANCEL).*");
+    String reason=code.toUpperCase(java.util.Locale.ROOT);
+    if(reason.contains("CANCEL"))throw new PinFailure("pin_cancelled");
+    boolean expired=reason.matches(".*(EXPIR|TIMEOUT).*");
     throw new PinFailure(expired?"pin_timeout":"pin_rejected");
    }
    Diagnostics.event("pairing","pin.granted","");

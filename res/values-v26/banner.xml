@@ -1,4 +1,0 @@
-<resources>
-    <item type="drawable" name="tv_home_banner">@drawable/hue_banner_atv8</item>
-    <item type="drawable" name="tv_launcher_icon">@drawable/hue_banner_atv8</item>
-</resources>

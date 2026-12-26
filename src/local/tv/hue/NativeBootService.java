@@ -54,7 +54,7 @@ public final class NativeBootService extends Service {
     Diagnostics.event(id,"native.resume.skipped","reason=configuration_or_conflict");
     return;
    }
-   if(power.isInteractive()){
+   if(power.isInteractive()&&!UiStatus.ecoPanel()){
     if("true".equals(UiStatus.nativeActiveValue())){
      Diagnostics.event(id,"native.resume.skipped","reason=already_active");
      return;
@@ -67,7 +67,11 @@ public final class NativeBootService extends Service {
       Diagnostics.event(id,"native.resume.skipped","reason=switch_off");
       return;
      }
+     NativeIdentity.refresh(this,id,true);
      String mac=UiStatus.nativeMac(this);
+     if("BSB002".equals(UiStatus.bridgeModel(this,mac))&&!NativeIdentity.registered(this,mac)){
+      Diagnostics.event(id,"native.resume.wait","reason="+NativeIdentity.registration(this,mac));
+     }
      if("On".equals(saved)&&!mac.isEmpty()&&NativeBridgeSelection.hasLamps(this)){
       tv.limitOperationTime(7000);
       if("On".equals(tv.getAmbilightPower())
@@ -78,7 +82,7 @@ public final class NativeBootService extends Service {
         return;
        }
        tv.limitOperationTime(4000);
-       if(power.isInteractive()&&!blocked()&&mac.equals(UiStatus.nativeMac(this))&&"On".equals(tv.getPower())
+       if(power.isInteractive()&&!UiStatus.ecoPanel()&&!blocked()&&mac.equals(UiStatus.nativeMac(this))&&"On".equals(tv.getPower())
            &&!"true".equals(UiStatus.nativeActiveValue())){
         long token=NativeObservation.begin();
         NativeLink.notifyService(this,true);

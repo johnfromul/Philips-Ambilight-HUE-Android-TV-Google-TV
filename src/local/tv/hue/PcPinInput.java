@@ -11,10 +11,11 @@ import java.util.function.Consumer;
  * No LAN listener, persistent file, command-line argument or logging of digits.
  */
 final class PcPinInput {
+ static final int TIMEOUT_MS=30000;
  private static PcPinInput active;
  private final Handler main=new Handler(Looper.getMainLooper());
  private final Consumer<String> callback;
- private final long deadline=SystemClock.elapsedRealtime()+30000;
+ private final long deadline=SystemClock.elapsedRealtime()+TIMEOUT_MS;
  private final Runnable timeout=()->deliver(null);
  private ParcelFileDescriptor reader;
  PcPinInput(Consumer<String> callback){
@@ -23,7 +24,7 @@ final class PcPinInput {
    if(active!=null)active.cancel();
    active=this;
   }
-  main.postDelayed(timeout,30000);
+  main.postDelayed(timeout,TIMEOUT_MS);
  }
  static synchronized ParcelFileDescriptor open()throws FileNotFoundException{
   PcPinInput request=active;

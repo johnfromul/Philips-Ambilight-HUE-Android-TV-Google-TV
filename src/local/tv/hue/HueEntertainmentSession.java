@@ -19,6 +19,10 @@ final class HueEntertainmentSession implements Closeable {
  private final EntertainmentLease lease;private byte[] key;private boolean started,closed;private int sequence;private long delivered;
  void loungeWake(long now){dtls.loungeWake(now);}
  long delivered(){return delivered;}
+ boolean ownsAreaBeforeStop()throws Exception{
+  return started&&!closed&&api.forStop().owner(area)==EntertainmentLease.Owner.OURS;
+ }
+ EntertainmentAreaSelection.ChannelWatch watchChannels(){return verifiedSelection.new ChannelWatch();}
 
  HueEntertainmentSession(Context activity,String host,String appKey,String clientKeyHex,String bridgeId,String areaId){
   if(clientKeyHex==null||!clientKeyHex.matches("(?i)[0-9a-f]{32}"))throw new IllegalArgumentException("Invalid Entertainment key");
@@ -36,7 +40,8 @@ final class HueEntertainmentSession implements Closeable {
   try {
    api.applicationId(); // Confirm credentials before recording/claiming an area.
    // Source setup may wait for the user. Recheck Bridge membership before claiming the area.
-   if(verifiedSelection==null||!verifiedSelection.matches(api.areaDetails(area)))throw new HueEntertainmentApi.SelectionUnavailable();
+   if(verifiedSelection==null)throw new HueEntertainmentApi.SelectionUnavailable();
+   verifiedSelection.verifyBeforeStart(api.areaDetails(area));
    lease.start();started=true;delivered=0;sequence=0;
   } catch(Exception failure){try{close();}catch(Exception recovery){failure.addSuppressed(recovery);}throw failure;}
  }

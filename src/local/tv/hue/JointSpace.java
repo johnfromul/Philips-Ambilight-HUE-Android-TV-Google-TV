@@ -40,14 +40,21 @@ final class JointSpace {
   private static final int BOTTOM=1<<9, THREE_SIDED=BOTTOM-1;
   final int mask;
   final boolean virtualBottom;
+  final boolean airBottom;
   Positions(int physicalMask,boolean allowVirtualBottom){
+   this(physicalMask,allowVirtualBottom,false);
+  }
+  private Positions(int physicalMask,boolean allowVirtualBottom,boolean air){
    virtualBottom=allowVirtualBottom&&physicalMask==THREE_SIDED;
-   mask=virtualBottom?physicalMask|BOTTOM:physicalMask;
+   // Air packets have ten distinct IDs regardless of the physical bottom strip.
+   airBottom=air&&(physicalMask==THREE_SIDED||physicalMask==(THREE_SIDED|BOTTOM));
+   mask=(virtualBottom||airBottom)?physicalMask|BOTTOM:physicalMask;
   }
   boolean allows(int angle){return angle>=0&&angle<10&&(mask&(1<<angle))!=0;}
  }
  static Positions directPositions(Context c){
-  return new Positions(positions(c),!useAir(c));
+  boolean air=useAir(c);
+  return new Positions(positions(c),!air,air);
  }
  static int positions(Context c){
   String saved=c.getSharedPreferences("zone_probe",0).getString("side_mask","");
@@ -82,6 +89,7 @@ final class JointSpace {
  static final class Sample {
   int frames,changes,lit;
   boolean usable(){return frames>=2;}
+  boolean usableForSwitch(){return usable()&&lit>0;}
   public String toString(){return "frames="+frames+" changes="+changes+" nonblack="+lit;}
  }
  static Sample sample(Context c,int[] sizes,boolean processed){

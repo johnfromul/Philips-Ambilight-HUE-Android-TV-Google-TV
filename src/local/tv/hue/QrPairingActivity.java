@@ -38,12 +38,7 @@ public final class QrPairingActivity extends Activity {
    return;
   }
   if(!hasQr(this)){
-   new AlertDialog.Builder(this).setTitle(SetupStrings.get(this,"tv_qr_pair"))
-      .setMessage(SetupStrings.get(this,"pin_help"))
-      .setPositiveButton("TV",(d,w)->requestPin(false))
-      .setNeutralButton("PC · ADB",(d,w)->requestPin(true))
-      .setNegativeButton(Strings.get(this,"cancel"),(d,w)->finish())
-      .setOnCancelListener(d->finish()).show();
+   showPinOptions(null);
    return;
   }
   AlertDialog dialog=new AlertDialog.Builder(this).setMessage(SetupStrings.get(this,"tv_qr_consent"))
@@ -54,9 +49,39 @@ public final class QrPairingActivity extends Activity {
  }
 
  private PcPinInput pc;
+ private AlertDialog pinDialog;
+ private final Handler pinTimer=new Handler(android.os.Looper.getMainLooper());
+ private void showPinOptions(String failure){
+  if(isFinishing()||isDestroyed())return;
+  boolean preferPc=TvFeedback.preferPc(MainMenuFooter.firmware(),failure);
+  String help=SetupStrings.get(this,preferPc?"pin_pc_first":"pin_help");
+  if(failure!=null)help=SetupStrings.get(this,failure)+"\n\n"+help;
+  message.setText(SetupStrings.get(this,"tv_qr_pair"));
+  pinDialog=new AlertDialog.Builder(this).setTitle(SetupStrings.get(this,"tv_qr_pair"))
+      .setMessage(help)
+      .setPositiveButton(failure==null?"TV":SetupStrings.get(this,"pin_retry_tv"),(d,w)->requestPin(false))
+      .setNeutralButton(SetupStrings.get(this,"pin_pc_guide"),(d,w)->showPcGuide(failure,true))
+      .setNegativeButton(Strings.get(this,"cancel"),(d,w)->complete(false,failure))
+      .setOnCancelListener(d->complete(false,failure)).show();
+  pinDialog.getButton(preferPc?AlertDialog.BUTTON_NEUTRAL:AlertDialog.BUTTON_POSITIVE).requestFocus();
+ }
+
+ private void showPcGuide(String previousFailure,boolean windows){
+  // Reading either guide or switching between them never requests a Philips PIN.
+  pinDialog=new AlertDialog.Builder(this).setTitle(windows?"Windows · PowerShell":"Mac / PC · Python 3 · ADB")
+      .setMessage(windows?SetupStrings.powerShellGuide(this):SetupStrings.get(this,"pin_pc_steps"))
+      .setNeutralButton(windows?"Mac / PC · Python 3":"Windows · PowerShell",(d,w)->showPcGuide(previousFailure,!windows))
+      .setPositiveButton(SetupStrings.get(this,"pin_start"),(d,w)->requestPin(true))
+      .setNegativeButton(Strings.get(this,"back"),(d,w)->showPinOptions(previousFailure))
+      .setOnCancelListener(d->showPinOptions(previousFailure)).show();
+  pinDialog.getWindow().setLayout((int)(getResources().getDisplayMetrics().widthPixels*.90f),
+      android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+  pinDialog.getButton(AlertDialog.BUTTON_POSITIVE).requestFocus();
+ }
+
  private void requestPin(boolean computer){
-  message.setText(
-      SetupStrings.get(this,computer?"pin_pc":"pin_prompt"));
+  message.setText(SetupStrings.get(this,"tv_qr_wait"));
+  Diagnostics.event("pairing","pin.request.start",computer?"input=pc":"input=tv");
   new Thread(()->{
    try{
     AppPairing.Challenge challenge=AppPairing.requestPin();
@@ -64,34 +89,75 @@ public final class QrPairingActivity extends Activity {
     runOnUiThread(()->{
      if(isFinishing()||isDestroyed())return;
      if(computer){
+      message.setText(SetupStrings.get(this,"pin_pc"));
       pc=new PcPinInput(pin->{
-       if(pin==null){complete(false,"pin_timeout");return;}
+       pc=null;
+       if(isFinishing()||isDestroyed())return;
+       if(pin==null){inputExpired("pc");return;}
        grant(challenge,pin);
       });
-      return;
-     }
-     android.widget.EditText entry=new android.widget.EditText(this);
-     entry.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
-     entry.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(4)});
-     entry.setSaveEnabled(false);
-     entry.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
-     AlertDialog dialog=new AlertDialog.Builder(this).setMessage(SetupStrings.get(this,"pin_prompt")).setView(entry)
-         .setNegativeButton(Strings.get(this,"cancel"),(d,w)->finish()).setOnCancelListener(d->finish())
-         .setPositiveButton(android.R.string.ok,null).show();
-     dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
-      String pin=entry.getText().toString();
-      if(!pin.matches("[0-9]{4}")){entry.requestFocus();return;}
-      entry.setText("");dialog.dismiss();
-      grant(challenge,pin);
-     });
-     entry.requestFocus();
-     dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+     }else showTvEntry(challenge);
     });
    }catch(Exception error){pinFailure("request",error);}
   },"RequestTvPin").start();
  }
 
+ private void inputExpired(String source){
+  Diagnostics.event("pairing","pin.input.expired","input="+source);
+  showPinOptions("pin_timeout");
+ }
+
+ private void showTvEntry(AppPairing.Challenge challenge){
+  android.widget.EditText entry=new android.widget.EditText(this);
+  entry.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+  entry.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(4)});
+  entry.setSaveEnabled(false);
+  entry.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
+  AlertDialog dialog=new AlertDialog.Builder(this).setMessage(SetupStrings.get(this,"pin_prompt")).setView(entry)
+      .setNegativeButton(Strings.get(this,"cancel"),(d,w)->finish()).setOnCancelListener(d->finish()).show();
+  pinDialog=dialog;
+  long deadline=android.os.SystemClock.elapsedRealtime()+PcPinInput.TIMEOUT_MS;
+  Runnable expire=()->{
+   if(!dialog.isShowing()||isFinishing()||isDestroyed())return;
+   dialog.dismiss();
+   inputExpired("tv");
+  };
+  dialog.setOnDismissListener(d->{pinTimer.removeCallbacks(expire);entry.setText("");});
+  pinTimer.postDelayed(expire,PcPinInput.TIMEOUT_MS);
+  entry.addTextChangedListener(new android.text.TextWatcher(){
+   public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+   public void onTextChanged(CharSequence s,int start,int before,int count){}
+   public void afterTextChanged(android.text.Editable s){
+    if(s.length()!=4)return;
+    String pin=s.toString();
+    if(!pin.matches("[0-9]{4}")){s.clear();return;}
+    // Do not wait for a separate OK press while the Philips prompt is still open.
+    pinTimer.post(()->{
+     if(!dialog.isShowing()||isFinishing()||isDestroyed()||!pin.contentEquals(entry.getText()))return;
+     if(android.os.SystemClock.elapsedRealtime()>=deadline){expire.run();return;}
+     dialog.dismiss();
+     grant(challenge,pin);
+    });
+   }
+  });
+  // Remote digit keys can arrive at the dialog rather than the IME. Only handle
+  // events delivered to our own focused field. Never read keys from the Philips window.
+  dialog.setOnKeyListener((d,key,event)->{
+   if(!entry.hasFocus()||event.getAction()!=android.view.KeyEvent.ACTION_DOWN)return false;
+   int digit=key-android.view.KeyEvent.KEYCODE_0;
+   if(digit<0||digit>9)digit=key-android.view.KeyEvent.KEYCODE_NUMPAD_0;
+   if(digit<0||digit>9)return false;
+   if(event.getRepeatCount()==0)entry.getText().replace(
+       Math.max(0,Math.min(entry.getSelectionStart(),entry.getSelectionEnd())),
+       Math.max(0,Math.max(entry.getSelectionStart(),entry.getSelectionEnd())),String.valueOf(digit));
+   return true;
+  });
+  entry.requestFocus();
+  dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+ }
+
  private void grant(AppPairing.Challenge challenge,String pin){
+  message.setText(SetupStrings.get(this,"tv_qr_wait"));
   new Thread(()->{
    try{
     challenge.grant(getApplicationContext(),pin);
@@ -105,7 +171,7 @@ public final class QrPairingActivity extends Activity {
   Diagnostics.event("pairing","pin."+step+".failed",error.getClass().getSimpleName());
   String reason=error instanceof AppPairing.PinFailure?((AppPairing.PinFailure)error).stage:"pin_failed";
   Diagnostics.event("pairing","pin.stage.failed",reason);
-  runOnUiThread(()->{if(!isDestroyed()&&!isFinishing())complete(false,reason);});
+  runOnUiThread(()->showPinOptions(reason));
  }
 
  private void requestConsent(){
@@ -151,6 +217,8 @@ public final class QrPairingActivity extends Activity {
  }
 
  @Override protected void onDestroy(){
+  pinTimer.removeCallbacksAndMessages(null);
+  if(pinDialog!=null)pinDialog.dismiss();
   if(pc!=null)pc.cancel();
   if(serviceStarted)stopService(new Intent(this,QrPairingService.class));
   super.onDestroy();

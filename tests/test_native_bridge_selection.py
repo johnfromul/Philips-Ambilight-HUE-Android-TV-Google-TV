@@ -84,8 +84,19 @@ public class JSONObject {
 import android.content.Context;
 import org.json.JSONObject;
 class NativeLink {static android.net.Uri BASE;}
-class Diagnostics {static void error(String scope,String name,Throwable e){}}
+class Diagnostics {
+ static String result,operation;
+ static void event(String id,String name,String detail){
+  assert name.equals("native.bridge.selection")&&detail.matches("result=[a-z_]+");
+  result=detail;operation=id;
+ }
+ static void error(String scope,String name,Throwable e){}
+}
 class JointSpace {static boolean legacy; static boolean privateOnly(Context c){return legacy;}}
+class NativeIdentity {
+ static boolean valid=true;
+ static boolean registered(Context c,String m){return valid;}
+}
 class UiStatus {
  static String mac="001122334455";
  static String nativeMac(Context c){return mac;}
@@ -97,6 +108,8 @@ class Harness {
   assert NativeBridgeSelection.hasLamps(c);
   c.lamps=false;assert !NativeBridgeSelection.hasLamps(c);
   assert NativeBridgeSelection.confirmed(c,mac,"BSB002");
+  NativeIdentity.valid=false;assert !NativeBridgeSelection.confirmed(c,mac,"BSB002");
+  NativeIdentity.valid=true;
   assert !NativeBridgeSelection.confirmed(c,"112233445566","BSB002");
   assert !NativeBridgeSelection.confirmed(c,mac,"");
   assert !NativeBridgeSelection.confirmed(c,"","BSB003");
@@ -141,6 +154,24 @@ class Harness {
   assert cleared[0]==2;
   c.reply=0;assert !NativeBridgeSelection.prepareSave(c,"192.168.1.9",mac,"BSB002");
   c.reply=-1;assert NativeBridgeSelection.prepareSave(c,"192.168.1.9",mac,"BSB002");
+  assert Diagnostics.result.equals("result=accepted");
+  assert !NativeBridgeSelection.prepareSave(c,"192.168.1.10",mac,"BSB002");
+  assert Diagnostics.result.equals("result=address_mismatch");
+  JSONObject.seenId="different";
+  assert !NativeBridgeSelection.prepareSave(c,"192.168.1.9",mac,"BSB002");
+  assert Diagnostics.result.equals("result=observed_id_mismatch");
+  JSONObject.seenId="";
+  int calls=c.calls;
+  c.pin="";
+  assert !NativeBridgeSelection.prepareSave(c,"192.168.1.9",mac,"BSB002");
+  assert Diagnostics.result.equals("result=invalid_certificate_pin")&&c.calls==calls;
+  c.pin="ab".repeat(32);
+  for(int result:new int[]{0,2,3}){
+   c.reply=result;
+   assert !NativeBridgeSelection.prepareSelection(c,"192.168.1.9",mac,"BSB002",true,invalidate,"save1");
+   assert Diagnostics.operation.equals("save1");
+   assert Diagnostics.result.equals("result="+(result==0?"no_confirmation":result==2?"timeout":"permission_denied"));
+  }
   assert NativeSelectionPolicy.emptySwitch(true,false,true,"BSB002");
   assert !NativeSelectionPolicy.emptySwitch(true,false,true,"BSB003");
   assert !NativeSelectionPolicy.emptySwitch(false,false,true,"BSB002");

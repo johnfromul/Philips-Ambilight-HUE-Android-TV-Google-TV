@@ -34,12 +34,24 @@ public final class RootRecoveryActivity extends Activity {
  private void recover(){
   if(running)return;running=true;retry.setEnabled(false);exit.setEnabled(false);status.setText(DirectText.get(this,"restoring"));
   worker.execute(()->{
-   Exception failure=null;try{new RootRecovery(this).run();}catch(Exception e){failure=e;}
+   String id=Diagnostics.id();
+   Diagnostics.event(id,"direct.recovery.manual","begin");
+   Exception failure=null;
+   try{
+    new RootRecovery(this,()->runOnUiThread(()->{
+     if(!isFinishing()&&!isDestroyed())status.setText(DirectText.get(this,"recovery_check_area"));
+    })).run();
+    Diagnostics.event(id,"direct.recovery.manual","pending="+RootRecovery.pending(this));
+   }catch(Exception e){failure=e;Diagnostics.error(id,"direct.recovery.manual.error",e);}
    final Exception result=failure;runOnUiThread(()->{
     if(isFinishing()||isDestroyed())return;running=false;
     if(result==null&&!RootRecovery.pending(this)){RootSyncService.recoveryCompleted();setResult(RESULT_OK);finish();return;}
     retry.setEnabled(true);exit.setEnabled(true);
-    status.setText(DirectText.get(this,"recover_failed"));retry.requestFocus();
+    if(result instanceof HueLightRestorer.OffColourPending){
+     int lamp=((HueLightRestorer.OffColourPending)result).id;
+     status.setText(SetupStrings.get(this,"hs_off_pending")+" (ID "+lamp+")");
+    }else status.setText(DirectText.get(this,"recover_failed"));
+    retry.requestFocus();
    });
   });
  }

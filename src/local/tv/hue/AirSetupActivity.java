@@ -26,7 +26,7 @@ public final class AirSetupActivity extends Activity {
 
     @Override protected void attachBaseContext(Context base){super.attachBaseContext(AppLanguage.wrap(base));}
     private final String diagnosticId=Diagnostics.id();
-    private TextView status,remoteHint;
+    private TextView status,remoteHint,receiverHelp;
     private Button wizard,remotePermission;
     private boolean wizardLaunched,receiverReady,requestedEnable,visitedSettings,openingSettings,initialFocus=true;
     private AirWizardRemote remote;
@@ -35,7 +35,18 @@ public final class AirSetupActivity extends Activity {
     private final Handler handler = new Handler(android.os.Looper.getMainLooper());
     private volatile ServerSocket server;
     private volatile boolean stopped;
-    private int configured;
+    private volatile int configured;
+    private final TvFeedback.Receiver evidence=new TvFeedback.Receiver();
+    private boolean legacy,directWizard,wizardPaused;
+    private static volatile boolean lastDetected;
+    static boolean receiverDetected(){return lastDetected;}
+    private void updateReceiverStatus(){
+        if(stopped||!receiverReady)return;
+        String label=DirectText.get(this,"air_setup_ready");
+        if(configured==1)label=DirectText.get(this,"air_setup_complete");
+        else if(legacy&&evidence.detected())label=SetupStrings.get(this,"air_detected_help");
+        status.setText(UiColors.marks("✓ "+label));
+    }
     private boolean streaming;
     private String sessionKey;
     private String angle = "TopRight";
@@ -58,6 +69,8 @@ public final class AirSetupActivity extends Activity {
             return;
         }
         current=this;
+        lastDetected=false;
+        legacy=TvFeedback.legacy(MainMenuFooter.firmware());
         Diagnostics.init(this);
         LinearLayout layout=new MenuLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
@@ -90,7 +103,7 @@ public final class AirSetupActivity extends Activity {
         LinearLayout.LayoutParams assistButton=new LinearLayout.LayoutParams(0,-2,1);
         assistButton.setMargins(0,gap,gap*2,gap);assistance.addView(remotePermission,assistButton);
         assistance.addView(remoteHint,new LinearLayout.LayoutParams(0,-2,1));
-        TextView receiverHelp=new TextView(this);receiverHelp.setText(DirectText.get(this,"air_receiver_help"));
+        receiverHelp=new TextView(this);receiverHelp.setText(DirectText.get(this,"air_receiver_help"));
         receiverHelp.setTextColor(Color.LTGRAY);receiverHelp.setTextSize(13);
         receiverHelp.setPadding(0,gap*2,0,gap*2);layout.addView(receiverHelp);
         layout.addView(stop);
@@ -131,10 +144,8 @@ public final class AirSetupActivity extends Activity {
     }
     private void help(){
         if(PairingAccessibility.ready()){confirmWizard(true);return;}
-        int label=getResources().getIdentifier("pairing_accessibility_label","string",getPackageName());
-        String name=label==0?"Ambilight Air":getString(label);
         new android.app.AlertDialog.Builder(this).setMessage(FeatureStrings.get(this,"speakers_help")+"\n\n"+
-            String.format(FeatureStrings.get(this,"speakers_enable"),name))
+            SpeakerMenu.enableInstructions(this))
             .setNegativeButton(Strings.get(this,"cancel"),null)
             .setPositiveButton(FeatureStrings.get(this,"speakers_access"),(dialog,which)->{
                 try{
@@ -149,26 +160,50 @@ public final class AirSetupActivity extends Activity {
                 }
             }).show();
     }
+    // startActivity can return successfully even if the vendor settings UI
+    // remains hidden. Offer guidance without launching a second activity.
+    private final Runnable checkLaunch=()->{
+        if(!wizardLaunched||stopped||isFinishing()||isDestroyed())return;
+        Diagnostics.event(diagnosticId,"air.setup.outcome","result=still_in_setup");
+        endRemoteAssist("no_transition");
+        showManualPath();
+    };
+    private void showManualPath(){
+        if(stopped||isFinishing()||isDestroyed())return;
+        receiverHelp.setText(DirectText.get(this,"air_manual"));
+        receiverHelp.setTextColor(UiColors.YELLOW);
+    }
     private void confirmWizard(boolean assisted){
-        if(!receiverReady&&!hasSavedAirSetup())return;
+        if(wizardLaunched||(!receiverReady&&!hasSavedAirSetup()))return;
         new android.app.AlertDialog.Builder(this).setMessage(DirectText.get(this,"air_pair_instructions"))
             .setNegativeButton(Strings.get(this,"cancel"),null)
             .setPositiveButton(android.R.string.ok,(dialog,which)->openWizard(assisted)).show();
     }
     private void openWizard(boolean assisted){
-        if(stopped||(!receiverReady&&!hasSavedAirSetup()))return;
+        if(stopped||wizardLaunched||(!receiverReady&&!hasSavedAirSetup()))return;
+        receiverHelp.setText(DirectText.get(this,"air_receiver_help"));
+        receiverHelp.setTextColor(Color.LTGRAY);
         try{
             if(assisted){
                 remote=PairingAccessibility.startSpeakerRemote(requestedEnable);
                 if(remote==null){updateSetupButtons();return;}
                 requestedEnable=false; // The remote owns cleanup on Home, timeout and Back.
             }else releasePending("manual");
-            Intent intent=new Intent("android.settings.AMBILIGHT_AIR").setPackage(SpeakerSettings.SETTINGS);
-            startActivity(intent);
+            AirSetupLauncher.Route route=AirSetupLauncher.open(this,diagnosticId);
+            Diagnostics.event(diagnosticId,"air.setup.route","route="+route+" assisted="+assisted);
+            if(route==AirSetupLauncher.Route.MANUAL){
+                endRemoteAssist("manual_settings");
+                showManualPath();
+                return;
+            }
+            directWizard=route==AirSetupLauncher.Route.WIZARD;
+            wizardPaused=false;
             wizardLaunched=true;
-            Diagnostics.event(diagnosticId,"air.setup.open","assisted="+assisted);
+            handler.postDelayed(checkLaunch,3000);
+            Diagnostics.event(diagnosticId,"air.setup.open","assisted="+assisted+" route="+route);
         }catch(RuntimeException error){
             endRemoteAssist("launch_failed");
+            showManualPath();
             Diagnostics.error(diagnosticId,"air.setup.settings.error",error);
             status.setText(DirectText.get(this,"air_setup_failed"));
         }
@@ -177,7 +212,17 @@ public final class AirSetupActivity extends Activity {
     @Override public void onBackPressed(){closeSetup();}
     @Override protected void onResume(){
         super.onResume();
-        if(wizardLaunched)endRemoteAssist("return");
+        if(wizardLaunched){
+            boolean done=TvFeedback.finishSetup(legacy,directWizard,wizardPaused,configured==1,evidence.detected());
+            endRemoteAssist("return");
+            if(done){
+                Diagnostics.event(diagnosticId,"air.setup.return","main=true confirmed="+(configured==1));
+                // closeSetup reports RESULT_OK only for a real configuration acknowledgement.
+                closeSetup();
+                return;
+            }
+        }
+        updateReceiverStatus();
         if(openingSettings){
             openingSettings=false;
             String state=permission();
@@ -195,6 +240,11 @@ public final class AirSetupActivity extends Activity {
         if(!openingSettings&&!wizardLaunched)releasePending("left_setup");
     }
     @Override protected void onPause(){
+        handler.removeCallbacks(checkLaunch);
+        if(wizardLaunched){
+            wizardPaused=true;
+            Diagnostics.event(diagnosticId,"air.setup.outcome","result=setup_paused");
+        }
         PairingAccessibility.removeReadinessListener(refresh);
         handler.removeCallbacks(refresh);
         super.onPause();
@@ -227,6 +277,7 @@ public final class AirSetupActivity extends Activity {
         PairingAccessibility.disableAfterPairing();
     }
     private void endRemoteAssist(String reason){
+        handler.removeCallbacks(checkLaunch);
         wizardLaunched=false;
         if(remote!=null){
             Diagnostics.event(diagnosticId,"air.setup.remote.end","reason="+reason);
@@ -258,7 +309,7 @@ public final class AirSetupActivity extends Activity {
                         if (stopped) return;
                         receiverReady=true;
                         updateSetupButtons();
-                        status.setText(UiColors.marks("✓ "+DirectText.get(this,"air_setup_ready")));
+                        updateReceiverStatus();
                         Diagnostics.event(diagnosticId,"air.setup.ready","local port="+PORT);
                     }));
                 } catch (IOException | InterruptedException error) {
@@ -322,6 +373,14 @@ public final class AirSetupActivity extends Activity {
             } else if (!(base + "key").equals(route) && !(base + "checkkey").equals(route)
                     && !"/1/ambiair/light/state".equals(route)) status = 404;
         } else status = 404;
+        if(status==200&&!stopped&&current==this){
+            boolean changed=legacy&&evidence.observe(request[0],route,android.os.SystemClock.elapsedRealtime());
+            if(changed||(base+"configured").equals(route)||(base+"clearkey").equals(route)){
+                lastDetected=evidence.detected();
+                Diagnostics.event(diagnosticId,"air.setup.indicator","detected="+lastDetected+" confirmed="+(configured==1));
+                handler.post(this::updateReceiverStatus);
+            }
+        }
         if (status == 200) Diagnostics.event(diagnosticId,"air.setup.request",request[0]+" "+route+" configured="+configured);
         reply(socket, status, "application/json", status == 200 ? result.toString() : "{}");
     }

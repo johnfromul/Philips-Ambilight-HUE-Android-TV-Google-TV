@@ -26,7 +26,9 @@ final class NativeLink implements AutoCloseable {
   notifyService(c,on);
   Diagnostics.event(id,"native_service.notify.accepted","actual_light_sync=unverified");
  }
- static void notifyService(Context c,boolean on){ComponentName n=c.startForegroundService(new Intent().setComponent(new ComponentName("org.droidtv.alhuewizard","org.droidtv.ambihue.HueService")).setAction("org.droidtv.ambihue.HueService."+(on?"ALHUEON":"ALHUEOFF")));if(n==null)throw new IllegalStateException("Native Hue service unavailable");}
+ static void notifyService(Context c,boolean on){
+  if(!on)NativeSession.stopping(c);
+  ComponentName n=c.startForegroundService(new Intent().setComponent(new ComponentName("org.droidtv.alhuewizard","org.droidtv.ambihue.HueService")).setAction("org.droidtv.ambihue.HueService."+(on?"ALHUEON":"ALHUEOFF")));if(n==null)throw new IllegalStateException("Native Hue service unavailable");}
  int bridgeStatus()throws Exception{
   Parcel in=Parcel.obtain(),out=Parcel.obtain();
   try{
@@ -67,6 +69,30 @@ final class NativeLink implements AutoCloseable {
   if(!sameRows(rows("HueBridgeInfo"),snapshot.getJSONArray("bridge"))
       ||!sameRows(rows("HueGroupInfo"),snapshot.getJSONArray("groups")))
    throw new IOException("Restored bridge or group rows do not match backup");
+ }
+
+ // A lamp-only transaction must never roll back by replacing Bridge credentials.
+ void verifySameLink(JSONObject snapshot)throws Exception{
+  if(bridgeStatus()!=NativeGuard.FREE||!sameRows(rows("HueBridgeInfo"),snapshot.getJSONArray("bridge"))
+      ||!sameRows(rows("HueGroupInfo"),snapshot.getJSONArray("groups"))
+      ||!snapshot.getString("ip").equals(call(10))
+      ||!java.util.Objects.equals(snapshot.isNull("user")?null:snapshot.getString("user"),call(4))
+      ||!java.util.Objects.equals(snapshot.isNull("key")?null:snapshot.getString("key"),call(7)))
+   throw new IOException("Native Bridge changed during lamp edit");
+ }
+
+ void restoreLampEdit(JSONObject snapshot)throws Exception{
+  verifySameLink(snapshot);
+  JSONArray previous=snapshot.getJSONArray("lamps");
+  if(sameRows(rows("HueLampsInfo"),previous))return;
+  verifySameLink(snapshot);
+  clear("HueLampsInfo");
+  for(int i=0;i<previous.length();i++){
+   verifySameLink(snapshot);
+   insert("HueLampsInfo",previous.getJSONObject(i));
+  }
+  if(!sameRows(rows("HueLampsInfo"),previous))throw new IOException("Lamp edit rollback failed");
+  verifySameLink(snapshot);
  }
 
  private static boolean sameRows(JSONArray left,JSONArray right)throws JSONException{

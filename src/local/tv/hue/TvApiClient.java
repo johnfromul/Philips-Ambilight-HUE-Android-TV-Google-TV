@@ -62,7 +62,10 @@ final class TvApiClient {
  void setPower(boolean on)throws Exception {setPower(on,null);}
 
  interface Preflight {void check()throws Exception;}
- private Preflight beforePowerOn;
+ private Preflight beforePowerOn,releaseCheck;
+ // Only pending restarts use this guard. Check before the authenticated write,
+ // not after Philips has already turned itself on in response to that write.
+ void guardRelease(Preflight check){releaseCheck=check;}
  void setPower(boolean on,Runnable notifyService)throws Exception {setPower(on,notifyService,null);}
  void setPower(boolean on,Runnable notifyService,Preflight guard) throws Exception {
   beforePowerOn=on?guard:null;
@@ -80,7 +83,7 @@ final class TvApiClient {
     public void event(String stage,String detail){Diagnostics.event(operation,stage,detail);}
     public void failure(String stage,Exception e){Diagnostics.error(operation,stage,e);}
    },on);
-  }finally {beforePowerOn=null;close();deadline=Long.MAX_VALUE;}
+  }finally {beforePowerOn=null;releaseCheck=null;close();deadline=Long.MAX_VALUE;}
  }
  private String exchange(String method,String body)throws Exception {
   return exchange(method,body,"/6/HueLamp/power");
@@ -188,7 +191,10 @@ final class TvApiClient {
    if(body!=null)headers+="Content-Type: application/json\r\nContent-Length: "+bytes.length+"\r\n";
    ByteArrayOutputStream packet=new ByteArrayOutputStream();
    packet.write((headers+"\r\n").getBytes("UTF-8"));packet.write(bytes);
-   if(beforePowerOn!=null&&"POST".equals(method)&&"/6/HueLamp/power".equals(uri))beforePowerOn.check();
+   if("POST".equals(method)&&"/6/HueLamp/power".equals(uri)){
+    if(beforePowerOn!=null)beforePowerOn.check();
+    if(releaseCheck!=null)releaseCheck.check();
+   }
    // Philips can acknowledge an empty command if headers/body arrive in separate TLS records.
    OutputStream output=session.getOutputStream();output.write(packet.toByteArray());output.flush();
    trace(method+".status.read");

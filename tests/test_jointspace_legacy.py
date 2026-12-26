@@ -74,7 +74,17 @@ public class Harness {
   check(JointSpace.positions(c)==511);
   check(JointSpace.directPositions(c).virtualBottom&&JointSpace.directPositions(c).allows(9));
   check(!new JointSpace.Positions(511,false).allows(9));
-  AirCapability.air=true;check(!JointSpace.directPositions(c).allows(9));AirCapability.air=false;
+  AirCapability.air=true;
+  JointSpace.Positions air=JointSpace.directPositions(c);
+  check(air.allows(4)&&air.allows(9)&&air.airBottom&&!air.virtualBottom);
+  JointSpace.rememberSides(c,new int[]{3,7,3,7});
+  air=JointSpace.directPositions(c);
+  check(air.allows(4)&&air.allows(9)&&air.airBottom&&!air.virtualBottom);
+  JointSpace.refreshSides(c);
+  check(JointSpace.positions(c)==511&&!new JointSpace.Positions(511,false).allows(9));
+  JointSpace.rememberSides(c,new int[]{3,0,3,0});
+  check(!JointSpace.directPositions(c).allows(9));
+  JointSpace.refreshSides(c);AirCapability.air=false;
   DirectTvApiSource source=new DirectTvApiSource(c);
   java.util.List<RootSyncCore.Lamp> lamps=java.util.Collections.singletonList(new RootSyncCore.Lamp(1,9,1,6));
   String marker=source.capture();
@@ -100,6 +110,10 @@ public class Harness {
  public static void main(String[] args)throws Exception{
   for(int n:new int[]{3,4})for(String mode:new String[]{"auto","measured","processed"})testBottom(n,mode);
   JointSpace.Sample m=new JointSpace.Sample(),p=new JointSpace.Sample();
+  check(!m.usableForSwitch());
+  m.frames=1;m.lit=1;check(!m.usableForSwitch());
+  m.frames=2;check(m.usableForSwitch());
+  m.lit=0;check(!m.usableForSwitch());m.frames=0;
   check(JointSpace.choose("auto",m,p)==null);
   p.frames=4;check("processed".equals(JointSpace.choose("auto",m,p)));
   check(JointSpace.choose("measured",m,p)==null);

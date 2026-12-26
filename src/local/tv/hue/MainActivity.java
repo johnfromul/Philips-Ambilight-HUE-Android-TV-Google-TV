@@ -15,6 +15,7 @@ public class MainActivity extends Activity {
  static final String OPEN_WIZARD="open_native_wizard";
  private TextView status;
  private MainMenuFooter footer;
+ private TextView startHint;private String lastAvailability="";
  private TextView stateSummary;private Button onButton,offButton,setupButton;
  private TextView setupHint;private long statusGeneration;
  private boolean statusReading,refreshPending,selectAfterSetup;
@@ -65,7 +66,10 @@ public class MainActivity extends Activity {
   description.setTextColor(Color.LTGRAY); description.setTextSize(18);
   description.setPadding(0,12,0,24); panel.addView(description);
   LinearLayout grid=new MenuLayout(this);grid.setOrientation(LinearLayout.VERTICAL);panel.addView(grid,new LinearLayout.LayoutParams(-1,-2));
-  LinearLayout topRow=new MenuLayout(this);LinearLayout bottomRow=new MenuLayout(this);grid.addView(topRow);grid.addView(bottomRow);
+  LinearLayout topRow=new MenuLayout(this);LinearLayout bottomRow=new MenuLayout(this);grid.addView(topRow);
+  startHint=new TextView(this);startHint.setTextColor(UiColors.YELLOW);startHint.setTextSize(16);
+  startHint.setVisibility(android.view.View.GONE);grid.addView(startHint);
+  grid.addView(bottomRow);
   Button on=button(topRow,Strings.get(this,"on"));
   onButton=on;on.setEnabled(false);
   on.setOnClickListener(v -> sync(true,retryMac));
@@ -171,13 +175,16 @@ public class MainActivity extends Activity {
   if(prior.equals(current)||!NativeObservation.current(token))return;
   boolean on="On".equals(prior);
   if(on){
+   NativeIdentity.refresh(this,"wizard",true);
    String mac=UiStatus.nativeMac(this);
    if(NativeDiscovery.blocked(this,"wizard")||!NativeBridgeSelection.hasLamps(this)||!NativeBridgeSelection.confirmed(this,mac,UiStatus.bridgeModel(this,mac))
        ||directBusy()||!NativeObservation.current(token))return;
   }
   String id=Diagnostics.id();
   Diagnostics.event(id,"wizard.restore.begin","desired="+prior+" observed="+current);
+  if(on)api.guardRelease(NativeSession.settle(this,id,token,true));
   api.setPower(on,()->NativeLink.notifyService(this,on,id));
+  if(on)NativeSession.started(this,token);
   Diagnostics.event(id,"wizard.restore.complete","desired="+prior);
  }
 
@@ -198,31 +205,34 @@ public class MainActivity extends Activity {
    }
    catch(Exception e){Diagnostics.error("status","power.read.failed",e);}
    String ambilight=FeatureStrings.get(this,"unknown"),ambilightObserved="unknown";
+   boolean verifiedEco=false;
    if(paired)try{
     TvApiClient tv=new TvApiClient(this);
     tv.limitOperationTime(3500);
     String al=tv.getAmbilightPower();
     ambilightObserved=al;
+    verifiedEco=UiStatus.ecoPanel()&&"Off".equals(al)&&!tv.usedPowerFallback();
     ambilight="On".equals(al)?"✓ "+FeatureStrings.get(this,"state_on"):"Off".equals(al)?"✕ "+FeatureStrings.get(this,"state_off"):ambilight;
    }catch(Exception e){Diagnostics.error("status","ambilight.read.failed",e);}
    String value=power;
    String nativeState=UiStatus.nativeActiveValue();
-   String snapshot=value+"/"+nativeState+"/"+ambilightObserved;
+   final boolean eco=verifiedEco;
+   String snapshot=value+"/"+nativeState+"/"+ambilightObserved+"/"+eco;
    if(!snapshot.equals(previousSyncState)){
     previousSyncState=snapshot;
-    Diagnostics.event("status","sync.state.changed","saved="+value+" native_active="+nativeState+" ambilight="+ambilightObserved);
+    Diagnostics.event("status","sync.state.changed","saved="+value+" native_active="+nativeState+" ambilight="+ambilightObserved+" eco="+eco);
+    String flags=UiStatus.tpm191eDiagnostics();
+    if(!flags.isEmpty())Diagnostics.event("status","native.tpm191e.flags","saved="+value+" HueIsActive="+nativeState+" "+flags);
    }
+   if(paired)NativeIdentity.refresh(this,"status",false);
    String targetMac=UiStatus.nativeMac(this);
    boolean skipped=NativeBootNotice.visible(this,value,nativeState,targetMac);
    String targetModel=UiStatus.bridgeModel(this,targetMac);
    boolean configured=!targetMac.isEmpty()&&NativeBridgeSelection.hasLamps(this);
    boolean supported=NativeBridgeSelection.confirmed(this,targetMac,targetModel);
+   String identityHint=NativeIdentity.hint(this,targetMac);
    String targetLabel="BSB002".equalsIgnoreCase(targetModel)?"Hue Bridge V2":UiStatus.pro(targetModel)?"Hue Bridge Pro":targetMac;
-   String hint="";
-   if(!targetMac.isEmpty()){
-    if(!supported)hint=SetupStrings.get(this,UiStatus.pro(targetModel)?"pro_unconfirmed":"check_model");
-    else if(!configured)hint=SetupStrings.get(this,"choose");
-   }
+   String hint=eco&&"On".equals(value)?FeatureStrings.get(this,"eco_off"):"";
    String extra=(hint.isEmpty()?"":"\n"+hint)+directSummary();
    String summary=DirectText.get(this,"native_bridge_configuration")+": "+UiStatus.configuredBridge(this)
        +"\n"+FeatureStrings.get(this,"tv_pairing")+": "+(UiStatus.paired(this)?"✓ "+FeatureStrings.get(this,"stored"):"✕ "+FeatureStrings.get(this,"not_ready"))
@@ -256,17 +266,29 @@ public class MainActivity extends Activity {
     boolean active="true".equals(nativeState);
     boolean stopping="Off".equals(value)&&active;
     boolean recovering=requested&&NativeObservation.recovering();
-    boolean eligible=!blocked&&configured&&supported&&!recoveryPending&&!recovering&&!skipped
+    boolean eligible=!eco&&!blocked&&configured&&supported&&!recoveryPending&&!recovering&&!skipped
         &&"BSB002".equalsIgnoreCase(targetModel)&&!JointSpace.privateOnly(this);
     boolean retryStop=nativeStop.retry(value,nativeState,now);
     boolean retryStart=nativeStop.retryStart(value,nativeState,eligible,now);
     state=nativeStop.display(state,recovering,eligible,retryStart,now);
-    stateSummary.setText(UiColors.nativeSummary(this,summary,state,extra));
+    boolean switchOnly=TvFeedback.switchOnly(MainMenuFooter.firmware(),value,state);
+    stateSummary.setText(UiColors.nativeSummary(this,summary,state,extra,switchOnly));
     retryMac=retryStart?targetMac:"";
     onButton.setText(retryStart?SetupStrings.get(this,"native_retry_start"):targetLabel.isEmpty()?Strings.get(this,"on"):String.format(SetupStrings.get(this,"native_start"),targetLabel));
     offButton.setText(retryStop?DirectText.get(this,"retry_native_stop"):
         stopping?DirectText.get(this,"stopping"):Strings.get(this,"off"));
-    onButton.setEnabled(!blocked&&(retryStart||"Off".equals(value))&&!active&&!recoveryPending&&configured&&supported);
+    boolean canStart=paired&&!blocked&&(retryStart||"Off".equals(value))&&!active&&!recoveryPending&&configured&&supported;
+    onButton.setEnabled(canStart);
+    String why=canStart?"ready":!paired?"native_pair_tv":recoveryPending?"native_recovery":blocked?"native_busy":
+        requested&&active?"active":switchOnly&&requested?"native_check_lights":active||!"Off".equals(value)?"native_status_wait":targetMac.isEmpty()?"native_configure":
+        !supported?(UiStatus.pro(targetModel)?"pro_unconfirmed":identityHint):"native_configure";
+    boolean explain=!canStart&&!"active".equals(why);
+    startHint.setText(explain?"ⓘ "+SetupStrings.get(this,why):"");
+    startHint.setVisibility(explain?android.view.View.VISIBLE:android.view.View.GONE);
+    String availability="reason="+why+" configured="+configured+" supported="+supported+" active="+nativeState;
+    if(!availability.equals(lastAvailability)){
+     lastAvailability=availability;Diagnostics.event("status","native.start.availability",availability);
+    }
     offButton.setEnabled(!blocked&&(!stopping||retryStop)&&(requested||active));
     // On and Off are disabled until the first asynchronous status read.
     // Never reposition the remote on the periodic refresh.
@@ -319,6 +341,7 @@ public class MainActivity extends Activity {
    NativeWarmStart.Permit permit=null;
    try {
     if(on){
+     NativeIdentity.refresh(this,id,true);
      String mac=UiStatus.nativeMac(this);
      String model=UiStatus.bridgeModel(this,mac);
      String reason=null;
@@ -326,11 +349,13 @@ public class MainActivity extends Activity {
      else if(mac.isEmpty())reason=FeatureStrings.get(this,"not_ready");
      else if(!NativeBridgeSelection.hasLamps(this))reason=SetupStrings.get(this,"choose");
      else if(!NativeBridgeSelection.confirmed(this,mac,model))
-      reason=SetupStrings.get(this,UiStatus.pro(model)?"pro_unconfirmed":"check_model");
+      reason=SetupStrings.get(this,UiStatus.pro(model)?"pro_unconfirmed":NativeIdentity.hint(this,mac));
      else if(!mac.equals(UiStatus.nativeMac(this))||!model.equals(UiStatus.bridgeModel(this,mac))||directBusy())
       reason=FeatureStrings.get(this,"not_ready");
+     // A manual retry can reuse a live, verified V2 session just like Start.
+     // A cold service or changed Bridge must still stop here, before Off.
      if(reason==null&&NativeDiscovery.blocked(this,id,model)
-         &&(restart||(permit=NativeWarmStart.verify(this,id,mac))==null)){
+         &&(permit=NativeWarmStart.verify(this,id,mac))==null){
       Diagnostics.event(id,"request.end","blocked=discovery");
       runOnUiThread(()->{
        if(isDestroyed())return;
@@ -348,10 +373,15 @@ public class MainActivity extends Activity {
      }
     }
     if(on&&"true".equals(UiStatus.nativeActiveValue()))throw new IllegalStateException("Already active");
-    if(restart)NativeV2Target.restart(this,restartMac,id,token);
+    // Stop itself changes HueIsActive. Sample immediately before the TV command.
+    long beforeStop=on?0:HueEpoch.active();
+    if(restart)NativeV2Target.restart(this,restartMac,id,token,permit);
     else{
-     if(on)NativeSession.capture(this,id,token);
      TvApiClient tv=new TvApiClient(this,id);
+     if(on){
+      tv.guardRelease(NativeSession.settle(this,id,token,false));
+      NativeSession.capture(this,id,token);
+     }
      if(permit!=null)permit.setPower(tv,token);
      else tv.setPower(on,() -> NativeLink.notifyService(this,on,id));
     }
@@ -359,13 +389,14 @@ public class MainActivity extends Activity {
     NativeObservation.observe(this,id,on,token);
     message="";
     if(on){
+     NativeSession.started(this,token);
      NativeSession.watch(this,id,token);
      new Thread(()->NativeSession.timing(getApplicationContext(),id),"HueTiming").start();
     }
     else{
      Object stopGate=new Object();
      RootSessionGate.claim(stopGate);
-     try{NativeSession.stop(this,id,token);}
+     try{NativeSession.stop(this,id,token,beforeStop);}
      catch(Exception e){
       Diagnostics.error(id,"native.stop.failed",e);
       message=SetupStrings.get(this,"native_restore_error");

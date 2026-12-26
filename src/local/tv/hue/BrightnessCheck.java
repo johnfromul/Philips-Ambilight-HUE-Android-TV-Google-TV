@@ -2,17 +2,24 @@ package local.tv.hue;
 
 import java.io.IOException;
 
-/** Only a missing or inconsistent brightness reading merits another snapshot. */
+/** Bounded retries for inconsistent snapshots. Never retry auth, effects or offline lamps. */
 final class BrightnessCheck {
  private static final int[] DELAYS_MS={350,700,1200};
  static final class Mismatch extends IOException {
   Mismatch(){super("Inconsistent light brightness");}
+ }
+ static final class Changed extends IOException {
+  Changed(String message){super(message);}
  }
  interface Read {String capture(int attempt)throws Exception;}
  interface Pause {void sleep(int ms)throws InterruptedException;}
  static String retry(Read read,Pause pause)throws Exception{
   for(int i=0;;i++){
    try{return read.capture(i+1);}
+   catch(Changed changed){
+    if(i>=2)throw changed;
+    pause.sleep(DELAYS_MS[i]);
+   }
    catch(Mismatch mismatch){
     if(i>=DELAYS_MS.length)throw mismatch;
     pause.sleep(DELAYS_MS[i]);

@@ -29,7 +29,16 @@ final class NativeObservation {
   recovering=-1;
   if(listener!=null)listener.run();
  }
+ static long token(){return generation.get();}
  static boolean current(long token){return generation.get()==token;}
+
+ static void afterStop(long token,java.util.function.IntConsumer check){
+  for(int seconds:new int[]{2,10,30}){
+   observer.schedule(()->{
+    if(current(token))new Thread(()->check.accept(seconds),"HueStopCheck").start();
+   },seconds,java.util.concurrent.TimeUnit.SECONDS);
+  }
+ }
 
  static void observe(android.content.Context context,String id,boolean desired,long token) {
   final android.content.Context app=context.getApplicationContext();
@@ -84,6 +93,6 @@ final class NativeObservation {
   }catch(Exception e){if("no_profile".equals(result))result="unavailable";}
   if(generation.get()!=token)return;
   Diagnostics.event(id,"native.v2.check","after_seconds="+seconds+" result="+result+
-      " configured="+NativeBridgeSelection.hasLamps(app)+" native_active="+UiStatus.nativeActiveValue());
+      " registration="+NativeIdentity.registration(app,mac)+" configured="+NativeBridgeSelection.hasLamps(app)+" native_active="+UiStatus.nativeActiveValue());
  }
 }

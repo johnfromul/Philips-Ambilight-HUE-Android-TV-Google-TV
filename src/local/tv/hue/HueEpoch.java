@@ -15,6 +15,7 @@ final class HueEpoch {
   if(!available)return 0;
   try{return sample(index);}catch(LinkageError ignored){return 0;}
  }
+ static boolean readable(){return available;}
  static long service(){return read(0);}
  static long wizard(){return read(1);}
  static long active(){return read(2);}

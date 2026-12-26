@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15.1-test56 (development preview)
+
+Build 134 recovers interrupted starts with an inactive Entertainment area, checks white temperature after a manual stop and improves native Bridge identification. It adds Air zone 10, clearer startup messages, updated French translations and Mac Terminal pairing help. See the [release notes and recovery instructions](docs/RELEASE-1.15.1-test56.md).
+
 ## 1.15.1-test54 (development preview)
 
 Build 132 adds Philips speaker settings, optional Air assistance and a virtual bottom position in JointSpace. It improves L3/R3 sampling, pause and resume, zero-brightness handling, native handoff, firmware checks and diagnostics. See [all changes since test52, including the test53 work](docs/RELEASE-1.15.1-test54.md).

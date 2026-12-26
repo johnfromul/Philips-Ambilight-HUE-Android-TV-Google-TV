@@ -1,0 +1,4 @@
+<resources>
+    <!-- Some TV launchers request the icon for favourites even when a banner is available. -->
+    <item type="drawable" name="tv_launcher_icon">@drawable/hue_banner</item>
+</resources>

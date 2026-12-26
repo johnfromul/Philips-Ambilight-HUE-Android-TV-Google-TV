@@ -26,6 +26,9 @@ final class RootSyncCore {
   void applyFrame(List<Lamp> lamps, int[][] rgb) throws Exception;
  }
  interface Source {
+  // Passive receivers may validate their input before we snapshot any lamps.
+  default boolean listenFirst(){return false;}
+  default void verifyInput()throws Exception{}
   String capture() throws Exception;
   void start(List<Lamp> lamps) throws Exception;
   int[][] read() throws Exception;
@@ -48,12 +51,40 @@ final class RootSyncCore {
   List<Lamp> checked=new ArrayList<>(selection); Map<Integer,String> snapshots=new LinkedHashMap<>();
   for(Lamp lamp:checked){if(lamp==null || snapshots.containsKey(lamp.id))throw new IllegalArgumentException("Duplicate or invalid light");snapshots.put(lamp.id,"");}
   lights.validate(Collections.unmodifiableList(checked));
-  for(Lamp lamp:checked){String value=lights.capture(lamp.id);if(value==null||value.isEmpty())throw new IllegalStateException("Light state unavailable");snapshots.put(lamp.id,value);}
-  String sourceSnapshot=source.capture();
-  if(sourceSnapshot==null||sourceSnapshot.isEmpty())throw new IllegalStateException("Source state unavailable");
-  store.save(Collections.unmodifiableMap(snapshots),sourceSnapshot); // Must be durable before any output or source configuration.
-  try {source.start(Collections.unmodifiableList(checked));lights.start(Collections.unmodifiableList(checked));active=Collections.unmodifiableList(checked);running=true;}
-  catch(Exception e){try{recover();}catch(Exception restore){e.addSuppressed(restore);}throw e;}
+  boolean listening=source.listenFirst();
+  String sourceSnapshot=listening?source.capture():null;
+  if(listening&&(sourceSnapshot==null||sourceSnapshot.isEmpty()))throw new IllegalStateException("Source state unavailable");
+  try{
+   if(listening)source.start(Collections.unmodifiableList(checked));
+   for(Lamp lamp:checked){
+    String value=lights.capture(lamp.id);
+    if(value==null||value.isEmpty())throw new IllegalStateException("Light state unavailable");
+    snapshots.put(lamp.id,value);
+   }
+   if(!listening)sourceSnapshot=source.capture();
+   if(sourceSnapshot==null||sourceSnapshot.isEmpty())throw new IllegalStateException("Source state unavailable");
+   if(listening)source.verifyInput();
+   store.save(Collections.unmodifiableMap(snapshots),sourceSnapshot);
+  }catch(Exception e){
+   if(listening)try{source.restore(sourceSnapshot);}catch(Exception close){e.addSuppressed(close);}
+   throw e;
+  }
+  try{
+   if(!listening)source.start(Collections.unmodifiableList(checked));
+   lights.start(Collections.unmodifiableList(checked));
+   active=Collections.unmodifiableList(checked);running=true;
+  }catch(Exception e){
+   // A passive receiver cannot have emitted a colour before the first tick.
+   // Release any partially acquired lease but never overwrite an external scene.
+   try{
+    if(listening){
+     try{lights.stop();}finally{source.restore(sourceSnapshot);}
+     store.clear();
+    }
+    else recover();
+   }catch(Exception restore){e.addSuppressed(restore);}
+   throw e;
+  }
  }
 
  synchronized void tick() throws Exception {
@@ -76,8 +107,12 @@ final class RootSyncCore {
   if(!running)return;
   running=false;
   active=Collections.emptyList();
-  lights.stop();
-  source.restore(store.loadSource());
+  // A Bridge timeout must not leave the original Air socket running.
+  // Recovery creates a new Source and cannot close this instance later.
+  Exception failure=null;
+  try{lights.stop();}catch(Exception e){failure=e;}
+  try{source.restore(store.loadSource());}catch(Exception e){if(failure==null)failure=e;else failure.addSuppressed(e);}
+  if(failure!=null)throw failure;
   store.clear();
  }
  synchronized void recover() throws Exception {

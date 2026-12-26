@@ -6,6 +6,20 @@ In test51 or later, reproduce the issue once and note the local time, what you s
 
 On Android 10 and later the file is in `Download/Ambilight+HUE/Diag`. Older versions can use app storage. Check the path in the confirmation dialog. Export only saves a local file. Review `summary.txt` and the diagnostic history for device names, network addresses and identifiers before sharing privately. For an existing forum report, use your nickname as the ZIP filename.
 
+## Test56 checks
+
+- On TPM191E the export includes a read-only comparison of `HueIsActive`, `HueService` and `HueStream`. The latter two describe service and setup state. Neither confirms that the lights follow the picture. The Native Mode screen records changes under `native.tpm191e.flags`. When the TV confirms only the switch setting, check whether the lights follow a changing picture before reporting a failure.
+
+- On TPM191E, `air.setup.indicator` distinguishes a receiver detected by the TV from an explicit configuration confirmation. Check `direct.air.startup` separately for incoming frames.
+
+- For physical lamp positions in Direct Sync, check `direct.bottom` after the first Air frame. With B assigned, `source=air zone_id=10` identifies the received lower centre. JointSpace reports `virtual` or `physical` on its own path.
+- For Air pairing, `air.setup.route` shows which launcher was available. Confirm that the wizard actually appeared on the TV.
+- For an Air start, look for `direct.air.startup` with the ID from the dialog. A manual start has up to three numbered attempts under one ID. A confirmed paired burst ends that start without further retries. The app counts decoded ten-zone frames and rejected local packets. It reports the first 16 frame intervals in milliseconds, gap statistics, the longest run with gaps under 250 ms, and counts of non-black, coloured and changed frames. Peak intensity and the largest channel change use 16-bit values. The report omits raw packets and individual zone colours.
+- `air_intermittent` means at least one valid frame arrived during the start or retry but a stable stream was unavailable. `air_unavailable` means the app received no valid frame. Export after the start has succeeded or the error is visible so the ZIP includes both attempts if there was a retry.
+- For a failed brightness preview, include the message and number of selected lamps. The ZIP includes `lights.preview.blocked` for the displayed reason and `lights.preview.restored` on success.
+- For a blocked native Bridge change, correlate `setup.baseline.checked`, `native.bridge.selection` and `setup.switch.blocked` by operation ID. A missing confirmation can also mean the TV has no compatible receiver. Leave the existing setup in place.
+- If lights come back on after a native stop, wait at least 35 seconds before export. When the same selection and Bridge can still be verified, the app requests lamp states at about 2, 10 and 30 seconds. Check `native.stop.lights` for the elapsed time, on/off and unknown counts, colour modes and mean colour temperature in mirek for active CT lamps. The probes only read lamp states. A later change alone cannot identify its cause. A new request, a different selection or process termination may prevent later samples.
+
 ## Diagnosing delayed Hue activation
 
 Launcher 1.7 and later record each On/Off request with a random correlation ID, wall-clock timestamp, monotonic timestamp, elapsed durations and network transport flags. Events distinguish TCP connect, TLS handshake, request write, status/header/body reads, Digest challenges, HTTP status, saved switch verification and native service notification. Failures record exception types, categories, cause chains and bounded stack frames. Raw exception messages are omitted because they can contain credentials or response data.
@@ -60,7 +74,7 @@ For a read-only API health check without changing synchronization:
 adb -s TV_IP:5555 shell content call --uri content://local.tv.hue.tvapi --method diagnostic-check
 ```
 
-In test54, stop Direct Sync before using the following read-only check. It compares Measured and Processed samples, reports the automatic source choice and logs supported native timing estimates. It leaves the saved source and Bridge settings unchanged.
+In test54 and later, stop Direct Sync before using the following read-only check. It compares Measured and Processed samples, reports the automatic source choice and logs supported native timing estimates. It leaves the saved source and Bridge settings unchanged.
 
 ```sh
 adb -s TV_IP:5555 shell content call --uri content://local.tv.hue.tvapi --method diagnostic-zones
@@ -82,3 +96,10 @@ adb shell -t sh /data/local/tmp/ambilight-usb-logcat.sh
 ```
 
 The script writes to `ambilight+hue/` at the USB root and rotates at 8 MiB with up to eight older files per run. Keep the ADB session open and press Ctrl+C before unplugging the drive. If sync stops unexpectedly, note the TV time, Bridge, colour source and whether Direct Sync still showed **Running**. Share the files covering that time and, if available, `Download/Ambilight Hue/ambilight-hue-diagnostics.jsonl`. Review logs for personal data before posting. The USB filter omits the Philips native Hue tags, which can contain Bridge secrets.
+
+
+### Air frames arriving in pairs
+
+For a failed Air startup, compare each attempt under the same operation ID. The app reports `paired_bursts` when at least eight valid frames alternate between gaps of 0–25 ms and 850–1150 ms. This classifies an observed timing pattern only. The startup requirements still apply.
+
+`black_first` and `black_second` count short intervals with exactly one black frame. `lit_changes` counts changes between successive non-black frames, excluding intervening black frames. These are counts only. The logs do not include raw zone colours. A successful Measured check means that at least two frames were readable and at least one had nonzero pixels. Watch a moving scene to confirm that the lamps follow it.

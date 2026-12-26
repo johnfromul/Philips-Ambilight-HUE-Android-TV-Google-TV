@@ -51,7 +51,7 @@ class Probe {
  public static void main(String[] args)throws Exception{
   assert "Off".equals(read().ambilight);
   TvApiClient.style=null;
-  assert "On".equals(read().ambilight);
+  assert "On".equals(read().ambilight)&&read().ambilightFallback;
   assert "unknown".equals(waitPower());
   UiStatus.dark=false;
   assert "unknown".equals(waitPower());

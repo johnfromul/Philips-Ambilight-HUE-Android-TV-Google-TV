@@ -106,5 +106,21 @@ final class RootSyncPreferences implements RootSyncCore.Store {
   JSONObject record=new JSONObject(raw);if(record.getInt("version")!=2||!bridge.equals(record.getString("bridge")))throw new IllegalStateException("Recovery belongs to another bridge");
   String source=record.getString("source");if(source.isEmpty()||source.length()>65536)throw new IllegalStateException("Invalid source state");return source;
  }
+ // Snapshot and lease live in separate files. If killed between the two
+ // removals, never replay a stale scene for a start that sent no frames.
+ String inactiveStart()throws Exception{
+  JSONObject record=new JSONObject(prefs.getString("recovery",""));
+  if(record.getInt("version")!=2||!bridge.equals(record.getString("bridge")))throw new IllegalStateException("Invalid snapshot");
+  if(!record.has("inactiveStart"))return null;
+  String area=record.getString("inactiveStart");
+  if(!area.matches("(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"))throw new IllegalStateException("Invalid inactive area");
+  return area;
+ }
+ void markInactiveStart(String area)throws Exception{
+  JSONObject record=new JSONObject(prefs.getString("recovery",""));
+  if(record.getInt("version")!=2||!bridge.equals(record.getString("bridge")))throw new IllegalStateException("Invalid snapshot");
+  record.put("inactiveStart",area);
+  if(!prefs.edit().putString("recovery",record.toString()).commit())throw new IllegalStateException("Snapshot update failed");
+ }
  @Override public void clear(){if(!prefs.edit().remove("recovery").commit())throw new IllegalStateException("Recovery clear failed");}
 }

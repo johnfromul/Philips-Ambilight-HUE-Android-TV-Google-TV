@@ -52,6 +52,39 @@ public class RootSyncHarness {
   check(s.pending()&&p.stopped&&!l.calls.contains("restore1:original1"),"do not restore lights while stream may still run");
   l.badStop=false;c.recover();check(!s.pending()&&l.calls.contains("restore1:original1"),"retry after stream stops");
   try{new RootSyncCore.Lamp(1,10,1,6);throw new AssertionError("invalid angle accepted");}catch(IllegalArgumentException expected){}
+  for(int fail=0;fail<6;fail++){
+   final int phase=fail;
+   Store journal=new Store();
+   List<String> order=new ArrayList<>();
+   Source passive=new Source(){
+    public boolean listenFirst(){return true;}
+    public void start(List<RootSyncCore.Lamp> lamps){order.add("listen");if(phase==0)throw new IllegalStateException();}
+    public void verifyInput(){order.add("fresh");if(phase==1)throw new IllegalStateException();}
+   };
+   Lights sink=new Lights(){
+    public String capture(int id){order.add("read");if(phase==2)throw new IllegalStateException();return super.capture(id);}
+    public void start(List<RootSyncCore.Lamp> lamps){
+     check(journal.pending(),"journal must precede any stream");
+     order.add("claim");if(phase==3)throw new IllegalStateException();
+    }
+   };
+   journal.failSave=phase==4;
+   RootSyncCore live=new RootSyncCore(journal,sink,passive);
+   try{live.start(lamps());check(phase==5,"unexpected success");live.stopNormally();}
+   catch(Exception failure){check(phase<5,"unexpected failure");}
+   check(!journal.pending()&&passive.stopped,"cleanup before stream");
+   check(!sink.calls.toString().contains("restore"),"no light writes before first frame or normal stop");
+   if(phase==0)check(order.equals(Arrays.asList("listen")),"capture before Air input");
+   if(phase==5)check(order.equals(Arrays.asList("listen","read","read","fresh","claim")),"Air startup order");
+  }
+  Store failedStore=new Store();Lights offline=new Lights();Source air=new Source();
+  RootSyncCore failed=new RootSyncCore(failedStore,offline,air);
+  failed.start(lamps());offline.badStop=true;
+  try{failed.stopNormally();throw new AssertionError("offline stop accepted");}catch(Exception expected){}
+  check(air.stopped&&failedStore.pending(),"release original Air receiver and retain snapshot on timeout");
+  check(!offline.calls.toString().contains("restore"),"no light writes until area verified");
+  offline.badStop=false;failed.recover();
+  check(!failedStore.pending()&&offline.calls.contains("restore1:original1"),"confirmed recovery remains possible");
   System.out.println("ok");
  }
 }

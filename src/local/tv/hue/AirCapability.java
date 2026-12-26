@@ -10,14 +10,23 @@ final class AirCapability {
  private static final ComponentName WIZARD=new ComponentName(
      "org.droidtv.ambiair","org.droidtv.ambiair.ambiairwizard.AmbiAirWizardActivity");
 
+ static android.content.Intent wizardIntent(){
+  return new android.content.Intent("org.droidtv.intent.action.ambiAir.LAUNCHWIZARD").setComponent(WIZARD);
+ }
+
  static boolean available(Context context){
   try{
    ActivityInfo activity=context.getPackageManager().getActivityInfo(WIZARD,0);
-   return activity.enabled&&activity.applicationInfo.enabled&&activity.exported
-       &&(activity.permission==null||context.checkSelfPermission(activity.permission)==PackageManager.PERMISSION_GRANTED);
+   return accessible(context,activity);
   }catch(PackageManager.NameNotFoundException|SecurityException error){
    return false;
   }
+ }
+
+ static boolean accessible(Context context,ActivityInfo activity){
+  return activity!=null&&activity.enabled&&activity.applicationInfo!=null&&activity.applicationInfo.enabled
+      &&activity.exported&&(activity.permission==null||
+       context.checkSelfPermission(activity.permission)==PackageManager.PERMISSION_GRANTED);
  }
 
  // Hide the Air-only service only on confirmed legacy firmware without the Air package.

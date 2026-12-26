@@ -34,7 +34,12 @@ class Retry {
  static class SyncIssue {String operation; SyncIssue(String id,String reason){operation=id;}}
  SyncIssue lastIssue;
  static class Diagnostics {static String id(){return "retry";} static void event(String... s){} static void error(String a,String b,Exception e){}}
- static class RootRecovery {RootRecovery(Object o){} void run(){} static boolean pending(Object o){return false;}}
+ static class RootRecovery {
+  static boolean saved;
+  RootRecovery(Object o){}
+  void run(){saved=false;}
+  static boolean pending(Object o){return saved;}
+ }
  static class TvApiClient {
   Retry r; TvApiClient(Retry r){this.r=r;}
   void limitOperationTime(int ms){}
@@ -70,8 +75,19 @@ class Retry {
  """ + part(service,'private static final String BRIDGE_LOST','private Thread worker') + part(service,'private boolean awaitAmbilight','new android.os.Handler(getMainLooper()).post(()->{') + """
    }
  }
- String runSession(ResultReceiver activation,boolean reconnecting){
+ String runSession(ResultReceiver activation,boolean reconnecting,boolean manual){
    calls++;
+   if(result.startsWith("mixed")){
+     if(calls==1){runningSince=0;return BRIDGE_LOST;}
+     if(calls==2)return JOINTSPACE_LOST;
+     if(calls==3){
+       if(!reconnecting)throw new AssertionError("TV recovery expected");
+       RootRecovery.saved=result.equals("mixedPending");
+       return "error";
+     }
+     if(RootRecovery.saved||reconnecting)throw new AssertionError("unresolved Bridge recovery");
+     stopRequested.set(true);return "done";
+   }
    if(calls>32)throw new AssertionError("unbounded retry");
    if("permanent".equals(result)||"offline".equals(result))return result;
    if("lostArea".equals(result)||"otherOwner".equals(result)||"lostDtls".equals(result)){
@@ -139,6 +155,8 @@ class Retry {
  }
  public static void main(String[] args)throws Exception{
    assertLimits();
+   check("mixedPending",0,4);
+   check("mixedNoJournal",0,3);
    check("remoteOffOn",0,2);
    check("remoteStop",0,1);
    check("loungeWakeAir",0,2);
