@@ -217,6 +217,7 @@ public final class RootAreasActivity extends Activity {
    smoothingNotice.setLayoutParams(noticeParams);
   });
   pairTv=new Button(this);pairTv.setOnClickListener(v->pairTv());
+  if(TvApiClient.legacyTv())pairTv.setVisibility(View.GONE);
   openLights=new Button(this);openLights.setText(DirectText.get(this,"lights_settings"));
   openLights.setOnClickListener(v->{if(switchingBridge||directBusy()){status.setText(DirectText.get(this,"busy"));return;}lightsEntry=openLights;showLights(true);});
   start=new Button(this);start.setText(DirectText.get(this,"start"));
@@ -306,14 +307,14 @@ public final class RootAreasActivity extends Activity {
    }
   });
   refreshProfiles();refreshBridgePicker();loadAreas();restoreMainFocus();
-  notificationModule=UpdateChecks.reconcile(this);
+  notificationModule=!TvApiClient.legacyTv()&&UpdateChecks.reconcile(this);
   if(state==null)handleLaunch(getIntent());
   else{
    offerPending=state.getBoolean("offer_update");
    // Backup restore or reset can recreate the host with a new configuration.
    if(state.containsKey("advanced_position"))showAdvanced(state.getInt("advanced_position"));
   }
-  if(android.os.Build.VERSION.SDK_INT<29&&state==null&&
+  if(android.os.Build.VERSION.SDK_INT>=23&&android.os.Build.VERSION.SDK_INT<29&&state==null&&
       checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)!=android.content.pm.PackageManager.PERMISSION_GRANTED&&
       !getSharedPreferences("diagnostics_downloads",0).getBoolean("asked",false)){
    getSharedPreferences("diagnostics_downloads",0).edit().putBoolean("asked",true).apply();
@@ -340,6 +341,7 @@ public final class RootAreasActivity extends Activity {
   handleLaunch(intent);
  }
  private void updateLaunchNotice(){
+  if(TvApiClient.legacyTv())return;
   if(!foreground||showingRecovery||isFinishing()||isDestroyed()||!hasWindowFocus()||
       mainPanel.getParent()!=screen)return;
   if(launchPending){
@@ -374,13 +376,13 @@ public final class RootAreasActivity extends Activity {
   nativeOptionBlocked=directBusy();
   advancedOptions=new ArrayAdapter<String>(this,android.R.layout.simple_list_item_1,labels){
    @Override public boolean areAllItemsEnabled(){return false;}
-   @Override public boolean isEnabled(int position){int item=hideWizard&&position>0?position+1:position;return ((item>1&&item!=3&&item!=5)||!nativeOptionBlocked)&&!(item==5&&probing);}
+   @Override public boolean isEnabled(int position){int item=hideWizard&&position>0?position+1:position;if(TvApiClient.legacyTv()&&item!=2&&item!=3&&item!=4&&item!=5&&item!=6)return false;return ((item>1&&item!=3&&item!=5)||!nativeOptionBlocked)&&!(item==3&&nativeOptionBlocked)&&!(item==5&&probing);}
    @Override public android.view.View getView(int position,android.view.View item,android.view.ViewGroup parent){
     android.view.View row=super.getView(position,item,parent);
     if(showRoot&&position==count-1){
      ((TextView)row).setText(rootFeatures.title());
      InfoBadge.attach(row,14);
-    }else row.setForeground(null);
+    }else if(android.os.Build.VERSION.SDK_INT>=23)row.setForeground(null);
     row.setEnabled(isEnabled(position));
     row.setAlpha(isEnabled(position)?1f:.45f);
     return row;
@@ -494,7 +496,7 @@ public final class RootAreasActivity extends Activity {
  }
  private void probeZones(){
   if(probing||directBusy())return;
-  if(!UiStatus.paired(this)){openPairing();return;}
+  if(!JointSpace.ready(this)){openPairing();return;}
   probing=true;zoneState="zones_wait";updateDirectStart();refreshIndicators(RootSyncService.state());
   worker.execute(()->{
    boolean success=false;
@@ -596,6 +598,20 @@ public final class RootAreasActivity extends Activity {
   TextView sourceHint=new TextView(this);
   sourceHint.setTextColor(Color.LTGRAY);
   layout.addView(sourceHint);
+  if(TvApiClient.legacyTv()){
+   CheckBox automatic=new CheckBox(this);
+   automatic.setText(DirectText.get(this,"legacy_auto"));
+   automatic.setTextColor(Color.WHITE);
+   automatic.setChecked(LegacySyncGuard.allowed(this));
+   MenuStyle.apply(automatic);
+   automatic.setOnClickListener(v->{
+    if(automatic.isChecked()){
+     automatic.setChecked(false);
+     confirmLegacyAuto(()->automatic.setChecked(true));
+    }else if(!setLegacyAuto(false))automatic.setChecked(true);
+   });
+   layout.addView(automatic);
+  }
   CheckBox sleep=profileOption(tuning,AirProfiles.SLEEP,AirProfiles.DEFAULT_SLEEP);
   CheckBox lounge=profileOption(tuning,AirProfiles.LOUNGE,AirProfiles.DEFAULT_LOUNGE);
   TextView info=new TextView(this);info.setTextColor(Color.LTGRAY);
@@ -668,7 +684,7 @@ public final class RootAreasActivity extends Activity {
   ScrollView scroll=new ScrollView(this);scroll.addView(layout);
   new android.app.AlertDialog.Builder(this).setTitle(DirectText.get(this,"source_options")).setView(scroll)
       .setPositiveButton(android.R.string.ok,null)
-      .setOnDismissListener(d->{if(!JointSpace.useAir(this)&&UiStatus.paired(this)&&!isFinishing()&&!isDestroyed())probeZones();}).show();
+      .setOnDismissListener(d->{if(!JointSpace.useAir(this)&&JointSpace.ready(this)&&!isFinishing()&&!isDestroyed())probeZones();}).show();
  }
  private void styleActionButtons(LinearLayout parent,Button... buttons){
   int width=standardWidth();
@@ -744,6 +760,7 @@ public final class RootAreasActivity extends Activity {
   String summary=nativeSyncOn?nativeSummary:sourceLabel+"\n"+DirectText.get(this,"direct_status")+": "+syncLabel;
   String areaName=RootSyncService.activeAreaName();
   if(running&&!areaName.isEmpty())summary+="\n"+DirectText.get(this,"subset_area")+" "+areaName;
+  if(TvApiClient.legacyTv())summary+="\n"+DirectText.get(this,"legacy_unverified");
   if(footer!=null)refreshUpdateHint();
   updateLaunchNotice();
   setupStatus.setText(UiColors.marks(summary));
@@ -832,7 +849,7 @@ public final class RootAreasActivity extends Activity {
   airAvailable=AirCapability.available(this);
   Diagnostics.event("air","air.capability","available="+airAvailable);
   if(!resumingUpdate&&!airAvailable){
-   if(!UiStatus.paired(this))zoneState="zones_pending";
+   if(!JointSpace.ready(this))zoneState="zones_pending";
    else if(!directBusy()&&!"zones_ready".equals(zoneState))probeZones();
    else if(RootSyncService.sessionActive())zoneState="zones_ready";
   }
@@ -882,7 +899,7 @@ public final class RootAreasActivity extends Activity {
   SharedPreferences prefs=DirectBridgeProfiles.current(this);
   String host=prefs.getString("host",""),key=prefs.getString("token",""),previewBridge=prefs.getString("mac","");
   worker.execute(()->{
-   if(UiStatus.paired(this))JointSpace.refreshSides(this);
+   if(JointSpace.ready(this))JointSpace.refreshSides(this);
    try{
     HueEntertainmentApi api=new HueEntertainmentApi(this,host,key);
     java.util.Set<Integer> members=api.areaLightIds(area);
@@ -1106,10 +1123,31 @@ public final class RootAreasActivity extends Activity {
   refreshIndicators(RootSyncService.state());
  }
  private void startSession(){
+  if(TvApiClient.legacyTv()&&!LegacySyncGuard.allowed(this)){
+   confirmLegacyAuto(this::startSessionConfirmed);
+   return;
+  }
+  startSessionConfirmed();
+ }
+ private void confirmLegacyAuto(Runnable accepted){
+  new android.app.AlertDialog.Builder(this).setMessage(DirectText.get(this,"legacy_confirmation"))
+      .setNegativeButton(Strings.get(this,"cancel"),null)
+      .setPositiveButton(android.R.string.ok,(d,w)->{if(setLegacyAuto(true))accepted.run();}).show();
+ }
+ private boolean setLegacyAuto(boolean enabled){
+  if(!getSharedPreferences(RootSyncService.RESUME_PREFS,0).edit().putBoolean("requested",false).commit()
+      ||!LegacySyncGuard.setAllowed(this,enabled)){
+   Diagnostics.event("direct","direct.legacy.preference_failed","enabled="+enabled);
+   status.setText(DirectText.get(this,"sync_failed"));
+   return false;
+  }
+  return true;
+ }
+ private void startSessionConfirmed(){
   if(!airAvailable&&!"zones_ready".equals(zoneState)){probeZones();return;}
   if(nativeSyncOn)return;
   if(RootSyncService.sessionActive()){status.setText(DirectText.get(this,"busy"));return;}
-  if(!UiStatus.paired(this)&&!PhilipsStatus.ready(this)){
+  if(!JointSpace.ready(this)&&!PhilipsStatus.ready(this)){
    new android.app.AlertDialog.Builder(this).setMessage(DirectText.get(this,"tv_pair_required"))
        .setNegativeButton(Strings.get(this,"cancel"),null)
        .setPositiveButton(SetupStrings.get(this,"tv_qr_pair"),(d,w)->openPairing()).show();
@@ -1144,7 +1182,14 @@ public final class RootAreasActivity extends Activity {
     if(reply!=null)reply.send(airActivation!=null?1:0,null);
    }
   });
-  startForegroundService(startRequest);
+  try{
+   if(android.os.Build.VERSION.SDK_INT>=26)startForegroundService(startRequest);
+   else startService(startRequest);
+  }catch(RuntimeException e){
+   Diagnostics.error("direct","direct.start.service_error",e);
+   status.setText(DirectText.get(this,"sync_failed"));
+   return;
+  }
   start.setEnabled(false);airSettings.setEnabled(false);stop.setEnabled(true);stop.requestFocus();
   openLights.setEnabled(false);
   bridgePicker.setEnabled(false);

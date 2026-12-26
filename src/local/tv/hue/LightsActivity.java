@@ -33,7 +33,9 @@ public class LightsActivity extends Activity {
  private final ArrayList<Button> controls=new ArrayList<>();
  private Map<Integer,ContentValues> initial;
  private SharedPreferences prefs;
- private final ThreadLocal<String> diagnosticId=ThreadLocal.withInitial(Diagnostics::id);
+ private final ThreadLocal<String> diagnosticId=new ThreadLocal<String>() {
+  @Override protected String initialValue(){return Diagnostics.id();}
+ };
  private String discoveryId="discovery";
  private LinearLayout panel;
  private EditText hostInput;
@@ -408,7 +410,7 @@ public class LightsActivity extends Activity {
       normalize(info.optString("bridgeid")),info.optString("modelid")))
    return stopCertificateReview(id,"bridge_identity_mismatch","changed_identity_refused");
 
-  CompletableFuture<Boolean> approval=new CompletableFuture<>();
+  CallbackResult<Boolean> approval=new CallbackResult<>();
   runOnUiThread(()->{
    if(isFinishing()||isDestroyed()){approval.complete(false);return;}
    AlertDialog dialog=new AlertDialog.Builder(this).setTitle(TlsStrings.get(this,"changed_title"))
@@ -478,7 +480,7 @@ public class LightsActivity extends Activity {
    if(pair&&!key.isEmpty()&&!streamKey.isEmpty())try{Object existing=request(candidate,"/api/"+URLEncoder.encode(key,"UTF-8")+"/lights",null);if(!(existing instanceof JSONObject))throw new IOException("Unexpected lights response");mustPair=false;Diagnostics.event(diagnosticId.get(),"bridge.authorization.reused","");}catch(HueError e){if(e.type!=1)throw e;Diagnostics.event(diagnosticId.get(),"bridge.authorization.expired","type=1");mustPair=true;}
    if(mustPair){
     bridgeTransport.open(candidate,"/api").disconnect();
-    CompletableFuture<Boolean> acknowledged=new CompletableFuture<>();ui(()->{String l=getResources().getConfiguration().locale.getLanguage();String prompt="cs".equals(l)?"Stiskněte tlačítko na Hue Bridge a poté potvrďte OK. Párování bude čekat nejvýše 120 sekund.":"de".equals(l)?"Drücken Sie die Taste an der Hue-Bridge und bestätigen Sie mit OK. Die Kopplung wartet höchstens 120 Sekunden.":"fr".equals(l)?"Appuyez sur le bouton du pont Hue, puis confirmez avec OK. L’association attendra jusqu’à 120 secondes.":"es".equals(l)?"Pulse el botón del puente Hue y confirme con OK. La vinculación esperará hasta 120 segundos.":"pl".equals(l)?"Naciśnij przycisk mostka Hue, a następnie potwierdź OK. Parowanie potrwa maksymalnie 120 sekund.":"Press the button on your Hue Bridge, then select OK. Pairing will wait up to 120 seconds.";new AlertDialog.Builder(this).setTitle(SetupStrings.get(this,"pair")).setMessage(prompt).setPositiveButton("OK",(d,w)->acknowledged.complete(true)).setNegativeButton(Strings.get(this,"cancel"),(d,w)->acknowledged.complete(false)).setOnCancelListener(d->acknowledged.complete(false)).show();});
+    CallbackResult<Boolean> acknowledged=new CallbackResult<>();ui(()->{String l=getResources().getConfiguration().locale.getLanguage();String prompt="cs".equals(l)?"Stiskněte tlačítko na Hue Bridge a poté potvrďte OK. Párování bude čekat nejvýše 120 sekund.":"de".equals(l)?"Drücken Sie die Taste an der Hue-Bridge und bestätigen Sie mit OK. Die Kopplung wartet höchstens 120 Sekunden.":"fr".equals(l)?"Appuyez sur le bouton du pont Hue, puis confirmez avec OK. L’association attendra jusqu’à 120 secondes.":"es".equals(l)?"Pulse el botón del puente Hue y confirme con OK. La vinculación esperará hasta 120 segundos.":"pl".equals(l)?"Naciśnij przycisk mostka Hue, a następnie potwierdź OK. Parowanie potrwa maksymalnie 120 sekund.":"Press the button on your Hue Bridge, then select OK. Pairing will wait up to 120 seconds.";new AlertDialog.Builder(this).setTitle(SetupStrings.get(this,"pair")).setMessage(prompt).setPositiveButton("OK",(d,w)->acknowledged.complete(true)).setNegativeButton(Strings.get(this,"cancel"),(d,w)->acknowledged.complete(false)).setOnCancelListener(d->acknowledged.complete(false)).show();});
     if(!acknowledged.get(120,TimeUnit.SECONDS))throw new IOException("Pairing cancelled");
     final long deadline=android.os.SystemClock.elapsedRealtime()+BRIDGE_WAIT_MS;
     ui(()->{status.setTextColor(Color.rgb(255,217,92));status.setTypeface(null,android.graphics.Typeface.BOLD);countdown("pair_wait",deadline,()->{});});

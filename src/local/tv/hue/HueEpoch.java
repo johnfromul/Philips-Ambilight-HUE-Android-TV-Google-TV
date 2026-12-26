@@ -5,7 +5,7 @@ final class HueEpoch {
  private static final boolean available;
  static {
   boolean loaded=false;
-  try { System.loadLibrary("hueepoch"); loaded=true; }
+  try { if(android.os.Build.VERSION.SDK_INT>=26){System.loadLibrary("hueepoch"); loaded=true;} }
   catch(LinkageError|SecurityException ignored){}
   available=loaded;
  }

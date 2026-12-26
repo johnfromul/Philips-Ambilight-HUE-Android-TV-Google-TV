@@ -52,8 +52,8 @@ final class MainMenuFooter extends LinearLayout {
   if(deviceDetails==null)return;
   String ip=deviceUnavailable;
   try{
-   android.net.ConnectivityManager connectivity=getContext().getSystemService(android.net.ConnectivityManager.class);
-   android.net.LinkProperties links=connectivity.getLinkProperties(connectivity.getActiveNetwork());
+   android.net.ConnectivityManager connectivity=(android.net.ConnectivityManager)getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+   android.net.LinkProperties links=android.os.Build.VERSION.SDK_INT>=23?connectivity.getLinkProperties(connectivity.getActiveNetwork()):null;
    if(links!=null){
     for(android.net.LinkAddress link:links.getLinkAddresses()){
      if(link.getAddress() instanceof java.net.Inet4Address){ip=link.getAddress().getHostAddress();break;}
@@ -73,5 +73,5 @@ final class MainMenuFooter extends LinearLayout {
   }
  }
  static boolean qm161(){return Firmware.VALUE.matches("(?i)QM161E([._-].*)?");}
- private static String readProperty(String key){Process process=null;try{process=new ProcessBuilder("/system/bin/getprop",key).start();if(!process.waitFor(1,java.util.concurrent.TimeUnit.SECONDS))return "";byte[] b=new byte[256];int n=process.getInputStream().read(b);return n<0?"":new String(b,0,n,"UTF-8").trim();}catch(Exception e){return "";}finally{if(process!=null)process.destroy();}}
+ private static String readProperty(String key){if(android.os.Build.VERSION.SDK_INT<26)return "";Process process=null;try{process=new ProcessBuilder("/system/bin/getprop",key).start();if(!process.waitFor(1,java.util.concurrent.TimeUnit.SECONDS))return "";byte[] b=new byte[256];int n=process.getInputStream().read(b);return n<0?"":new String(b,0,n,"UTF-8").trim();}catch(Exception e){return "";}finally{if(process!=null)process.destroy();}}
 }

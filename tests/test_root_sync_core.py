@@ -10,17 +10,20 @@ package local.tv.hue;
 import java.util.*;
 public class RootSyncHarness {
  static class Store implements RootSyncCore.Store {
-  Map<Integer,String> data; String sourceState; boolean failSave;
+  Map<Integer,String> data; String sourceState; boolean failSave,failMark,standby;
   public boolean pending(){return data!=null;}
   public void save(Map<Integer,String> s,String source) throws Exception {if(failSave)throw new Exception("disk");data=new LinkedHashMap<>(s);sourceState=source;}
   public Map<Integer,String> load(){return new LinkedHashMap<>(data);}
   public String loadSource(){return sourceState;}
-  public void clear(){data=null;}
+  public boolean standbyOff(){return standby;}
+  public void markStandbyOff()throws Exception{if(failMark)throw new Exception("disk");standby=true;}
+  public void clear(){data=null;standby=false;}
  }
  static class Lights implements RootSyncCore.Lights {
-  final List<String> calls=new ArrayList<>(); int badRestore=-1, badApply=-1; boolean badStop;
+  final List<String> calls=new ArrayList<>(); int badRestore=-1, badApply=-1, badOff=-1; boolean badStop;
   public String capture(int id){calls.add("capture"+id);return "original"+id;}
   public void restore(int id,String value) throws Exception {calls.add("restore"+id+":"+value);if(id==badRestore)throw new Exception("offline");}
+  public void turnOff(int id,String value) throws Exception {calls.add("off"+id+":"+value);if(id==badOff)throw new Exception("offline");}
   public void stop() throws Exception {calls.add("stop");if(badStop)throw new Exception("stream active");}
   public void applyFrame(List<RootSyncCore.Lamp> lamps,int[][] rgb) throws Exception {calls.add("applyFrame");if(badApply>=0)throw new Exception("broken link");}
  }
@@ -51,6 +54,20 @@ public class RootSyncHarness {
   try{c.stop();throw new AssertionError("stop failure accepted");}catch(Exception expected){}
   check(s.pending()&&p.stopped&&!l.calls.contains("restore1:original1"),"do not restore lights while stream may still run");
   l.badStop=false;c.recover();check(!s.pending()&&l.calls.contains("restore1:original1"),"retry after stream stops");
+  s=new Store();l=new Lights();p=new Source();c=new RootSyncCore(s,l,p);c.start(lamps());c.stopForStandby();
+  check(!s.pending()&&l.calls.indexOf("stop")<l.calls.indexOf("off1:original1")
+    &&l.calls.contains("off2:original2")&&!l.calls.contains("restore1:original1"),"standby stops stream then switches selected lights off");
+  s=new Store();l=new Lights();p=new Source();c=new RootSyncCore(s,l,p);c.start(lamps());l.badOff=1;
+  try{c.stopForStandby();throw new AssertionError("off failure accepted");}catch(Exception expected){}
+  check(s.pending()&&s.standby&&l.calls.contains("off2:original2"),"partial standby failure keeps off journal");
+  l.badOff=-1;c=new RootSyncCore(s,l,p);c.recover();
+  check(!s.pending()&&!l.calls.contains("restore1:original1"),"interrupted standby retries switch-off, not original state");
+  s=new Store();l=new Lights();p=new Source();c=new RootSyncCore(s,l,p);c.start(lamps());l.badStop=true;
+  try{c.stopForStandby();throw new AssertionError("standby stop failure accepted");}catch(Exception expected){}
+  check(s.pending()&&s.standby&&!l.calls.contains("off1:original1"),"no switch-off while stream may still run");
+  s=new Store();l=new Lights();p=new Source();c=new RootSyncCore(s,l,p);c.start(lamps());s.failMark=true;
+  try{c.stopForStandby();throw new AssertionError("standby journal failure accepted");}catch(Exception expected){}
+  check(!s.pending()&&l.calls.contains("stop")&&!l.calls.contains("off1:original1"),"journal failure stops stream without unrecorded switch-off");
   try{new RootSyncCore.Lamp(1,10,1,6);throw new AssertionError("invalid angle accepted");}catch(IllegalArgumentException expected){}
   System.out.println("ok");
  }

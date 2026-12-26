@@ -14,6 +14,8 @@ class HttpPacketTests(unittest.TestCase):
    "android/content/Context.java":'package android.content;public class Context {public static final int MODE_PRIVATE=0;public SharedPreferences getSharedPreferences(String n,int m){return new SharedPreferences();}}',
    "android/content/SharedPreferences.java":'package android.content;public class SharedPreferences {public String getString(String k,String d){if(k.equals("certificate"))return "a".repeat(64);return "dummy";}}',
    "android/os/SystemClock.java":'package android.os;public class SystemClock {public static long elapsedRealtime(){return System.nanoTime()/1000000;}}',
+   "android/os/Build.java":'package android.os;public class Build {public static String MODEL="test";public static class VERSION {public static int SDK_INT=36;}}',
+   "local/tv/hue/LegacyJointSpace.java":'package local.tv.hue;class LegacyJointSpace {String topology(){return "{}";}String frame(boolean processed){return "{}";}}',
    "org/json/JSONException.java":'package org.json;public class JSONException extends Exception {}',
    "org/json/JSONObject.java":'package org.json;public class JSONObject {public JSONObject(){}public JSONObject(String s)throws JSONException {}public JSONObject put(String k,Object v){return this;}public String optString(String k){return "On";}public JSONObject optJSONObject(String k){return null;}public JSONArray optJSONArray(String k){return null;}public long optLong(String k,long d){return d;}public boolean optBoolean(String k,boolean d){return d;}public String toString(){return "{}";}}',
    "org/json/JSONArray.java":'package org.json;public class JSONArray {public JSONArray put(Object o){return this;}public int length(){return 0;}public JSONObject optJSONObject(int i){return null;}}',

@@ -72,7 +72,7 @@ final class NativeDiscovery {
   final ExecutorService pool=Executors.newFixedThreadPool(3);
   final BlockingQueue<Integer> risks=new LinkedBlockingQueue<>();
   private boolean closed,started,resolving;
-  Scan(Context ctx){nsd=ctx.getSystemService(NsdManager.class);}
+  Scan(Context ctx){nsd=(NsdManager)ctx.getSystemService(Context.NSD_SERVICE);}
   void start(){
    try{nsd.discoverServices("_hue._tcp.",NsdManager.PROTOCOL_DNS_SD,this);started=true;}
    catch(RuntimeException e){Diagnostics.error("native","native.discovery.unavailable",e);}

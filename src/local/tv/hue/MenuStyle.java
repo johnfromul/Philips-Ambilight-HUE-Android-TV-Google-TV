@@ -27,7 +27,9 @@ final class MenuStyle {
  }
  static void addLampPosition(LinearLayout row,Button position){
   position.setMaxLines(1);
-  position.setAutoSizeTextTypeUniformWithConfiguration(11,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+  if(android.os.Build.VERSION.SDK_INT>=26)
+   position.setAutoSizeTextTypeUniformWithConfiguration(11,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+  else position.setTextSize(13);
   LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,100,2.8f);
   params.setMargins(8,0,8,0);
   row.addView(position,params);
@@ -44,6 +46,7 @@ final class MenuStyle {
  // Menu backgrounds replace Android's spinner arrow. Keep this one inside the
  // existing view so the remote still has a single focus target.
  static void showDropdown(View v){
+  if(android.os.Build.VERSION.SDK_INT<23)return;
   int id=v.getResources().getIdentifier("ic_dropdown","drawable",v.getContext().getPackageName());
   android.graphics.drawable.Drawable arrow=v.getContext().getDrawable(id);
   int end=Math.max(v.getPaddingEnd(),arrow.getIntrinsicWidth());

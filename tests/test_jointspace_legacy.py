@@ -16,9 +16,11 @@ import org.json.JSONObject;
 class MainMenuFooter {static boolean legacy; static boolean qm161(){return legacy;}}
 class AirCapability {static boolean available(Context c){return false;}}
 class QrPairingActivity {static boolean hasQr(Context c){return false;}}
+class UiStatus {static boolean paired(Context c){return false;}}
 class Diagnostics {static void error(String a,String b,Exception e){} static void event(String a,String b,String c){}}
 class DirectTvApiSource {static int[][][] zones(JSONObject o,int[] sizes){return null;}}
 class TvApiClient {
+ static boolean legacyTv(){return false;}
  TvApiClient(Context c){} String getPower(){return "Off";} String getAmbilightPower(){return "On";} void limitOperationTime(long t){} void openMeasuredStream(){} void closeMeasuredStream(){}
  JSONObject getAmbilightTopology(){return null;} JSONObject readFrame(boolean p){return null;}
 }

@@ -81,12 +81,18 @@ public final class RootSyncService extends Service {
  }
  static boolean sessionActive(){return "starting".equals(state)||"running".equals(state)||"waiting".equals(state);}
  static boolean resumeRequested(android.content.Context context){
-  return context.getSharedPreferences(RESUME_PREFS,0).getBoolean("requested",false);
+  return LegacySyncGuard.resume(TvApiClient.legacyTv(),LegacySyncGuard.allowed(context),
+      context.getSharedPreferences(RESUME_PREFS,0).getBoolean("requested",false));
  }
- private synchronized void rememberResume(boolean requested){
-  if(requested&&stopRequested.get())return;
-  if(!getSharedPreferences(RESUME_PREFS,0).edit().putBoolean("requested",requested).commit())
+ private synchronized boolean rememberResume(boolean requested){
+  if(TvApiClient.legacyTv()&&requested&&!LegacySyncGuard.allowed(this))return false;
+  if(requested&&stopRequested.get())return false;
+  boolean saved=getSharedPreferences(RESUME_PREFS,0).edit().putBoolean("requested",requested).commit();
+  if(!saved){
    Diagnostics.event("direct","direct.resume.preference_failed","requested="+requested);
+   state="error";failureKey="sync_failed";
+  }
+  return saved;
  }
  static boolean airEnabledInferred(){
   BridgeMonitor monitor=bridgeStatus;
@@ -115,11 +121,19 @@ public final class RootSyncService extends Service {
   if(STOP.equals(action)){
    stopRequested.set(true);
    synchronized(retrySignal){retrySignal.notifyAll();}
-   UpdateSync.clear(getSharedPreferences(RESUME_PREFS,0).edit()).putBoolean("requested",false).commit();
+   if(!UpdateSync.clear(getSharedPreferences(RESUME_PREFS,0).edit()).putBoolean("requested",false).commit()){
+    Diagnostics.event("direct","direct.resume.preference_failed","requested=false");
+    state="error";failureKey="sync_failed";
+   }
    if(worker==null)stopSelf();
    return START_NOT_STICKY;
   }
   boolean manual=START.equals(action);
+  if(TvApiClient.legacyTv()&&!LegacySyncGuard.allowed(this)){
+   Diagnostics.event("direct","direct.legacy.opt_in_required","");
+   stopSelf();
+   return START_NOT_STICKY;
+  }
   boolean update=RESUME_UPDATE.equals(action)&&worker==null
       &&UpdateSync.consume(this,intent.getIntExtra(UpdateSync.EXTRA,-1));
   boolean resume=update||((intent==null||RESUME.equals(action))&&resumeRequested(this));
@@ -129,10 +143,12 @@ public final class RootSyncService extends Service {
   NotificationManager notifications=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);
   String channel="root_sync";
   android.content.Context localized=AppLanguage.wrap(this);
-  notifications.createNotificationChannel(new NotificationChannel(channel,DirectText.get(localized,"notification_channel"),NotificationManager.IMPORTANCE_LOW));
+  if(android.os.Build.VERSION.SDK_INT>=26)
+   notifications.createNotificationChannel(new NotificationChannel(channel,DirectText.get(localized,"notification_channel"),NotificationManager.IMPORTANCE_LOW));
   Intent open=new Intent(this,RootAreasActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
   PendingIntent pending=PendingIntent.getActivity(this,0,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-  Notification notification=new Notification.Builder(this,channel).setSmallIcon(android.R.drawable.ic_media_play)
+  Notification.Builder builder=android.os.Build.VERSION.SDK_INT>=26?new Notification.Builder(this,channel):new Notification.Builder(this);
+  Notification notification=builder.setSmallIcon(android.R.drawable.ic_media_play)
    .setContentTitle("Ambilight + Hue").setContentText(DirectText.get(localized,"option")).setContentIntent(pending).setOngoing(true).build();
   startForeground(4201,notification);
   Diagnostics.init(this);
@@ -181,21 +197,29 @@ public final class RootSyncService extends Service {
   }
 
   @Override public void run(){
+   boolean reportedFailure=false;
    try{
     while(!stopRequested.get()&&!Thread.currentThread().isInterrupted()){
      try{
       EntertainmentLease.Owner owner=api.owner(area);
       if(owner==EntertainmentLease.Owner.OURS){
        lastOwned=confirmedAt=SystemClock.elapsedRealtime();
+       if(reportedFailure)Diagnostics.event("direct","direct.bridge.monitor_recovered","");
+       reportedFailure=false;
       }else{
        confirmedAt=-1;
        if(owner==EntertainmentLease.Owner.FREE||owner==EntertainmentLease.Owner.OTHER){
+        Diagnostics.event("direct","direct.bridge.owner_changed","owner="+owner.name());
         ended=owner==EntertainmentLease.Owner.FREE?BRIDGE_LOST:BRIDGE_BUSY;
         return;
        }
+       if(!reportedFailure)Diagnostics.event("direct","direct.bridge.owner_unknown","");
+       reportedFailure=true;
       }
      }catch(Exception error){
       confirmedAt=-1;
+      if(!reportedFailure)Diagnostics.error("direct","direct.bridge.monitor_error",error);
+      reportedFailure=true;
      }
      Thread.sleep(5000);
     }
@@ -288,7 +312,7 @@ public final class RootSyncService extends Service {
       if(keep)ambilight="On";
      }
      if("Off".equals(ambilight)){confirmedStop="ambilight_off";return;}
-     if(!"Off".equals(nativePower)||!"On".equals(ambilight))
+     if(!tv.unverified&&(!"Off".equals(nativePower)||!"On".equals(ambilight)))
       throw new java.io.IOException("TV status unavailable");
      lastVerified=android.os.SystemClock.elapsedRealtime();
      if(retry)Diagnostics.event(id,"direct.tv_status.recovered","outage_ms="+(lastVerified-unavailableSince));
@@ -302,7 +326,7 @@ public final class RootSyncService extends Service {
      String active=UiStatus.nativeActiveValue();
      if(!current())return;
      if("true".equals(active)){confirmedStop="native_sync_enabled";return;}
-     if(!UiStatus.paired(RootSyncService.this)){
+     if(!JointSpace.ready(RootSyncService.this)){
       confirmedStop="tv_pair_required";return;
      }
      verifiedAir="false".equals(active);
@@ -341,7 +365,7 @@ public final class RootSyncService extends Service {
  }
 
  private boolean interactive(){
-  return getSystemService(android.os.PowerManager.class).isInteractive();
+  return ((android.os.PowerManager)getSystemService(POWER_SERVICE)).isInteractive();
  }
  private void waitForRetry(long millis)throws InterruptedException{
   synchronized(retrySignal){
@@ -361,7 +385,7 @@ public final class RootSyncService extends Service {
     DirectStatus tv=DirectStatus.whileWaiting(this,"direct",true);
     String nativePower=tv.nativePower;
     if("On".equals(nativePower))return false;
-    if("Off".equals(nativePower)&&"On".equals(tv.ambilight))
+    if(tv.nativeClear()&&tv.ambilightActive())
      return !stopRequested.get()&&!"true".equals(UiStatus.nativeActiveValue());
    }catch(InterruptedException e){throw e;}
    catch(Exception unavailable){waitForRetry(5000);}
@@ -422,7 +446,7 @@ public final class RootSyncService extends Service {
     // A real, stable stream starts a new retry budget. Brief restarts still count.
     boolean stable=runningSince>=0&&SystemClock.elapsedRealtime()-runningSince>=STABLE_SESSION_MS;
     if(stable)attempts=0;
-    if("air_not_supported".equals(reason)||(!UiStatus.paired(this)&&!PhilipsStatus.candidate(this)))break;
+    if("air_not_supported".equals(reason)||(!JointSpace.ready(this)&&!PhilipsStatus.candidate(this)))break;
     if(runningSince>=0)reconnecting=false;
     if(JOINTSPACE_LOST.equals(reason)||"tv_status_unverified".equals(reason)){
      reconnecting=true;
@@ -436,7 +460,8 @@ public final class RootSyncService extends Service {
     // Rejoin once promptly when no Hue session has started. Keep the normal
     // retry budget and backoff for a running stream or repeated failures.
     boolean firstAirResume=resume&&attempts==0&&runningSince<0&&AIR_FRAME_LOST.equals(reason);
-    int limit=reconnecting?MAX_JOINTSPACE_ATTEMPTS:MAX_RESUME_ATTEMPTS;
+    int limit=reconnecting||TvApiClient.legacyTv()&&BRIDGE_LOST.equals(reason)
+        ?MAX_JOINTSPACE_ATTEMPTS:MAX_RESUME_ATTEMPTS;
     if(resume&&!stable&&++attempts>=limit){
      Diagnostics.event("direct","direct.resume.exhausted","reason="+reason+" attempts="+attempts);
      if(reconnecting&&!RootRecovery.pending(this)){failureKey="sync_failed";state="error";}
@@ -491,19 +516,19 @@ public final class RootSyncService extends Service {
    if(RootRecovery.pending(this))throw new IllegalStateException("Recovery required");
    DirectBridgeProfiles.migrate(this);SharedPreferences prefs=DirectBridgeProfiles.current(this);
    String host=prefs.getString("host",""),key=prefs.getString("token",""),client=prefs.getString("clientkey",""),bridge=prefs.getString("mac","");
-   stage="tv_pair";if(!UiStatus.paired(this)&&!PhilipsStatus.candidate(this))throw new IllegalStateException("TV API pairing is missing");
+   stage="tv_pair";if(!JointSpace.ready(this)&&!PhilipsStatus.candidate(this))throw new IllegalStateException("TV API pairing is missing");
    stage="native_sync";
    DirectStatus tv=DirectStatus.read(this,diagnosticId,reconnecting,reader);
    String nativePower=tv.nativePower;
    if("On".equals(nativePower)){failureKey="native_off";state="error";stopReason="native_sync_enabled";return stopReason;}
-   if(!"Off".equals(nativePower))throw new IllegalStateException("Native synchronization is unavailable");
+   if(!tv.nativeClear())throw new IllegalStateException("Native synchronization is unavailable");
    if(JointSpace.useAir(this)&&!profileEnabled(AirProfiles.SLEEP,AirProfiles.DEFAULT_SLEEP)&&"true".equals(UiStatus.ambisleep())){
     stopReason="ambisleep_disabled";return stopReason;
    }
    stage="tv_ambilight";
    String ambilightPower=tv.ambilight;
    if("Off".equals(ambilightPower)){failureKey="ambilight_on";state="error";stopReason="ambilight_off";return stopReason;}
-   if(!"On".equals(ambilightPower))throw new IllegalStateException("TV Ambilight is unavailable");
+   if(!tv.ambilightActive())throw new IllegalStateException("TV Ambilight is unavailable");
    if(stopRequested.get())return stopReason;
    RootSyncPreferences saved=new RootSyncPreferences(this,bridge);
    stage="lights_configuration";
@@ -532,7 +557,7 @@ public final class RootSyncService extends Service {
    if(!stopRequested.get()){
     stage="engine_start";
     engine.start();
-    rememberResume(true);
+    if(!rememberResume(true)&&!stopRequested.get())throw new java.io.IOException("Could not save automatic resume");
     Diagnostics.event(diagnosticId,"direct.session.started","lights="+lamps.size());
     runningSince=SystemClock.elapsedRealtime();
     activeSession=new SessionInfo(diagnosticId,bridge,area,areaName.isEmpty()?area:areaName,lamps);
@@ -604,6 +629,9 @@ public final class RootSyncService extends Service {
    stopReason=e instanceof AmbilightAirSource.Unavailable&&("frame_stream".equals(stage)||"engine_start".equals(stage)&&resumeRequested(this))
        ?AIR_FRAME_LOST:"error_at_"+stage;
    if(e instanceof HueEntertainmentSession.Disconnected&&"frame_stream".equals(stage))stopReason=BRIDGE_LOST;
+   boolean checkingBridge="bridge_identity".equals(stage)||"area_mapping".equals(stage);
+   if(checkingBridge&&(e instanceof java.net.SocketException||e instanceof java.net.SocketTimeoutException
+       ||e instanceof java.io.EOFException))stopReason=BRIDGE_LOST;
    boolean checkingTv="native_sync".equals(stage)||"tv_ambilight".equals(stage)||"zones".equals(stage);
    if(e instanceof DirectTvApiSource.Disconnected&&("frame_stream".equals(stage)||"engine_start".equals(stage)||reconnecting)
        ||checkingTv&&(e instanceof java.net.SocketException
@@ -619,7 +647,7 @@ public final class RootSyncService extends Service {
    else if("zones".equals(stage))failureKey="zones_failed";
    else if("air_setup".equals(stage))failureKey="finish_air_setup";
    else if("area_configuration".equals(stage))failureKey="area";
-   else if("tv_pair".equals(stage)||checkingTv&&!UiStatus.paired(this))failureKey="tv_pair_required";
+   else if("tv_pair".equals(stage)||checkingTv&&!JointSpace.ready(this))failureKey="tv_pair_required";
    else if("native_sync".equals(stage))failureKey="native_off";
    else if("tv_ambilight".equals(stage))failureKey="ambilight_on";
    else failureKey="sync_failed";
@@ -633,7 +661,9 @@ public final class RootSyncService extends Service {
    if(monitorThread!=null)monitorThread.interrupt();
    reader.close();
    if(engine!=null)try{
-    engine.stop(updateReply==null&&!"error".equals(state));
+    if(TvApiClient.legacyTv()&&"screen_not_interactive".equals(stopReason)&&updateReply==null&&!"error".equals(state))
+     engine.stopForStandby();
+    else engine.stop(updateReply==null&&!"error".equals(state));
     Diagnostics.event(diagnosticId,"direct.cleanup.completed","recovery_pending="+RootRecovery.pending(this));
    }catch(Exception e){
     Diagnostics.error(diagnosticId,"direct.cleanup.error",e);

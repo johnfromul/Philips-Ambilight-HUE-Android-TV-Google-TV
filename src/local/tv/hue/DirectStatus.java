@@ -6,9 +6,15 @@ import android.content.Context;
  * Air alone supplies colours, never the state of the native Hue switch. */
 final class DirectStatus {
  final String nativePower,ambilight;
+ final boolean unverified;
  private DirectStatus(String nativePower,String ambilight){
-  this.nativePower=nativePower;this.ambilight=ambilight;
+  this(nativePower,ambilight,false);
  }
+ private DirectStatus(String nativePower,String ambilight,boolean unverified){
+  this.nativePower=nativePower;this.ambilight=ambilight;this.unverified=unverified;
+ }
+ boolean nativeClear(){return unverified||"Off".equals(nativePower);}
+ boolean ambilightActive(){return unverified||"On".equals(ambilight);}
  static DirectStatus whileWaiting(Context c,String id,boolean retry)throws Exception{
   return read(c,id,retry,null,true);
  }
@@ -16,6 +22,15 @@ final class DirectStatus {
   return read(c,id,retry,session,false);
  }
  private static DirectStatus read(Context c,String id,boolean retry,PhilipsSession session,boolean awaitingAmbilight)throws Exception{
+  if(TvApiClient.legacyTv()){
+   if(!LegacySyncGuard.allowed(c))throw new java.io.IOException("Unverified legacy synchronization is not enabled");
+   TvApiClient tv=new TvApiClient(c,id);
+   tv.openMeasuredStream();
+   try{tv.readFrame(false).getJSONObject("layer1");}
+   finally{tv.closeMeasuredStream();}
+   Diagnostics.event(id,"direct.status.unverified","native_hue=unknown ambilight=unknown");
+   return new DirectStatus("unknown","unknown",true);
+  }
   if("true".equals(UiStatus.nativeActiveValue()))return new DirectStatus("On","unknown");
   if(Thread.currentThread().isInterrupted())throw new InterruptedException();
   PhilipsStatus root=PhilipsStatus.read(c,false,session);

@@ -61,6 +61,11 @@ final class Diagnostics {
  static void network(Context c,String id) {
   try {
    ConnectivityManager cm=(ConnectivityManager)c.getSystemService(Context.CONNECTIVITY_SERVICE);
+   if(android.os.Build.VERSION.SDK_INT<23){
+    android.net.NetworkInfo info=cm.getActiveNetworkInfo();
+    event(id,"network","active="+(info!=null&&info.isConnected()));
+    return;
+   }
    NetworkCapabilities n=cm.getNetworkCapabilities(cm.getActiveNetwork());
    event(id,"network",n==null?"active=false":"active=true ethernet="+n.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)+" wifi="+n.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)+" vpn="+n.hasTransport(NetworkCapabilities.TRANSPORT_VPN)+" validated="+n.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED));
   }catch(Exception e){error(id,"network.error",e);}

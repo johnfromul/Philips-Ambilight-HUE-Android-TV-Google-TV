@@ -62,6 +62,7 @@ final class RootRecovery {
     }
    }
    public void restore(int id,String snapshot)throws Exception{restorer.restore(id,snapshot);}
+   public void turnOff(int id,String snapshot)throws Exception{restorer.turnOff(id,snapshot);}
   };
   new RootSyncCore(store,lights,source).recover();
  }

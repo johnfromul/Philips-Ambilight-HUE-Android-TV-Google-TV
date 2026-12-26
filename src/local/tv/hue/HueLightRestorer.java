@@ -77,6 +77,25 @@ final class HueLightRestorer {
  private static HueV2RestorePlan.Snapshot decode(JSONObject saved)throws Exception{
   return new HueV2RestorePlan.Snapshot(true,saved.getBoolean("on"),saved.getDouble("brightness"),saved.getString("mode"),saved.getDouble("x"),saved.getDouble("y"),saved.getInt("mirek"),"no_effect","none",false);
  }
+ void turnOff(int id,String raw)throws Exception{
+  JSONObject saved=new JSONObject(raw);
+  if(saved.getInt("version")!=1||saved.getInt("id")!=id)throw new IOException("Snapshot does not match light");
+  String uuid=uuid(saved.getString("uuid"));
+  JSONObject before=api.light(uuid);
+  if(!("/lights/"+id).equals(before.optString("id_v1")))throw new IOException("Light identity changed");
+  if("streaming".equals(before.optString("mode")))throw new IOException("Light still streaming");
+  api.update(uuid,new JSONObject().put("on",new JSONObject().put("on",false)));
+  long until=System.nanoTime()+6000000000L;
+  while(true){
+   JSONObject light=api.light(uuid),legacy=api.legacy(id).getJSONObject("state");
+   if(legacy.optBoolean("reachable",false)&&!legacy.getBoolean("on")&&!light.getJSONObject("on").getBoolean("on")){
+    Diagnostics.event("direct","direct.standby.light_off","light="+id);
+    return;
+   }
+   if(System.nanoTime()>=until)throw new IOException("Light switch-off not verified");
+   Thread.sleep(250);
+  }
+ }
  void restore(int id,String raw)throws Exception {
   JSONObject saved=new JSONObject(raw);
   if(saved.getInt("version")!=1||saved.getInt("id")!=id)throw new IOException("Snapshot does not match light");
@@ -94,7 +113,9 @@ final class HueLightRestorer {
   }
  }
  private static boolean matches(JSONObject v,JSONObject legacy,HueV2RestorePlan.Snapshot s)throws Exception {
-  if(!legacy.optBoolean("reachable",false)||legacy.getBoolean("on")!=s.on||v.getJSONObject("on").getBoolean("on")!=s.on||!s.mode.equals(legacy.optString("colormode"))||!"none".equals(legacy.optString("effect")))return false;
+  if(!legacy.optBoolean("reachable",false)||legacy.getBoolean("on")!=s.on||v.getJSONObject("on").getBoolean("on")!=s.on)return false;
+  if(!s.on&&s.brightness==0)return true;
+  if(!s.mode.equals(legacy.optString("colormode"))||!"none".equals(legacy.optString("effect")))return false;
   if(Math.abs(v.getJSONObject("dimming").getDouble("brightness")-s.brightness)>.15)return false;
   if("xy".equals(s.mode)){
    JSONObject color=v.getJSONObject("color").getJSONObject("xy");

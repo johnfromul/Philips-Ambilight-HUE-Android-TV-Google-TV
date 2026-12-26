@@ -18,8 +18,12 @@ public class V2RestoreHarness {
   check(off.get(1).containsKey("color") && !off.get(1).containsKey("on"));
   List<Map<String,Object>> on=HueV2RestorePlan.commands(s(true,"ct",50,true,"no_effect",false));
   check(on.size()==1 && on.get(0).containsKey("color_temperature") && Boolean.TRUE.equals(((Map)on.get(0).get("on")).get("on")));
+  List<Map<String,Object>> unknownOff=HueV2RestorePlan.commands(s(false,"xy",0,true,"no_effect",false));
+  check(unknownOff.size()==1 && Boolean.FALSE.equals(((Map)unknownOff.get(0).get("on")).get("on")));
+  List<Map<String,Object>> hsOff=HueV2RestorePlan.commands(s(false,"hs",0,true,"no_effect",false));
+  check(hsOff.size()==1 && Boolean.FALSE.equals(((Map)hsOff.get(0).get("on")).get("on")));
   for(int i=0;i<4;i++)try {
-   if(i==0)s(false,"xy",0,true,"no_effect",false);
+   if(i==0)s(true,"xy",0,true,"no_effect",false);
    if(i==1)s(false,"xy",35,false,"no_effect",false);
    if(i==2)s(false,"xy",35,true,"candle",false);
    if(i==3)s(false,"xy",35,true,"no_effect",true);

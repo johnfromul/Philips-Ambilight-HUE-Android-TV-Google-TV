@@ -28,7 +28,9 @@ class LoggerTests(unittest.TestCase):
   stubs={
    "local/tv/hue/DownloadsDiagnostics.java":'package local.tv.hue; final class DownloadsDiagnostics { DownloadsDiagnostics(android.content.Context c){} void changed(){} }',
    "android/content/Context.java":'package android.content; public class Context {public static final String CONNECTIVITY_SERVICE="connectivity";public java.io.File getFilesDir(){return new java.io.File(System.getProperty("test.dir"));}public Object getSystemService(String s){return null;}}',
-   "android/net/ConnectivityManager.java":'package android.net; public class ConnectivityManager {public Object getActiveNetwork(){return null;}public NetworkCapabilities getNetworkCapabilities(Object n){return null;}}',
+   "android/net/ConnectivityManager.java":'package android.net; public class ConnectivityManager {public Object getActiveNetwork(){return null;}public NetworkCapabilities getNetworkCapabilities(Object n){return null;}public NetworkInfo getActiveNetworkInfo(){return null;}}',
+   "android/net/NetworkInfo.java":'package android.net; public class NetworkInfo {public boolean isConnected(){return false;}}',
+   "android/os/Build.java":'package android.os; public class Build {public static class VERSION {public static int SDK_INT=36;}}',
    "android/net/NetworkCapabilities.java":'package android.net; public class NetworkCapabilities {public static final int TRANSPORT_ETHERNET=3,TRANSPORT_WIFI=1,TRANSPORT_VPN=4,NET_CAPABILITY_VALIDATED=16;public boolean hasTransport(int v){return false;}public boolean hasCapability(int v){return false;}}',
    "android/os/SystemClock.java":'package android.os; public class SystemClock {public static long elapsedRealtime(){return System.nanoTime()/1000000;}}',
    "android/system/ErrnoException.java":'package android.system; public class ErrnoException extends Exception {public int errno=113;}',

@@ -34,6 +34,7 @@ class Retry { static class Power {
  static class RootRecovery {RootRecovery(Object o){} void run(){} static boolean pending(Object o){return false;}}
  static class TvApiClient {
   Retry r; TvApiClient(Retry r){this.r=r;}
+  static boolean legacyTv(){return false;}
   void limitOperationTime(int ms){}
   String getPower(){return "native".equals(r.result)?"On":"Off";}
   String getAmbilightPower(boolean retry)throws InterruptedException{return r.ms>=9000?"On":"Off";}
@@ -42,12 +43,17 @@ class Retry { static class Power {
  static class PhilipsStatus {static boolean candidate(Object o){return false;}}
  static class DirectStatus {
   String nativePower,ambilight;
+  boolean nativeClear(){return "Off".equals(nativePower);}
+  boolean ambilightActive(){return "On".equals(ambilight);}
   static DirectStatus whileWaiting(Retry r,String id,boolean retry)throws Exception{
     DirectStatus d=new DirectStatus(); TvApiClient t=new TvApiClient(r);
     d.nativePower=t.getPower();d.ambilight=t.getAmbilightPower(retry);return d;
   }
  }
- static class JointSpace {static boolean useAir(Object o){return ((Retry)o).air;}}
+ static class JointSpace {
+  static boolean useAir(Object o){return ((Retry)o).air;}
+  static boolean ready(Object o){return true;}
+ }
  static class SystemClock {static long now=100; static long elapsedRealtime(){return now;}}
  boolean interactive(){return true;}
  boolean loungeResume(){return false;}
@@ -94,6 +100,19 @@ class Retry { static class Power {
      if(calls==2&&ms!=1000)throw new AssertionError("slow first Air rejoin");
      if(calls==3){if(ms!=6000)throw new AssertionError("backoff missing");stopRequested.set(true);}
      return AIR_FRAME_LOST;
+   }
+   if("bridgeWake".equals(result)){
+     if(calls==1)return JOINTSPACE_LOST;
+     if(calls==2){
+       if(!reconnecting)throw new AssertionError("JointSpace retry expected");
+       String stage="bridge_identity";
+       Exception e=new java.net.ConnectException("network unavailable");
+       String stopReason;
+ """ + part(service,'stopReason=e instanceof AmbilightAirSource.Unavailable','android.util.Log.w("RootSync","Failed at ') + """
+       return stopReason;
+     }
+     if(reconnecting)throw new AssertionError("Bridge failure must use bridge retry");
+     stopRequested.set(true);return "done";
    }
    if("stable".equals(result)||"flapping".equals(result)){
      if(reconnecting)throw new AssertionError("Air budget");
@@ -160,6 +179,7 @@ class Retry { static class Power {
    check("bridge",0,1);
    check("lostArea",0,2);
    check("lostDtls",0,2);
+   check("bridgeWake",0,3);
    check("otherOwner",0,1);
    check("stable",0,10);
    check("flapping",0,7);

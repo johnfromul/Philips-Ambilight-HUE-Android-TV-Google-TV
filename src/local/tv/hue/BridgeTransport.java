@@ -95,7 +95,7 @@ final class BridgeTransport {
  void confirm(String host)throws Exception{
   if(!trust.getString(host,"").isEmpty())return;String fp=observed.get(host);if(fp==null||fp.isEmpty())throw new java.io.IOException("Read Bridge identity before authentication");
   if(activity==null)throw new java.io.IOException("Bridge certificate approval requires setup");
-  CompletableFuture<Boolean> answer=new CompletableFuture<>();new Handler(Looper.getMainLooper()).post(()->{if(activity.isFinishing()||activity.isDestroyed()){answer.complete(false);return;}new AlertDialog.Builder(activity).setTitle(TlsStrings.get(activity,"title")).setMessage(TlsStrings.get(activity,"help")+"\n\n"+host+"\nSHA-256:\n"+fp).setPositiveButton(TlsStrings.get(activity,"trust"),(d,w)->answer.complete(true)).setNegativeButton(Strings.get(activity,"cancel"),(d,w)->answer.complete(false)).setOnCancelListener(d->answer.complete(false)).show();});
+  CallbackResult<Boolean> answer=new CallbackResult<>();new Handler(Looper.getMainLooper()).post(()->{if(activity.isFinishing()||activity.isDestroyed()){answer.complete(false);return;}new AlertDialog.Builder(activity).setTitle(TlsStrings.get(activity,"title")).setMessage(TlsStrings.get(activity,"help")+"\n\n"+host+"\nSHA-256:\n"+fp).setPositiveButton(TlsStrings.get(activity,"trust"),(d,w)->answer.complete(true)).setNegativeButton(Strings.get(activity,"cancel"),(d,w)->answer.complete(false)).setOnCancelListener(d->answer.complete(false)).show();});
   if(!answer.get(120,TimeUnit.SECONDS))throw new java.io.IOException("Bridge trust declined");if(!trust.edit().putString(host,fp).commit())throw new java.io.IOException("Cannot save certificate trust");
  }
 }

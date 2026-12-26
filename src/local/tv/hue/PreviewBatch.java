@@ -3,9 +3,10 @@ package local.tv.hue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 /** A preview phase must drain before the next phase or recovery can start. */
 final class PreviewBatch implements AutoCloseable {
@@ -16,25 +17,38 @@ final class PreviewBatch implements AutoCloseable {
  private final ExecutorService pool=Executors.newFixedThreadPool(4);
 
  void together(Task... tasks)throws Exception{
-  List<CompletableFuture<Exception>> pending=new ArrayList<>(tasks.length);
+  List<Future<Exception>> pending=new ArrayList<>(tasks.length);
   try{
    for(Task task:tasks){
-    pending.add(CompletableFuture.supplyAsync(()->{
+    pending.add(pool.submit(()->{
      try{task.run();return null;}
      catch(Exception error){return error;}
-    },pool));
+    }));
    }
   }finally{
    // Even if scheduling a task fails, never race a late write against restoration.
-   CompletableFuture.allOf(pending.toArray(new CompletableFuture<?>[0])).join();
+   awaitAll(pending);
   }
   Exception failure=null;
-  for(CompletableFuture<Exception> result:pending){
-   Exception error=result.join();
+  for(Future<Exception> result:pending){
+   Exception error=result.get();
    if(error==null)continue;
    if(failure==null)failure=error;
    else if(failure!=error)failure.addSuppressed(error);
   }
+  if(failure!=null)throw failure;
+ }
+
+ private static void awaitAll(List<Future<Exception>> pending)throws ExecutionException{
+  boolean interrupted=false;
+  ExecutionException failure=null;
+  try{
+   for(Future<Exception> result:pending){
+    for(;;)try{result.get();break;}
+    catch(InterruptedException e){interrupted=true;}
+    catch(ExecutionException e){if(failure==null)failure=e;else failure.addSuppressed(e);break;}
+   }
+  }finally{if(interrupted)Thread.currentThread().interrupt();}
   if(failure!=null)throw failure;
  }
 

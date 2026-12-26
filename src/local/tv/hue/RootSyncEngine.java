@@ -24,5 +24,6 @@ final class RootSyncEngine {
  void start()throws Exception{RootSessionGate.claim(this);try{core.start(lamps);}catch(Exception e){RootSessionGate.release(this);throw e;}}
  void tick()throws Exception{try{core.tick();}catch(Exception e){RootSessionGate.release(this);throw e;}}
  void stop(boolean normal)throws Exception{try{if(normal)core.stopNormally();else core.stop();}finally{RootSessionGate.release(this);}}
+ void stopForStandby()throws Exception{try{core.stopForStandby();}finally{RootSessionGate.release(this);}}
  void recover()throws Exception{RootSessionGate.claim(this);try{core.recover();}finally{RootSessionGate.release(this);}}
 }

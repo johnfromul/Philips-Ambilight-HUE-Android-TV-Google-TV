@@ -28,9 +28,15 @@ final class DirectTvApiSource implements RootSyncCore.Source {
  DirectTvApiSource(Context c){if(c==null)throw new IllegalArgumentException("Missing context");context=c.getApplicationContext();}
  public String capture()throws Exception{
   try{
-   TvApiClient check=new TvApiClient(context);
-   if(!"On".equals(check.getAmbilightPower()))throw new IOException("TV Ambilight is off or unavailable");
-   if(!"Off".equals(check.getPower()))throw new IOException("Stop native Hue synchronization first");
+   if(TvApiClient.legacyTv()){
+    DirectStatus check=DirectStatus.read(context,diagnosticId,false,null);
+    if(!check.ambilightActive()||!check.nativeClear())
+     throw new IOException("Legacy synchronization is not enabled");
+   }else{
+    TvApiClient check=new TvApiClient(context);
+    if(!"On".equals(check.getAmbilightPower()))throw new IOException("TV Ambilight is off or unavailable");
+    if(!"Off".equals(check.getPower()))throw new IOException("Stop native Hue synchronization first");
+   }
    return MARKER;
   }catch(java.net.SocketException|java.net.SocketTimeoutException|java.io.EOFException e){
    throw new Disconnected(e);

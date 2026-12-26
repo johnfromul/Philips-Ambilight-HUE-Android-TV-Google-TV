@@ -13,11 +13,14 @@ final class RootSyncCore {
   void save(Map<Integer,String> snapshot,String sourceSnapshot) throws Exception;
   Map<Integer,String> load() throws Exception;
   String loadSource() throws Exception;
+  boolean standbyOff() throws Exception;
+  void markStandbyOff() throws Exception;
   void clear() throws Exception;
  }
  interface Lights {
   String capture(int id) throws Exception;
   void restore(int id, String snapshot) throws Exception;
+  void turnOff(int id, String snapshot) throws Exception;
   default void validate(List<Lamp> lamps) throws Exception {}
   default void start(List<Lamp> lamps) throws Exception {}
   /** Stop any active stream before issuing light restoration commands. */
@@ -80,16 +83,29 @@ final class RootSyncCore {
   source.restore(store.loadSource());
   store.clear();
  }
+ synchronized void stopForStandby() throws Exception {
+  if(!running)return;
+  try{store.markStandbyOff();}
+  catch(Exception failure){
+   try{stopNormally();}catch(Exception stop){failure.addSuppressed(stop);}
+   throw failure;
+  }
+  recover();
+ }
  synchronized void recover() throws Exception {
   running=false;active=Collections.emptyList();
   if(!store.pending())return;
   String sourceSnapshot=store.loadSource();
   Map<Integer,String> snapshots=store.load();
+  boolean standbyOff=store.standbyOff();
   Exception error=null;
   boolean streamStopped=false;
   try{lights.stop();streamStopped=true;}catch(Exception e){error=e;}
   try{source.restore(sourceSnapshot);}catch(Exception e){if(error==null)error=e;else error.addSuppressed(e);}
-  if(streamStopped)for(Map.Entry<Integer,String> entry:snapshots.entrySet())try{lights.restore(entry.getKey(),entry.getValue());}catch(Exception e){if(error==null)error=e;else error.addSuppressed(e);}
+  if(streamStopped)for(Map.Entry<Integer,String> entry:snapshots.entrySet())try{
+   if(standbyOff)lights.turnOff(entry.getKey(),entry.getValue());
+   else lights.restore(entry.getKey(),entry.getValue());
+  }catch(Exception e){if(error==null)error=e;else error.addSuppressed(e);}
   if(error!=null)throw error; // Leave recovery record intact for retry.
   store.clear();
  }

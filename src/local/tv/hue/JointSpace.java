@@ -9,6 +9,7 @@ import org.json.JSONObject;
 final class JointSpace {
  private JointSpace(){}
  static volatile boolean processedBlack;
+ static boolean ready(Context c){return TvApiClient.legacyTv()||UiStatus.paired(c);}
  static boolean useAir(Context c){
   return AirCapability.available(c)&&c.getSharedPreferences("direct_tuning",0).getBoolean("use_air",true);
  }

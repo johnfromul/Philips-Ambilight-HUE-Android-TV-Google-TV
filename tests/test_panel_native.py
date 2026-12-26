@@ -33,10 +33,16 @@ class Diagnostics {
  static void event(String id,String stage,String detail){}
  static void error(String id,String stage,Throwable e){}
 }
+class LegacySyncGuard {static boolean allowed(Context c){return false;}}
+class Frame {Object getJSONObject(String key){return new Object();}}
 class TvApiClient {
  static String style="Off"; static int calls;
+ static boolean legacyTv(){return false;}
  TvApiClient(Context c,String id){}
  void limitOperationTime(int limit){}
+ void openMeasuredStream(){}
+ Frame readFrame(boolean processed){return new Frame();}
+ void closeMeasuredStream(){}
  String getPower(){return "Off";}
  String getAmbilightPower(boolean retry)throws Exception{
   calls++;

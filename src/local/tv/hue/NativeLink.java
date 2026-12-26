@@ -11,7 +11,7 @@ import java.util.concurrent.*;
 /** Native Binder bridge. Call from a worker; bind callbacks use the main looper. */
 final class NativeLink implements AutoCloseable {
  static final Uri BASE=Uri.parse("content://org.droidtv.ambihue.provider");
- final Context context; final CompletableFuture<IBinder> ready=new CompletableFuture<>(); boolean bound;
+ final Context context; final CallbackResult<IBinder> ready=new CallbackResult<>(); boolean bound;
  final ServiceConnection connection=new ServiceConnection(){public void onServiceConnected(ComponentName n,IBinder b){ready.complete(b);}public void onServiceDisconnected(ComponentName n){}};
  NativeLink(Context c)throws Exception{
   if(JointSpace.privateOnly(c))throw new IOException("Unsupported Philips native settings schema");

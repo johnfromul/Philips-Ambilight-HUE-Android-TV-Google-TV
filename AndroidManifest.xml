@@ -15,7 +15,7 @@
   <package android:name="dev.johnfromul.ambilight.notifications.overlay"/>
   <package android:name="org.droidtv.leanbackcustomizer"/>
  </queries>
- <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
+ <uses-sdk android:minSdkVersion="22" android:targetSdkVersion="34"/>
  <uses-feature android:name="android.software.leanback" android:required="true"/>
  <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
  <application android:label="Ambilight + Hue" android:icon="@drawable/tv_launcher_icon" android:banner="@drawable/tv_home_banner" android:allowBackup="false" android:usesCleartextTraffic="true" android:theme="@android:style/Theme.Material.NoActionBar">

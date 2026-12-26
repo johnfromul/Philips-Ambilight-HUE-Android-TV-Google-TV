@@ -16,6 +16,7 @@ final class TvApiClient {
  static final String PREFS="tv_native_api";
  private final String user,password,pin,host;
  private final SSLSocketFactory tls;
+ private final LegacyJointSpace legacy;
  private final String operation;
  private String stage="config";
  private long started;
@@ -38,6 +39,8 @@ final class TvApiClient {
   this.user=user;this.password=password;this.pin=pin;
   // The launcher controls the TV on which it runs; never depend on its LAN/VPN IP.
   host="127.0.0.1";
+  legacy=legacyTv()?new LegacyJointSpace():null;
+  if(legacy!=null){tls=null;return;}
   if(user.isEmpty()||password.isEmpty()||!pin.matches("[a-f0-9]{64}"))throw new IOException("Přístup k TV API není nastavený. Obnovte párování TV API podle návodu k APK.");
   SSLContext ssl=SSLContext.getInstance("TLS");
   ssl.init(null,new TrustManager[]{new X509TrustManager(){
@@ -49,9 +52,11 @@ final class TvApiClient {
    }
   }},new SecureRandom());tls=ssl.getSocketFactory();
  }
+ static boolean legacyTv(){return android.os.Build.VERSION.SDK_INT==22&&"QV151E".equals(android.os.Build.MODEL);}
  private SSLSocket session;
  private String challenge;
  private void connect() throws Exception {
+  if(legacy!=null)throw new IOException("TV API 6 is unavailable on this TV");
   trace("tcp.connect.begin");
   Socket raw=new Socket();
   try {raw.connect(new InetSocketAddress(host,1926),budget(7000));raw.setSoTimeout(budget(readTimeout));trace("tcp.connect.ok");
@@ -99,12 +104,14 @@ final class TvApiClient {
  String getPower() throws Exception {
   String power=safePower(new JSONObject(exchange("GET",null)).optString("power"));Diagnostics.event(operation,"power.observed","saved="+power);return power;
  }
- JSONObject getAmbilightTopology()throws Exception{return new JSONObject(exchange("GET",null,"/6/ambilight/topology"));}
+ JSONObject getAmbilightTopology()throws Exception{return new JSONObject(legacy!=null?legacy.topology():exchange("GET",null,"/6/ambilight/topology"));}
  void openMeasuredStream()throws Exception{
+  if(legacy!=null)return;
   close();challenge=null;readTimeout=3000;quiet=true;
   try{connect();}catch(Exception e){quiet=false;throw e;}
  }
  JSONObject readFrame(boolean processed)throws Exception{
+  if(legacy!=null)return new JSONObject(legacy.frame(processed));
   if(session==null)throw new IOException("TV color stream is not connected");
   String path=processed?"/6/ambilight/processed":"/6/ambilight/measured";
   try{return new JSONObject(request("GET",null,path));}

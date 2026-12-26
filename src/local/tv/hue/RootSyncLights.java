@@ -4,7 +4,7 @@ import java.util.List;
 
 /** Bridges the recovery coordinator to our own Hue light and stream implementations. */
 final class RootSyncLights implements RootSyncCore.Lights {
- interface Restorer {String capture(int id)throws Exception;void restore(int id,String snapshot)throws Exception;}
+ interface Restorer {String capture(int id)throws Exception;void restore(int id,String snapshot)throws Exception;void turnOff(int id,String snapshot)throws Exception;}
  interface Stream {void validate(List<RootSyncCore.Lamp> lamps,EntertainmentMapping.Entry[] mapping)throws Exception;void start()throws Exception;void stop()throws Exception;void send(EntertainmentMapping.Entry[] mapping,int[][] pixels)throws Exception;
   default boolean sendFrame(EntertainmentMapping.Entry[] mapping,int[][] pixels)throws Exception{send(mapping,pixels);return true;}
  }
@@ -12,7 +12,7 @@ final class RootSyncLights implements RootSyncCore.Lights {
  private long lastMeasure,lastDiagnostic,lastPreviewSequence;
  private LampCalibration calibration;
  RootSyncLights(HueLightRestorer lights,HueEntertainmentSession session,EntertainmentMapping.Entry[] map,LampCalibration calibration){
-  this(new Restorer(){public String capture(int id)throws Exception{return lights.capture(id);}public void restore(int id,String s)throws Exception{lights.restore(id,s);}},
+  this(new Restorer(){public String capture(int id)throws Exception{return lights.capture(id);}public void restore(int id,String s)throws Exception{lights.restore(id,s);}public void turnOff(int id,String s)throws Exception{lights.turnOff(id,s);}},
    new Stream(){public void validate(List<RootSyncCore.Lamp> lamps,EntertainmentMapping.Entry[] m)throws Exception{session.verifyMapping(lamps,m);}public void start()throws Exception{session.start();}public void stop()throws Exception{session.close();}public void send(EntertainmentMapping.Entry[] m,int[][] p)throws Exception{session.send(m,p);}public boolean sendFrame(EntertainmentMapping.Entry[] m,int[][] p)throws Exception{return session.send(m,p);}},map);
   this.calibration=calibration;
  }
@@ -23,6 +23,7 @@ final class RootSyncLights implements RootSyncCore.Lights {
  }
  public String capture(int id)throws Exception{return restorer.capture(id);}
  public void restore(int id,String snapshot)throws Exception{restorer.restore(id,snapshot);}
+ public void turnOff(int id,String snapshot)throws Exception{restorer.turnOff(id,snapshot);}
  public void validate(List<RootSyncCore.Lamp> lamps)throws Exception{
   for(EntertainmentMapping.Entry e:mapping)if(e.pixelIndex>lamps.size())throw new IllegalArgumentException("Mapping refers to unconfigured pixel");
   stream.validate(lamps,mapping);

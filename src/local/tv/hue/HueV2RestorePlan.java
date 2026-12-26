@@ -18,8 +18,11 @@ final class HueV2RestorePlan {
    if("dynamic_palette".equals(dynamics))throw new DynamicScene();
    if(!reachable || gradient || !"no_effect".equals(effect) || !"none".equals(dynamics))
     throw new IllegalArgumentException("Unsupported or unreachable light state");
-   if(!Double.isFinite(brightness) || brightness<=0 || brightness>100)throw new IllegalArgumentException("Unrestorable brightness");
-   if("xy".equals(mode)) {
+   if(!Double.isFinite(brightness) || brightness<0 || brightness>100 || on&&brightness==0)
+    throw new IllegalArgumentException("Unrestorable brightness");
+   if(!on&&brightness==0) {
+    if(mode==null||mode.isEmpty())throw new IllegalArgumentException("Unknown color mode");
+   } else if("xy".equals(mode)) {
     if(!Double.isFinite(x)||!Double.isFinite(y)||x<0||y<0||x>1||y>1||x+y>1.000001)throw new IllegalArgumentException("Invalid xy");
    } else if("ct".equals(mode)) {
     if(mirek<1||mirek>1000)throw new IllegalArgumentException("Invalid temperature");
@@ -34,6 +37,7 @@ final class HueV2RestorePlan {
   if(s==null)throw new IllegalArgumentException("Missing snapshot");
   List<Map<String,Object>> result=new ArrayList<>();
   if(!s.on)result.add(obj("on",obj("on",false)));
+  if(!s.on&&s.brightness==0)return Collections.unmodifiableList(result);
   Map<String,Object> values=new LinkedHashMap<>();
   values.put("dimming",obj("brightness",s.brightness));
   if("xy".equals(s.mode)){

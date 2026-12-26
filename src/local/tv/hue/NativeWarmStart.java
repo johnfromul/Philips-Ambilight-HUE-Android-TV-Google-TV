@@ -8,7 +8,6 @@ import android.content.SharedPreferences;
 import android.os.IBinder;
 import android.provider.Settings;
 import java.io.IOException;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.json.JSONObject;
@@ -38,7 +37,7 @@ final class NativeWarmStart {
  // A killed process may leave a stale true property. Bind with flags=0. Only the
  // known APK's live onBind() returning null is expected. Never auto-create it.
  private static boolean live(Context c)throws Exception{
-  CompletableFuture<Boolean> result=new CompletableFuture<>();
+  CallbackResult<Boolean> result=new CallbackResult<>();
   ServiceConnection connection=new ServiceConnection(){
    public void onNullBinding(ComponentName n){result.complete(SERVICE.equals(n));}
    public void onServiceConnected(ComponentName n,IBinder b){result.complete(false);}

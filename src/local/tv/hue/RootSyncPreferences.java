@@ -106,5 +106,20 @@ final class RootSyncPreferences implements RootSyncCore.Store {
   JSONObject record=new JSONObject(raw);if(record.getInt("version")!=2||!bridge.equals(record.getString("bridge")))throw new IllegalStateException("Recovery belongs to another bridge");
   String source=record.getString("source");if(source.isEmpty()||source.length()>65536)throw new IllegalStateException("Invalid source state");return source;
  }
+ private JSONObject recoveryRecord()throws Exception{
+  String raw=prefs.getString("recovery","");
+  if(raw.isEmpty())throw new IllegalStateException("Missing recovery");
+  JSONObject record=new JSONObject(raw);
+  if(record.getInt("version")!=2||!bridge.equals(record.getString("bridge")))throw new IllegalStateException("Recovery belongs to another bridge");
+  return record;
+ }
+ @Override public boolean standbyOff()throws Exception{
+  JSONObject record=recoveryRecord();
+  return record.has("standby_off")&&record.getBoolean("standby_off");
+ }
+ @Override public void markStandbyOff()throws Exception{
+  JSONObject record=recoveryRecord().put("standby_off",true);
+  if(!prefs.edit().putString("recovery",record.toString()).commit())throw new IllegalStateException("Standby recovery write failed");
+ }
  @Override public void clear(){if(!prefs.edit().remove("recovery").commit())throw new IllegalStateException("Recovery clear failed");}
 }
