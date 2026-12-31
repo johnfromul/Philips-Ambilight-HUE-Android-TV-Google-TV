@@ -6,6 +6,7 @@
     <string name="wizard_restore">La configuration manuelle permet aussi de restaurer une sauvegarde.</string>
     <string name="wizard_resume">Reprendre la configuration ?</string>
     <string name="wizard_next">Continuer</string>
+    <string name="wizard_backup_notice">L’assistant enregistre les modifications au fur et à mesure. Elles restent en vigueur à la fermeture. Nous vous conseillons de sauvegarder d’abord vos réglages actuels.</string>
     <string name="wizard_exit">Quitter l’assistant</string>
     <string name="wizard_bridge">Connectez le téléviseur et le pont au même réseau. Sélectionnez votre pont et appuyez sur son bouton rond à l’invite.</string>
     <string name="wizard_tv">Autorisez l’application à lire l’état d’Ambilight. Suivez les instructions du téléviseur pour l’association par code QR ou PIN.</string>

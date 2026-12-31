@@ -6,6 +6,7 @@
     <string name="wizard_restore">La configuración manual permite restaurar una copia de seguridad.</string>
     <string name="wizard_resume">¿Continuar con la configuración?</string>
     <string name="wizard_next">Continuar</string>
+    <string name="wizard_backup_notice">El asistente guarda los cambios en cada paso. Al salir, los cambios se mantienen. Recomendamos hacer primero una copia de seguridad de la configuración actual.</string>
     <string name="wizard_exit">Salir del asistente</string>
     <string name="wizard_bridge">Conecta el televisor y el puente a la misma red. Selecciona tu puente y pulsa el botón redondo cuando se indique.</string>
     <string name="wizard_tv">Permite que la aplicación lea el estado de Ambilight. Sigue las instrucciones del televisor para vincular mediante código QR o PIN.</string>

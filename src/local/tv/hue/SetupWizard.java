@@ -96,8 +96,9 @@ final class SetupWizard {
   }
  }
  void open(){
-  if(host.wizardBusy()||blocked()){
-   new AlertDialog.Builder(host).setMessage(d("busy")).setPositiveButton(android.R.string.ok,null).show();
+  String reason=host.wizardBlock(blocked());
+  if(reason!=null){
+   new AlertDialog.Builder(host).setMessage(d(reason)).setPositiveButton(android.R.string.ok,null).show();
    return;
   }
   fromMenu=true;checked=false;
@@ -352,6 +353,11 @@ final class SetupWizard {
   return b;
  }
  private void action(String value,Runnable run){button(content,value,run);}
+ private void offerBackup(){
+  label(content,t("backup_notice"),16,UiColors.YELLOW);
+  action(s("backup_export")+"…",()->host.startActivity(new Intent(host,BackupActivity.class)
+      .putExtra(BackupActivity.EXPORT_ONLY,true)));
+ }
  private void body(String value){label(content,value,16,MUTED);}
  private void title(String value){label(content,value,27,WHITE).setTypeface(Typeface.DEFAULT_BOLD);}
  private void bottom(){
@@ -446,10 +452,12 @@ final class SetupWizard {
     action(t("name")+"   ·   "+t("recommended"),()->go(MODE));
     action(t("manual"),this::exit);body(t("restore"));break;
    case RESUME:
-    logo();title(t("resume"));body(t("intro"));
+    logo();title(t("resume"));
+    if(established())offerBackup();else body(t("intro"));
     action(t("next"),this::resume);action(t("manual"),this::exit);break;
    case MODE:
     title(t("mode"));
+    if(fromMenu&&established())offerBackup();
     modeButton(t("direct"),t("direct_info"),()->go(BRIDGE));
     if(!checked){body(t("checking"));checkNative(this::render);}
     else if(nativeAvailable)modeButton(d("native_mode")+" · Philips",t("philips"),this::chooseNative);

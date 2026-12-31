@@ -8,6 +8,8 @@ final class UpdateVersion {
 
     // A local wizard build follows the same update channel as its base preview.
     private static String base(String name) {
+        if (name.endsWith("-test57a-tint")) return name.substring(0, name.length() - "-tint".length());
+        if (name.endsWith("-test57a-40")) return name.substring(0, name.length() - 3);
         return name.endsWith("-wizard") ? name.substring(0, name.length() - 7) : name;
     }
 

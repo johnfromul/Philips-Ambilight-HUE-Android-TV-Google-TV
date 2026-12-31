@@ -91,3 +91,55 @@ class TestRGB {
    self.assertEqual(lights[-1]['dtls_sent'],'0')
    self.assertEqual(lights[-1]['preview'],'1')
    self.assertEqual(lights[-1]['sample'],'2')
+
+ def test_snapshot_uses_current_ui_language(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp)
+   context=root/'Context.java'
+   context.write_text("""package android.content;
+public class Context {
+ public java.util.Locale locale;
+ public Context(String language){locale=java.util.Locale.forLanguageTag(language);}
+ public Context getResources(){return this;}
+ public Context getConfiguration(){return this;}
+}""")
+   harness=root/'SnapshotTest.java'
+   harness.write_text(r"""package local.tv.hue;
+import android.content.Context;
+class SnapshotTest {
+ static String read(String language){
+  Context c=new Context(language);
+  return RgbTrace.snapshot(key->DirectText.get(c,key));
+ }
+ public static void main(String[] args){
+  RgbTrace t=new RgbTrace();
+  t.start(new SyncProfile("measured",(k,d)->d));
+  assert read("fr").isEmpty();
+  int[][][] sides={{{1,2,3}},{{4,5,6}},{{7,8,9}},{{10,11,12}}};
+  t.process(0,sides,null,sides[0],sides[0],sides[0],sides[0],false,false,0);
+  t.outputs(false,true,0);
+  t.finish(1);
+  String[][] labels={
+   {"cs","náhled","Vstup z TV","Vlevo","Nahoře","Vpravo","Dole"},
+   {"en","preview","TV input","Left","Top","Right","Bottom"},
+   {"de","Vorschau","Eingangssignal vom TV","Links","Oben","Rechts","Unten"},
+   {"fr","aperçu","Signal du téléviseur","Gauche","Haut","Droite","Bas"},
+   {"es","vista previa","Señal del televisor","Izquierda","Arriba","Derecha","Abajo"},
+   {"pl","podgląd","Sygnał z telewizora","Lewo","Góra","Prawo","Dół"}
+  };
+  for(String[] l:labels){
+   String expected="measured   RGB16   Hue —   "+l[1]+"\n\n"+l[2]+" · JointSpace RGB8"
+    +"\n"+l[3]+" 0   1,2,3\n"+l[4]+" 0   4,5,6\n"+l[5]+" 0   7,8,9\n"+l[6]+" 0   10,11,12";
+   assert read(l[0]).equals(expected):read(l[0]);
+  }
+  assert read("en").equals(read("it"));
+  t.start(new SyncProfile("air",(k,d)->d));
+  t.process(0,null,sides[0],sides[0],sides[0],sides[0],sides[0],false,false,0);
+  t.outputs(true,false,0);
+  t.finish(1);
+  assert read("fr").equals("air   RGB16   Hue ✓   Correction des couleurs Air Désactivée   Compression des hautes lumières Désactivée\n\nSignal du téléviseur · Air RGB16\nL1   1,2,3"):read("fr");
+ }
+}""")
+   subprocess.run(['javac','-encoding','UTF-8','-d',tmp,context,harness,
+                   *[SRC/(x+'.java') for x in ('SyncProfile','AirColorCorrection','RgbTrace','DirectText','SetupStrings')]],check=True)
+   subprocess.run(['java','-ea','-cp',tmp,'local.tv.hue.SnapshotTest'],check=True)

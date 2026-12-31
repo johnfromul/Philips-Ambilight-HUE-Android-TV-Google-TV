@@ -7,6 +7,7 @@ final class DirectBlackLevel {
  static final String KEY="black_floor_percent";
  static final int MAX_PERCENT=10;
  static int percent(int value){return value>=0&&value<=MAX_PERCENT?value:0;}
+ static int floor16(int minimum){return (percent(minimum)*65535+50)/100;}
  private int active;
  void reset(){active=0;}
 
@@ -24,7 +25,7 @@ final class DirectBlackLevel {
   // Relative to each lamp's RGB range. Channel packing applies the lamp's
   // brightness once. Add only the missing neutral component to avoid a
   // jump from dim white to black when a zone first becomes nonzero.
-  int floor=(percent(minimum)*65535+50)/100;
+  int floor=floor16(minimum);
   int muted=0;
   for(EntertainmentMapping.Entry lamp:mapping){
    int i=lamp.pixelIndex-1,bit=1<<i;

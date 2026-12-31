@@ -34,6 +34,11 @@ final class SpeakerMenu {
 
  private String text(String key){return FeatureStrings.get(host,"speakers_"+key);}
 
+ private static void appendWarning(SpannableStringBuilder message,String warning){
+  message.append("\n\n");
+  message.append(warning,new ForegroundColorSpan(UiColors.YELLOW),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+ }
+
  private void display(SpeakerSettings.Result result){
   Diagnostics.event("speakers","speakers.menu","result="+result);
   if(result==SpeakerSettings.Result.OPENED||host.isFinishing()||host.isDestroyed())return;
@@ -45,10 +50,11 @@ final class SpeakerMenu {
   }else{
    SpannableStringBuilder message=new SpannableStringBuilder(text("intro"));
    message.append("\n").append(MODELS);
-   message.append("\n\n").append(text("menu")).append(" ").append(ready?String.format(text("shortcut"),text("open")):text("missing"));
+   message.append("\n\n").append(text("menu"));
+   if(ready)message.append(" ").append(String.format(text("shortcut"),text("open")));
+   else appendWarning(message,text("missing"));
    message.append("\n\n").append(text("pair"));
-   message.append("\n\n");
-   message.append(text("wifi"),new ForegroundColorSpan(UiColors.YELLOW),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+   appendWarning(message,text("wifi"));
    builder.setView(HelpPanel.body(host,message,HelpLink.PHILIPS));
   }
   if(ready){

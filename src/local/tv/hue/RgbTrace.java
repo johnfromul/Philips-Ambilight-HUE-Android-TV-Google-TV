@@ -10,7 +10,19 @@ import java.util.zip.ZipOutputStream;
  * enters the log after the send attempt. Probes and abandoned reads are replaced. */
 final class RgbTrace {
  static final String EVENT="direct.rgb.frame";
- static volatile String lastSnapshot="";
+ private static volatile String lastSnapshot="";
+ private static final String[] SIDE_KEYS={"rgb_left","rgb_top","rgb_right","rgb_bottom"};
+ // Resolve labels only when the dialog opens, including after a language change.
+ static String snapshot(java.util.function.Function<String,String> text){
+  String sample=lastSnapshot;
+  if(sample.isEmpty())return sample;
+  sample=sample.replace("{rgb_preview}",text.apply("rgb_preview"))
+               .replace("{rgb_tv_input}",text.apply("rgb_tv_input"));
+  for(String key:SIDE_KEYS)sample=sample.replace("{"+key+"}",text.apply(key));
+  for(String key:new String[]{"air_correct_title","air_compress","color_normal","color_off","color_strong","rgb_on"})
+   sample=sample.replace("{"+key+"}",text.apply(key));
+  return sample;
+ }
  private static final String HEX="0123456789ABCDEF";
  private static final String[] ANGLES={"L1","L2","L3","L4","T","R4","R3","R2","R1","B"};
  private SyncProfile config;
@@ -68,8 +80,10 @@ final class RgbTrace {
   zones.append(';').append(sent?1:0).append(';').append(preview?1:0).append(';').append(minimum).append(';').append(config.compression?1:0);
   channels=new StringBuilder(1300);
   screen=new StringBuilder(config.source).append("   RGB16   ").append(sent?"Hue ✓":"Hue —");
-  if("air".equals(config.source))screen.append("   Air correction ").append(AirColorCorrection.label(config.airCorrection)).append(config.compression?"   Highlights on":"   Highlights off");
-  if(preview)screen.append("   preview");
+  if("air".equals(config.source))screen.append("   {air_correct_title} ")
+      .append(config.airCorrection==1?"{color_normal}":config.airCorrection==2?"{color_strong}":"{color_off}")
+      .append("   {air_compress} ").append(config.compression?"{rgb_on}":"{color_off}");
+  if(preview)screen.append("   {rgb_preview}");
  }
  void lamp(int index,int id,int angle,int channel,int level,int[] adjusted,int[] calibrated,
            boolean gated,int[] output){
@@ -82,17 +96,16 @@ final class RgbTrace {
  }
  String finish(long now){
   last=now;sample++;
-  screen.append("\n\nTV input");
+  screen.append("\n\n{rgb_tv_input}");
   if(airInput!=null){
    screen.append(" · Air RGB16");
    for(int i=0;i<airInput.length;i++)screen.append('\n').append(ANGLES[i]).append("   ").append(display(airInput[i]));
   }
   if(sourceEdges!=null){
    screen.append(" · JointSpace RGB8");
-   String[] names={"Left","Top","Right","Bottom"};
    for(int side=0;side<sourceEdges.length;side++)
     for(int i=0;i<sourceEdges[side].length;i++)
-     screen.append('\n').append(names[side]).append(' ').append(i).append("   ").append(display(sourceEdges[side][i]));
+     screen.append('\n').append('{').append(SIDE_KEYS[side]).append('}').append(' ').append(i).append("   ").append(display(sourceEdges[side][i]));
   }
   sourceEdges=null;airInput=null;
   lastSnapshot=screen.toString();

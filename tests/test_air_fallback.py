@@ -94,7 +94,8 @@ CASES = """
    check("CIM",fw,true,false,"ambilight_off",1,0,1,12000);
    check("CIN",fw,true,false,"native_sync_enabled",1,0,1,12000);
    check("CM",fw,true,false,"ambilight_off",0,0,0,10000);
-   check("CIC",fw,false,false,"ambilight_off",0,0,0,10000);
+   // JointSpace starts at 2 s. With no frames in this harness it backs off to 5 s.
+   check("CIC",fw,false,false,"ambilight_off",0,0,0,7000);
    check("CIC","other",true,false,"ambilight_off",0,0,0,10000);
    check("C",fw,true,true,"ambilight_off",0,0,0,5000);
    check("I".repeat(76),fw,true,false,"tv_status_unverified",1,0,1,155000);

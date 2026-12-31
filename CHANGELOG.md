@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.15.1-test59 (165) · development preview
+
+[Changes since build 164 and validation results](docs/RELEASE-1.15.1-test59.md)
+
+- Keep Hybrid response, Measured highlights and the TPM191E pairing methods from test58.
+- Read JointSpace colours independently of the Hue sender. During a short read failure, repeat the last delivered lamp values for up to 10 seconds. Stop and confirmed Ambilight Off take priority. Retry a full start after a longer interruption.
+- Check responsive TVs more frequently and back off on slow reads. Prepare the zone probe alongside Bridge checks when resuming the same configuration.
+- Carry the original white and brightness across repeated pauses and recovery. Guard early unexpected XY drift while respecting manual CT and power changes.
+- Hold the last output during short Air gaps and guard tuner changes in Measured. Only interpret all-zero Air markers on the previously verified firmware.
+- Restore Measured shadow tint at nonzero minimum brightness, with a default of 25%, and adaptive corner blending. Native Mode remains under Philips control.
+- Explain when to retry opening setup during a zone check or Bridge switch. Keep the existing guard for active sync and recovery.
+- Offer backup before repeating setup, label the active Hue Entertainment Area, tailor Air guidance to TV capabilities and highlight unavailable Philips speaker menus.
+- Restore translated RGB controls and sample labels, German formal address and French RGB terminology. Localise Hybrid and Air colour controls.
+
+
 ## 1.15.1-test58 (development preview, build 164)
 
 - **Setup wizard.** Connect the Bridge, pair the TV, choose a colour source and assign your lights. Manual setup and backup restoration remain available.

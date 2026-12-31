@@ -46,7 +46,9 @@ class AirTest {
   t.outputs(true,false,0);
   t.lamp(0,22,4,0,10,out[0],out[0],false,out[0]);
   RgbTrace.Export e=new RgbTrace.Export();e.add(100,"sid",t.finish(1));
-  assert RgbTrace.lastSnapshot.contains("Air correction Standard");
+  String view=RgbTrace.snapshot(k->k.equals("air_correct_title")?"Air correction":k.equals("color_normal")?"Standard":k);
+  assert view.contains("Air correction Standard")&&!view.contains("{"):view;
+  assert RgbTrace.snapshot(k->"DE_"+k).contains("DE_air_correct_title DE_color_normal");
   try(ZipOutputStream zip=new ZipOutputStream(new FileOutputStream(args[0]))){e.write(zip,new StringBuilder());}
  }
 }""")

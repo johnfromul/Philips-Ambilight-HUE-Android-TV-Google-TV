@@ -53,6 +53,7 @@ final class DirectColorSmoother {
   if(raw==0)return;
   for(int c=0;c<3;c++)v[c]=incoming[c]*(double)peak/raw;
  }
+ void pauseAt(long nowNanos){lastNanos=nowNanos;}
  int[][] apply(int[][] input,long nowNanos){
   if(previous==null||previous.length!=input.length){previous=new double[input.length][3];for(int i=0;i<input.length;i++)for(int c=0;c<3;c++)previous[i][c]=input[i][c];lastNanos=nowNanos;}
   double dt=Math.max(0,Math.min(2,(nowNanos-lastNanos)/1_000_000_000.0));

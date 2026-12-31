@@ -2,13 +2,13 @@
 
 Synchronise Hue colour lights with compatible Philips Android TV or Google TV models running Android 8 or later. Choose Ambilight Air or JointSpace for Direct Sync, or use the TV’s built-in Philips Hue service where available. Titan OS is unsupported.
 
-## Development preview · 1.15.1-test58 · build 164
+## Development preview · 1.15.1-test59 · build 165
 
-[Download test58](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/download/v1.15.1-test58/Ambilight-Hue-1.15.1-test58.apk) · [SHA256SUMS.txt](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/download/v1.15.1-test58/SHA256SUMS.txt) · [Release notes](docs/RELEASE-1.15.1-test58.md) · [Install and pair](docs/INSTALL.md) · [Export diagnostics](docs/DIAGNOSTICS.md#export-a-zip-on-the-tv)
+[Download test59](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/download/v1.15.1-test59/Ambilight-Hue-1.15.1-test59.apk) · [SHA256SUMS.txt](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/download/v1.15.1-test59/SHA256SUMS.txt) · [Release notes](docs/RELEASE-1.15.1-test59.md) · [Install and pair](docs/INSTALL.md) · [Export diagnostics](docs/DIAGNOSTICS.md#export-a-zip-on-the-tv)
 
-Test58 adds guided setup, an optional Hybrid colour source combining Ambilight Air and JointSpace Measured, and separate RGB profiles. TVs with TPM191E firmware can try entering the TV pairing PIN with the remote.
+Test59 keeps colours steady through short TV interruptions, speeds up recovery after Ambilight is switched back on and improves warm white restoration. It adds a tint slider for dark scenes in Measured and offers a backup before repeating setup.
 
-To update from 1.15 or test56, open **Advanced settings → Check for updates**, enable **Include beta releases** and select **Check for updates now**. Confirm the Android installation and reopen the app. For private Hybrid builds, see the [manual update instructions](docs/RELEASE-1.15.1-test58.md#installation).
+To update from test58, open **Advanced settings → Check for updates**, enable **Include beta releases** and select **Check for updates now**. Stop sync before installing. Confirm the Android installation and reopen the app. For private builds, see the [manual update instructions](docs/RELEASE-1.15.1-test59.md#installation).
 
 Use 1–10 standard Philips Hue colour lamps with one Entertainment channel per lamp. Gradient and third-party lights are outside this preview.
 

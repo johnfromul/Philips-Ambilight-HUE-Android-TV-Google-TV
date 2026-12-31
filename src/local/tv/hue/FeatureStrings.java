@@ -115,12 +115,12 @@ final class FeatureStrings {
    "Nie można otworzyć ustawień ułatwień dostępu. Wróć i spróbuj bez pomocy."
   });
   TEXT.put("speakers_missing",new String[]{
-   "Odtud se nabídku Philips nepodařilo otevřít. Zkuste nastavení Ambilightu přímo na TV.",
-   "This app could not open the Philips menu. Check the TV’s Ambilight settings.",
-   "Diese App konnte das Philips-Menü nicht öffnen. Prüfen Sie die Ambilight-Einstellungen am Fernseher.",
-   "Impossible d’ouvrir le menu Philips. Vérifiez les réglages Ambilight du téléviseur.",
-   "La aplicación no pudo abrir el menú de Philips. Compruebe los ajustes de Ambilight del televisor.",
-   "Nie udało się otworzyć menu Philips z aplikacji. Sprawdź ustawienia Ambilight w telewizorze."
+   "Aplikaci se na této TV nepodařilo otevřít nabídku Philips. Zkontrolujte nastavení Ambilightu v TV.",
+   "This app could not open the Philips menu on this TV. Check the TV’s Ambilight settings.",
+   "Diese App konnte das Philips-Menü auf diesem Fernseher nicht öffnen. Prüfen Sie die Ambilight-Einstellungen des Fernsehers.",
+   "L’application n’a pas pu ouvrir le menu Philips sur ce téléviseur. Vérifiez les réglages Ambilight du téléviseur.",
+   "La aplicación no pudo abrir el menú de Philips en este televisor. Compruebe los ajustes de Ambilight del televisor.",
+   "Aplikacja nie mogła otworzyć menu Philips na tym telewizorze. Sprawdź ustawienia Ambilight w telewizorze."
   });
   TEXT.put("speakers_busy",new String[]{
    "Nejdřív dokončete nebo ukončete nastavení virtuálního přijímače „Ambilight Air TV“. Pak znovu otevřete nabídku reproduktorů.",

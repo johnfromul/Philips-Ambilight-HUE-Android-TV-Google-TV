@@ -9,6 +9,14 @@ final class JointSpaceStatus {
  static final long NORMAL_MS=15000, LIVE_MS=45000;
  // Native Hue and Ambilight each have a 2500 ms read budget.
  static final long READ_MS=5500;
+ // One monitor thread. Back off for the next 30 s if a status call is
+ // expensive or the frame worker stalls, even if the image is static.
+ private long slowUntil;
+ synchronized long pollDelay(long now,boolean recovered){
+  if(recovered||checking<0||now-checking>=800||lastFrame<0||now-lastFrame>=500)
+   slowUntil=now+30000;
+  return now<slowUntil?5000:2000;
+ }
  private long verified,checking=-1,lastFrame=-1,lastChange=-1,lastLive=-1;
  enum Decision {OK, LIVE, FINISH_READ, EXPIRED}
 
@@ -19,6 +27,7 @@ final class JointSpaceStatus {
 
  // Called by the frame worker only after the Bridge transport accepted the frame.
  synchronized void delivered(long now,boolean changed){
+  if(lastFrame>=0&&now-lastFrame>=500)slowUntil=now+30000;
   lastFrame=now;
   if(changed)lastChange=now;
  }

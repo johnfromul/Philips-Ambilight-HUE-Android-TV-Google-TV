@@ -39,7 +39,7 @@ class Trial {
  int calls, success, burst;
  boolean air=true,firstAirReceived,testSlowAir=false;
  String diagnosticId="",stage="",stopReason="",reader="",area="",host="",key="",client="",bridge="",lamps="",mapping="";
- Trial api=this;
+ Trial api=this; Object pausedWhite;
  AtomicBoolean stopRequested=new AtomicBoolean();
  void waitForRetry(int delay){}
  class RootSyncEngine {

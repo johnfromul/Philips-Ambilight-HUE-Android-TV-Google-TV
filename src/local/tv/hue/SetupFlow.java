@@ -3,6 +3,14 @@ package local.tv.hue;
 /** Presentation and navigation only. A saved step never authorizes a hardware operation. */
 final class SetupFlow {
  enum Step { WELCOME, RESUME, MODE, NATIVE_TV, NATIVE, NATIVE_LIGHTS, NATIVE_CHECK, BRIDGE, TV, SOURCE, AIR, LIGHTS, START, VERIFY }
+ // A running session or pending recovery takes precedence over a background check.
+ static String manualBlock(boolean blocked, boolean switchingBridge, boolean probing) {
+  if (blocked) return "busy";
+  if (switchingBridge) return "wizard_switching";
+  if (probing) return "wizard_probing";
+  return null;
+ }
+
  // Count setup phases, keeping related subpages on the same number.
  static int phase(Step step) {
   if (step == null) return 0;

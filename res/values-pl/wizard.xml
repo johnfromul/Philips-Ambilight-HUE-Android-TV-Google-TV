@@ -6,6 +6,7 @@
     <string name="wizard_restore">Konfiguracja ręczna umożliwia też przywrócenie kopii zapasowej.</string>
     <string name="wizard_resume">Wznowić konfigurację?</string>
     <string name="wizard_next">Dalej</string>
+    <string name="wizard_backup_notice">Kreator zapisuje zmiany na bieżąco. Po jego zamknięciu zmiany pozostają w mocy. Zalecamy najpierw utworzyć kopię zapasową bieżących ustawień.</string>
     <string name="wizard_exit">Zamknij kreator</string>
     <string name="wizard_bridge">Połącz telewizor i mostek z tą samą siecią. Wybierz mostek i naciśnij okrągły przycisk, gdy pojawi się prośba.</string>
     <string name="wizard_tv">Zezwól aplikacji na odczyt stanu Ambilight. Postępuj zgodnie z instrukcjami na ekranie, aby sparować za pomocą kodu QR lub PIN.</string>

@@ -33,13 +33,14 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class BackupActivity extends Activity {
+ static final String EXPORT_ONLY="local.tv.hue.EXPORT_ONLY";
  private static final String PATH=Environment.DIRECTORY_DOWNLOADS+"/Ambilight+HUE/Backup/";
  private static final String EXT=".ambihue";
  private static final int OPEN=1,CREATE=2;
  private final ExecutorService worker=Executors.newSingleThreadExecutor();
  private final List<Button> buttons=new ArrayList<>();
  private TextView status;
- private boolean busy;
+ private boolean busy,recoveryMenu;
 
  @Override protected void attachBaseContext(Context base){super.attachBaseContext(AppLanguage.wrap(base));}
 
@@ -51,12 +52,14 @@ public final class BackupActivity extends Activity {
 
  private void showMenu(){
   buttons.clear();
+  boolean exportOnly=getIntent().getBooleanExtra(EXPORT_ONLY,false);
+  recoveryMenu=SettingsBackup.hasInterruptedRestore(this);
   LinearLayout panel=new MenuLayout(this);
   panel.setOrientation(LinearLayout.VERTICAL);
   panel.setPadding(48,32,48,32);
   panel.setBackgroundColor(Color.rgb(25,38,65));
   TextView heading=new TextView(this);
-  heading.setText(label("backup_menu"));
+  heading.setText(label(exportOnly?"backup_export":"backup_menu"));
   heading.setTextColor(Color.WHITE);
   heading.setTextSize(26);
   panel.addView(heading);
@@ -64,7 +67,13 @@ public final class BackupActivity extends Activity {
   status.setTextColor(Color.WHITE);
   status.setPadding(0,12,0,16);
   panel.addView(status);
-  if(SettingsBackup.hasInterruptedRestore(this)){
+  if(exportOnly){
+   if(recoveryMenu)status.setText(label("backup_rollback"));
+   else{
+    status.setText(SetupWizard.text(this,"backup_notice"));
+    add(panel,"backup_export",this::export);
+   }
+  }else if(recoveryMenu){
    status.setText(label("backup_rollback"));
    add(panel,"backup_recover",()->run(()->{SettingsBackup.recover(this);return textResult("backup_restored");},true));
   }else{
@@ -299,7 +308,7 @@ public final class BackupActivity extends Activity {
     if(isFinishing()||isDestroyed())return;
     busy=false;
     if(mutates)setResult(RESULT_OK);
-    if(SettingsBackup.hasInterruptedRestore(this)||buttons.size()==2)showMenu();
+    if(SettingsBackup.hasInterruptedRestore(this)||recoveryMenu)showMenu();
     else for(Button button:buttons)button.setEnabled(true);
     display.run();
    });

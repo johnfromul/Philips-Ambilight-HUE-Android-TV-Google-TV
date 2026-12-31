@@ -142,12 +142,13 @@ final class SetupStrings {
   TEXT.put("selected_count",new String[]{"Vybraná světla", "Selected lights", "Ausgewählte Lampen", "Lampes sélectionnées", "Luces seleccionadas", "Wybrane lampy"});
   TEXT.put("export_zip",new String[]{"Exportovat diagnostiku do ZIP", "Export diagnostics to ZIP", "Diagnosedaten als ZIP exportieren", "Exporter le diagnostic en ZIP", "Exportar diagnóstico a ZIP", "Eksportuj diagnostykę do ZIP"});
   TEXT.put("air_unused",new String[]{"Air se nepoužívá · Změnit zdroj barev", "Air unused · Change colour source", "Ambilight Air inaktiv · Farbquelle ändern", "Air non utilisé · Changer la source des couleurs", "Air inactivo · Cambiar fuente de color", "Air nieaktywny · Zmień źródło kolorów"});
-  TEXT.put("air_unused_help",new String[]{"Barvy se teď načítají přes JointSpace. Zdroj změníte krátkým stiskem OK na tomto tlačítku nebo v nabídce níže.", "JointSpace is the current colour source. To change it, press OK briefly on this button or use the following menu path.", "Die Farben kommen derzeit über JointSpace. Um die Farbquelle zu ändern, drücke auf dieser Schaltfläche kurz OK oder folge diesem Menüpfad.", "Source actuelle : JointSpace. Pour en changer, sélectionnez ce bouton et appuyez brièvement sur OK, ou suivez ce chemin dans le menu.", "JointSpace es la fuente de color actual. Para cambiarla, pulsa brevemente OK en este botón o sigue esta ruta en el menú.", "Obecne źródło kolorów to JointSpace. Aby je zmienić, naciśnij krótko OK na tym przycisku lub przejdź do poniższej pozycji w menu."});
+  TEXT.put("air_unused_help",new String[]{"Barvy se teď načítají přes JointSpace. Zdroj změníte krátkým stiskem OK na tomto tlačítku nebo v nabídce níže.", "JointSpace is the current colour source. To change it, press OK briefly on this button or use the following menu path.", "Die Farben kommen derzeit über JointSpace. Um die Farbquelle zu ändern, drücken Sie auf dieser Schaltfläche kurz OK oder folgen Sie diesem Menüpfad.", "Source actuelle : JointSpace. Pour en changer, sélectionnez ce bouton et appuyez brièvement sur OK, ou suivez ce chemin dans le menu.", "JointSpace es la fuente de color actual. Para cambiarla, pulsa brevemente OK en este botón o sigue esta ruta en el menú.", "Obecne źródło kolorów to JointSpace. Aby je zmienić, naciśnij krótko OK na tym przycisku lub przejdź do poniższej pozycji w menu."});
   TEXT.put("air_required",new String[]{"Spárujte Air", "Pair Air", "Ambilight Air koppeln", "Associer Air", "Vincular Air", "Sparuj Air"});
   TEXT.put("air_help",new String[]{"Air používá virtuální přijímač. Pro Hue nepotřebujete reproduktory ani zapnutou službu zpřístupnění.", "Air uses a virtual receiver. Hue needs no speakers or accessibility service.", "Ambilight Air nutzt einen virtuellen Empfänger. Für die Hue-Synchronisierung benötigen Sie weder Lautsprecher noch die Bedienungshilfe.", "Air utilise un récepteur virtuel. Hue fonctionne sans enceintes ni service d’accessibilité.", "Air usa un receptor virtual. Hue funciona sin altavoces ni servicio de accesibilidad.", "Air używa wirtualnego odbiornika. Hue działa bez głośników i usługi ułatwień dostępu."});
   TEXT.put("air_start_attempt",new String[]{"Pokus %1$d ze %2$d", "Attempt %1$d of %2$d", "Versuch %1$d von %2$d", "Tentative %1$d sur %2$d", "Intento %1$d de %2$d", "Próba %1$d z %2$d"});
   TEXT.put("try_measured",new String[]{"Přepnout na Measured", "Switch to Measured", "Zu \"JointSpace / measured\" wechseln", "Passer à Measured", "Cambiar a Measured", "Przełącz na Measured"});
-  TEXT.put("colour_help",new String[]{"Jsou tmavé scény příliš světlé? Zkuste Measured a silnější korekci. U Air porovnejte stejnou scénu s různými styly Ambilightu.", "Dark scenes too bright? Try Measured with stronger correction. For Air, compare the same scene using different Ambilight styles.", "Dunkle Szenen zu hell? Versuchen Sie „JointSpace / measured“ mit stärkerer Korrektur. Vergleichen Sie bei Air dieselbe Szene mit verschiedenen Ambilight-Stilen.", "Scènes sombres trop claires ? Essayez Measured avec une correction plus forte. Avec Air, comparez la même scène avec différents styles Ambilight.", "¿Escenas oscuras demasiado claras? Prueba Measured con mayor corrección. Con Air, compara la misma escena con distintos estilos Ambilight.", "Ciemne sceny są za jasne? Wypróbuj Measured z mocniejszą korekcją. Dla Air porównaj tę samą scenę przy różnych stylach Ambilight."});
+  TEXT.put("colour_help",new String[]{"Jsou tmavé scény příliš světlé? Zkuste Measured a silnější korekci.", "Dark scenes too bright? Try Measured with stronger correction.", "Dunkle Szenen zu hell? Versuchen Sie „JointSpace / measured“ mit stärkerer Korrektur.", "Scènes sombres trop claires ? Essayez Measured avec une correction plus forte.", "¿Escenas oscuras demasiado claras? Prueba Measured con mayor corrección.", "Ciemne sceny są za jasne? Wypróbuj Measured z mocniejszą korekcją."});
+  TEXT.put("colour_air_help",new String[]{"U Air porovnejte stejnou scénu s různými styly Ambilightu.", "For Air, compare the same scene using different Ambilight styles.", "Vergleichen Sie bei Air dieselbe Szene mit verschiedenen Ambilight-Stilen.", "Avec Air, comparez la même scène avec différents styles Ambilight.", "Con Air, compara la misma escena con distintos estilos Ambilight.", "Dla Air porównaj tę samą scenę przy różnych stylach Ambilight."});
   TEXT.put("pin_prompt",new String[]{
    "Do 30 sekund zadejte čtyřmístný PIN. Po čtvrté číslici se odešle automaticky. Okno Philips ponechte otevřené.",
    "Enter the four-digit PIN within 30 seconds. The app submits it after the fourth digit. Keep the Philips prompt open.",
@@ -241,7 +242,7 @@ final class SetupStrings {
   TEXT.put("hs_off_pending",new String[]{
    "Zhasnutému světlu nelze vrátit původní odstín a sytost. Pokud chcete obnovu dokončit, světlo zapněte a zkuste to znovu. Pak opět zhasne.",
    "This light is off. To restore its original hue and saturation, turn it on and retry. It will switch off again afterwards.",
-   "Diese Lampe ist aus. Schalte sie ein und versuche es erneut, um den ursprünglichen Farbton und die Sättigung wiederherzustellen. Danach geht sie wieder aus.",
+   "Diese Lampe ist aus. Schalten Sie sie ein und versuchen Sie es erneut, um den ursprünglichen Farbton und die Sättigung wiederherzustellen. Danach geht sie wieder aus.",
    "Cette lampe est éteinte. Pour restaurer sa teinte et sa saturation d’origine, allumez-la et réessayez. Elle s’éteindra ensuite.",
    "Esta luz está apagada. Enciéndela y vuelve a intentarlo para recuperar el tono y la saturación. Después se apagará de nuevo.",
    "Lampa jest wyłączona. Włącz ją i spróbuj ponownie, aby przywrócić odcień i nasycenie. Potem lampa zgaśnie."});
@@ -297,14 +298,14 @@ final class SetupStrings {
   TEXT.put("native_status_wait",new String[]{
    "Čekám na potvrzení stavu synchronizace z TV.",
    "Waiting for the TV to confirm the sync status.",
-   "Warte auf die Bestätigung des Synchronisierungsstatus durch den Fernseher.",
+   "Die Bestätigung des Synchronisierungsstatus durch den Fernseher steht noch aus.",
    "En attente de la confirmation de la synchronisation par le téléviseur.",
    "Esperando que el televisor confirme el estado de sincronización.",
    "Oczekiwanie na potwierdzenie stanu synchronizacji przez telewizor."});
   TEXT.put("native_pair_tv",new String[]{
    "Nejprve spárujte aplikaci s TV.",
    "Pair the app with the TV first.",
-   "Kopple zuerst die App mit dem Fernseher.",
+   "Koppeln Sie zuerst die App mit dem Fernseher.",
    "Associez d’abord l’application au téléviseur.",
    "Primero vincula la aplicación con el televisor.",
    "Najpierw sparuj aplikację z telewizorem."});
@@ -318,7 +319,7 @@ final class SetupStrings {
   TEXT.put("native_busy",new String[]{
    "Nejprve zastavte přímou synchronizaci a počkejte na dokončení obnovy.",
    "Stop Direct Sync and wait for recovery to finish.",
-   "Beende die direkte Synchronisierung und warte, bis die Wiederherstellung abgeschlossen ist.",
+   "Beenden Sie die direkte Synchronisierung und warten Sie, bis die Wiederherstellung abgeschlossen ist.",
    "Arrêtez la synchronisation directe et attendez la fin de la restauration.",
    "Detén la sincronización directa y espera a que termine la restauración.",
    "Zatrzymaj synchronizację bezpośrednią i poczekaj na zakończenie przywracania."});
@@ -539,6 +540,9 @@ final class SetupStrings {
   return String.format(Locale.ROOT,get(c,"pin_ps_steps"),".\\adb.exe devices",
       "(Read-Host \"TV PIN\") | .\\adb.exe shell -T content write --uri content://local.tv.hue.tvapi/pin",
       get(c,"pin_start"));
+ }
+ static String colourHelp(Context c,boolean airAvailable){
+  return get(c,"colour_help")+(airAvailable?" "+get(c,"colour_air_help"):"");
  }
  static String discoveryMessage(Context c){
   return get(c,"native_discovery")+"\n\n"+get(c,"native_v2_help");

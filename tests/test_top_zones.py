@@ -38,9 +38,17 @@ class TopZones(unittest.TestCase):
       }
     }
   },map);
+  boolean[] holding={false}; lights.holdWhen(()->holding[0]);
   lights.traceRgb(src.rgbTrace,"abcdef12");
   lights.traceTop(src.trace,"abcdef12",lamps);
   src.start(lamps);lights.applyFrame(lamps,src.read());lights.applyFrame(lamps,src.read());
+  if(n==28&&lit==8){
+   // The mock stream asserts the last exact RGB16 triplet on every call.
+   // Replay must not advance any traces, smoothing, black gate or calibration.
+   holding[0]=true;
+   for(int i=0;i<190;i++)lights.applyFrame(lamps,new int[][]{{0,0,0}});
+   holding[0]=false;
+  }
   if(n==28&&lit==8&&!processed){
    for(int i=0;i<8;i++){
     top.getJSONObject(""+i).put("g",0);
@@ -74,7 +82,7 @@ class CalibrationPreview{long sequence; String operation;String detail(){return 
    for name,code in files.items():
     p=root/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(code)
    src=APP/'src/local/tv/hue'
-   names='SyncProfile AirColorCorrection RgbTrace JointSpace MeasuredEdges TopZoneTrace DirectTvApiSource RootSyncCore DirectZoneMapper DirectColorSmoother DirectColorCorrection DirectBorderCompensator RootSyncLights DirectBlackLevel EntertainmentMapping HueStreamV2Frame'.split()
+   names='ChannelGuard TunerWatch SyncProfile AirColorCorrection RgbTrace MeasuredShadows JointSpace MeasuredEdges TopZoneTrace JointSpaceFrames DirectTvApiSource RootSyncCore DirectZoneMapper DirectColorSmoother DirectColorCorrection DirectBorderCompensator RootSyncLights DirectBlackLevel EntertainmentMapping HueStreamV2Frame'.split()
    # Advance the source and adapter together without waiting on the wall clock.
    for name in ['DirectTvApiSource','RootSyncLights']:
     names.remove(name)

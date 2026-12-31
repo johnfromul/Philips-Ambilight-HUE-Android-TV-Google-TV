@@ -395,7 +395,7 @@ final class HybridMeasured implements Runnable {
   borders=p.getBoolean("compensate_borders",true);
   int mode=p.getInt("color_mode",p.getBoolean("color_correction",true)?1:0);
   correction=mode>=0&&mode<=2?mode:1;
-  Diagnostics.event(id,"direct.hybrid.start","response="+LABELS[speed]+" revision=hybrid164 smoothing_cs="+response+" gain="+profile.gain+" gamma="+profile.gamma+" highlights="+highlights+" max_age_ms="+HybridGate.MAX_AGE_MS);
+  Diagnostics.event(id,"direct.hybrid.start","response="+LABELS[speed]+" revision=test59-165 smoothing_cs="+response+" gain="+profile.gain+" gamma="+profile.gamma+" highlights="+highlights+" max_age_ms="+HybridGate.MAX_AGE_MS);
  }
  private void report(String stage){
   Diagnostics.event(id,stage,"response="+LABELS[speed]+" bursts="+bursts+" early_black="+earlyBlack+" frames="+frames+" episodes="+episodes+" polls="+requests+" valid="+valid+" black="+black+" used="+used+" errors="+errors+" lead_brakes="+(lead==null?0:lead.brakes)+" handoff_resumes="+handoff.resumed+" highlight_reads="+lightReads+" highlight_frames="+lightFrames+" current="+(using?"measured":"air")+" guarded="+handoff.protectedFrames+" black_holds="+blackHolds+

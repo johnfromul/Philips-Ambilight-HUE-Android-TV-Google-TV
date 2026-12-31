@@ -6,6 +6,7 @@
     <string name="wizard_restore">Manual setup also lets you restore a backup.</string>
     <string name="wizard_resume">Resume setup?</string>
     <string name="wizard_next">Continue</string>
+    <string name="wizard_backup_notice">The wizard saves changes as you go. Exiting won’t undo them. We recommend backing up your current settings first.</string>
     <string name="wizard_exit">Exit wizard</string>
     <string name="wizard_bridge">Connect the TV and Bridge to the same network. Select your Bridge and press its round button when prompted.</string>
     <string name="wizard_tv">Allow the app to read Ambilight status. Follow the TV instructions to pair using a QR code or PIN.</string>

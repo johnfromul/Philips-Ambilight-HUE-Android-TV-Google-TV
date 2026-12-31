@@ -15,7 +15,7 @@ public class Context {
             'android/content/SharedPreferences.java': '''package android.content;
 public class SharedPreferences extends java.util.HashMap<String,String>{
  public boolean getBoolean(String n,boolean b){return b;}
- public int getInt(String n,int d){return "color_mode".equals(n)?0:d;}
+ public int getInt(String n,int d){return "color_mode".equals(n)?0:Integer.parseInt(getOrDefault(n,""+d));}
  public String getString(String n,String d){return getOrDefault(n,d);}
  public SharedPreferences edit(){return this;}
  public SharedPreferences putString(String n,String v){put(n,v);return this;}
@@ -24,6 +24,7 @@ public class SharedPreferences extends java.util.HashMap<String,String>{
             'android/os/Build.java': 'package android.os; public class Build {public static class VERSION {public static int SDK_INT=26;}}',
             'org/json/JSONObject.java': '''package org.json;
 public class JSONObject extends java.util.HashMap<String,Object>{
+ public String optString(String k){return "";} public JSONObject optJSONObject(String k){return (JSONObject)get(k);} public long optLong(String k,long d){return d;}
  public boolean has(String k){return containsKey(k);}
  public int getInt(String k){return (Integer)get(k);}
  public int length(){return size();}
@@ -45,7 +46,8 @@ class DirectSmoothing {static SyncProfile settings(Context c,String s){return ne
 class TvApiClient {
  static JSONObject topology,frame;
  static boolean processed; static int failures,calls;
- TvApiClient(Context c){} String getPower()throws java.io.IOException{return "Off";} String getAmbilightPower(){return "On";} void limitOperationTime(long t){} void openMeasuredStream(){} void closeMeasuredStream(){}
+ TvApiClient(Context c,String id){} JSONObject readActivity(boolean context){return new JSONObject();}
+ TvApiClient(Context c){} String getPower()throws java.io.IOException{return "Off";} String getAmbilightPower(){return "On";} void limitOperationTime(long t){} void openMeasuredStream(){} void closeMeasuredStream(){} void cancelMeasuredStream(){}
  JSONObject getAmbilightTopology(){return topology;}
  JSONObject readFrame(boolean p)throws java.io.IOException{calls++; if(failures-->0)throw new java.io.IOException();processed=p;return frame;}
 }
@@ -101,7 +103,40 @@ public class Harness {
   t.put("bottom",1);layer.put("bottom",edge(1,0,9,13,16));source.start(lamps);
   check(!JointSpace.directPositions(c).virtualBottom&&JointSpace.positions(c)==1023);
   check(java.util.Arrays.equals(source.read()[0],new int[]{9*257,13*257,16*257}));
+  // Change the floor without restarting the stream. Processed must bypass the experiment.
+  c.getSharedPreferences("direct_tuning",0).putString("black_floor_percent","1");
+  check(java.util.Arrays.equals(source.read()[0],mode.equals("processed")
+       ?new int[]{9*257,13*257,16*257}:new int[]{583,624,655}));
+  int[][] expectedTint={{655,655,655},{540,606,655},{368,532,655},{560,614,655}};
+  int index=0;
+  for(String tint:new String[]{"0","40","100","33"}){
+   c.getSharedPreferences("direct_tuning",0).putString("measured_tint_percent",tint);
+   check(java.util.Arrays.equals(source.read()[0],mode.equals("processed")
+       ?new int[]{9*257,13*257,16*257}:expectedTint[index]));
+   index++;
+  }
+  c.getSharedPreferences("direct_tuning",0).putString("black_floor_percent","0");
+  check(java.util.Arrays.equals(source.read()[0],new int[]{9*257,13*257,16*257}));
   check(Diagnostics.bottom.contains("physical"));
+  // The merged source must take the profile of the resolved source, after
+  // shadow tinting. A different profile or a mid-run edit must not leak in.
+  source.restore(marker);
+  android.content.SharedPreferences prefs=c.getSharedPreferences("direct_tuning",0);
+  prefs.putString("black_floor_percent","1");
+  prefs.putString("measured_tint_percent","25");
+  prefs.putString("rgb_measured_saturation","0");
+  prefs.putString("rgb_measured_threshold","10");
+  prefs.putString("rgb_air_threshold","20");
+  source.start(lamps);
+  check(source.rgbTrace.threshold()==(mode.equals("processed")?0:10));
+  prefs.putString("rgb_measured_saturation","100");
+  check(java.util.Arrays.equals(source.read()[0],mode.equals("processed")
+      ?new int[]{9*257,13*257,16*257}:new int[]{655,655,655}));
+  source.restore(marker);
+  source.start(lamps);
+  check(java.util.Arrays.equals(source.read()[0],mode.equals("processed")
+      ?new int[]{9*257,13*257,16*257}:new int[]{583,624,655}));
+
   layer.put("bottom",new JSONObject());
   try{source.read();throw new AssertionError("missing physical pixels");}catch(java.io.IOException expected){}
   source.restore(marker);
@@ -177,7 +212,8 @@ public class Harness {
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(text)
             code=ROOT/'src/local/tv/hue'
-            names=('SyncProfile','AirColorCorrection','RgbTrace','JointSpace','MeasuredEdges','TopZoneTrace','DirectTvApiSource','RootSyncCore','DirectZoneMapper',
+            names=('ChannelGuard','TunerWatch','SyncProfile','AirColorCorrection','RgbTrace','JointSpace','MeasuredEdges','TopZoneTrace','JointSpaceFrames','DirectTvApiSource','RootSyncCore','DirectZoneMapper',
+                   'MeasuredShadows','DirectBlackLevel','EntertainmentMapping','HueStreamV2Frame',
                    'DirectColorSmoother','DirectColorCorrection','DirectBorderCompensator')
             subprocess.run(['javac','-d',folder,*[code/(name+'.java') for name in names],*root.rglob('*.java')],check=True)
             subprocess.run(['java','-cp',folder,'local.tv.hue.Harness'],check=True)

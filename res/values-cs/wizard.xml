@@ -6,6 +6,7 @@
     <string name="wizard_restore">V ručním nastavení můžete také obnovit zálohu.</string>
     <string name="wizard_resume">Pokračovat v nastavení?</string>
     <string name="wizard_next">Pokračovat</string>
+    <string name="wizard_backup_notice">Průvodce ukládá změny průběžně. Po ukončení zůstanou v platnosti. Doporučujeme nejdřív zálohovat současné nastavení.</string>
     <string name="wizard_exit">Ukončit průvodce</string>
     <string name="wizard_bridge">Připojte TV a můstek ke stejné síti. Vyberte svůj můstek a po výzvě stiskněte jeho kulaté tlačítko.</string>
     <string name="wizard_tv">Povolte aplikaci číst stav Ambilightu. Postupujte podle pokynů na televizoru pro párování pomocí QR kódu nebo PINu.</string>

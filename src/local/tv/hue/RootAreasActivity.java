@@ -115,7 +115,10 @@ public final class RootAreasActivity extends Activity {
   }
  }
  void wizardTask(Runnable work){worker.execute(work);}
- boolean wizardBusy(){return switchingBridge||probing||directBusy();}
+ String wizardBlock(boolean blocked){
+  return SetupFlow.manualBlock(blocked||directBusy(),switchingBridge,probing);
+ }
+ boolean wizardBusy(){return wizardBlock(false)!=null;}
  boolean wizardNativeOn(){return nativeSyncOn;}
  private int nativeSample;
  private String nativeActivity="unknown",nativePowerValue="unknown";
@@ -487,41 +490,67 @@ public final class RootAreasActivity extends Activity {
   int value=DirectBlackLevel.percent(getSharedPreferences("direct_tuning",0).getInt(DirectBlackLevel.KEY,0));
   return DirectText.get(this,"black_floor")+" · "+value+" %";
  }
- private void showBlackFloor(boolean helpOnly){
-  android.app.AlertDialog.Builder builder=new android.app.AlertDialog.Builder(this)
-      .setTitle(DirectText.get(this,"black_floor")).setMessage(DirectText.get(this,"black_floor_help"))
-      .setPositiveButton(android.R.string.ok,null);
-  if(helpOnly){builder.show();return;}
-  SharedPreferences prefs=getSharedPreferences("direct_tuning",0);
-  LinearLayout box=new LinearLayout(builder.getContext());
-  box.setOrientation(LinearLayout.VERTICAL);
-  int pad=Math.round(20*getResources().getDisplayMetrics().density);
-  box.setPadding(pad,pad/2,pad,0);
-  TextView label=new TextView(builder.getContext());
-  label.setGravity(Gravity.CENTER);label.setTextSize(20);
+ private SeekBar addFloorControl(LinearLayout box,String title,String key,int initial,int max,
+     SharedPreferences prefs,android.app.AlertDialog dialog){
+  TextView label=new TextView(box.getContext());
+  label.setGravity(Gravity.CENTER);label.setTextSize(18);
   box.addView(label,new LinearLayout.LayoutParams(-1,-2));
-  SeekBar slider=new SeekBar(builder.getContext());
-  slider.setMax(DirectBlackLevel.MAX_PERCENT);slider.setKeyProgressIncrement(1);
-  slider.setContentDescription(DirectText.get(this,"black_floor"));
-  slider.setProgress(DirectBlackLevel.percent(prefs.getInt(DirectBlackLevel.KEY,0)));
-  label.setText(slider.getProgress()+" %");
+  SeekBar slider=new SeekBar(box.getContext());
+  slider.setMax(max);slider.setKeyProgressIncrement(1);
+  slider.setContentDescription(title);slider.setProgress(initial);
+  label.setText(title+" · "+initial+" %");
+  slider.setOnFocusChangeListener((v,focused)->label.setTextColor(focused?0xffffda55:Color.WHITE));
   slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
    public void onProgressChanged(SeekBar bar,int value,boolean user){
-    label.setText(value+" %");
-    if(user)prefs.edit().putInt(DirectBlackLevel.KEY,value).apply();
+    label.setText(title+" · "+value+" %");
+    if(user)prefs.edit().putInt(key,value).apply();
    }
    public void onStartTrackingTouch(SeekBar bar){}
    public void onStopTrackingTouch(SeekBar bar){}
   });
   box.addView(slider,new LinearLayout.LayoutParams(-1,-2));
-  android.app.AlertDialog dialog=builder.setView(box).create();
-  dialog.setOnDismissListener(d->{if(advancedOptions!=null)advancedOptions.notifyDataSetChanged();});
-  slider.setOnKeyListener((v,key,e)->{
-   if(key!=android.view.KeyEvent.KEYCODE_DPAD_CENTER&&key!=android.view.KeyEvent.KEYCODE_ENTER)return false;
+  slider.setOnKeyListener((v,keyCode,e)->{
+   if(keyCode!=android.view.KeyEvent.KEYCODE_DPAD_CENTER&&keyCode!=android.view.KeyEvent.KEYCODE_ENTER)return false;
    if(e.getAction()==android.view.KeyEvent.ACTION_UP&&!e.isCanceled())dialog.dismiss();
    return true;
   });
-  dialog.show();slider.requestFocus();
+  return slider;
+ }
+ private void showBlackFloor(boolean helpOnly){
+  String floorTitle=DirectText.get(this,"black_floor"),tintTitle=DirectText.get(this,"floor_tint");
+  String tintHelp=DirectText.get(this,"floor_tint_help");
+  android.app.AlertDialog.Builder builder=new android.app.AlertDialog.Builder(this)
+      .setTitle(floorTitle).setPositiveButton(android.R.string.ok,null);
+  if(helpOnly){
+   builder.setMessage(DirectText.get(this,"black_floor_help")+"\n\n"+tintTitle+"\n"+tintHelp).show();
+   return;
+  }
+  SharedPreferences prefs=getSharedPreferences("direct_tuning",0);
+  LinearLayout box=new LinearLayout(builder.getContext());
+  box.setOrientation(LinearLayout.VERTICAL);
+  int pad=Math.round(20*getResources().getDisplayMetrics().density);
+  box.setPadding(pad,pad/2,pad,0);
+  android.app.AlertDialog dialog=builder.setView(box).create();
+  int minimum=DirectBlackLevel.percent(prefs.getInt(DirectBlackLevel.KEY,0));
+  int tint=MeasuredShadows.tintPercent(prefs.getInt(MeasuredShadows.TINT_KEY,MeasuredShadows.DEFAULT_TINT));
+  SeekBar floorBar=addFloorControl(box,floorTitle,DirectBlackLevel.KEY,minimum,DirectBlackLevel.MAX_PERCENT,prefs,dialog);
+  TextView hint=new TextView(box.getContext());
+  hint.setTextSize(16);hint.setText(DirectText.get(this,"floor_hint"));hint.setPadding(0,0,0,pad);
+  box.addView(hint);
+  SeekBar tintBar=addFloorControl(box,tintTitle,MeasuredShadows.TINT_KEY,tint,100,prefs,dialog);
+  TextView explanation=new TextView(box.getContext());
+  explanation.setTextSize(16);explanation.setText(tintHelp);box.addView(explanation);
+  // Keep the saved tint when the minimum is temporarily disabled.
+  tintBar.setEnabled(minimum>0);
+  SharedPreferences.OnSharedPreferenceChangeListener enabled=(store,key)->{
+   if(DirectBlackLevel.KEY.equals(key))tintBar.setEnabled(DirectBlackLevel.percent(store.getInt(key,0))>0);
+  };
+  prefs.registerOnSharedPreferenceChangeListener(enabled);
+  dialog.setOnDismissListener(d->{
+   prefs.unregisterOnSharedPreferenceChangeListener(enabled);
+   if(advancedOptions!=null)advancedOptions.notifyDataSetChanged();
+  });
+  dialog.show();floorBar.requestFocus();
  }
  private void showAdvanced(int restoreItem){
   if(advancedMenu!=null||isFinishing()||isDestroyed())return;
@@ -540,7 +569,7 @@ public final class RootAreasActivity extends Activity {
   final int setupIndex=labels.length;
   labels=java.util.Arrays.copyOf(labels,labels.length+5);
   labels[setupIndex]=SetupWizard.text(this,"name");
-  labels[setupIndex+1]=airAvailable?"Direct Sync · RGB (Hybrid 164)":"Direct Sync · RGB (JointSpace)";
+  labels[setupIndex+1]=DirectText.get(this,"rgb_menu");
   final int count=labels.length;
   labels[count-3]=floorLabel();
   labels[count-2]=SetupStrings.get(this,"skip_offline");
@@ -573,7 +602,7 @@ public final class RootAreasActivity extends Activity {
   options.setOnItemClickListener((parent,row,position,id)->{
    if(advancedMenu!=menu||!advancedOptions.isEnabled(position))return;
    int item=hideWizard&&position>0?position+1:position;
-   if(position==setupIndex+1){options.setSelection(position);RgbSettings.show(this);return;}
+   if(position==setupIndex+1){options.setSelection(position);RgbSettings.show(this,airAvailable);return;}
    if(position==setupIndex){menu.dismiss();wizard.open();return;}
    if(position==count-1){DiagnosticsZip.export(this);return;}
    if(position==count-3){options.setSelection(position);showBlackFloor(false);return;}
@@ -860,10 +889,10 @@ public final class RootAreasActivity extends Activity {
   sourceHint.setTextColor(Color.LTGRAY);
   layout.addView(sourceHint);
   TextView responseLabel=new TextView(this);
-  responseLabel.setText("Hybrid response");responseLabel.setTextColor(Color.WHITE);
+  responseLabel.setText(DirectText.get(this,"hybrid_response"));responseLabel.setTextColor(Color.WHITE);
   layout.addView(responseLabel);
   Spinner responseChoice=new Spinner(this);MenuStyle.apply(responseChoice);
-  responseChoice.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,HybridMeasured.LABELS));
+  responseChoice.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,hybridResponses()));
   responseChoice.setSelection(HybridMeasured.mode(tuning));layout.addView(responseChoice);
   TextView hybridTime=new TextView(this);
   hybridTime.setTextColor(Color.WHITE);
@@ -884,7 +913,7 @@ public final class RootAreasActivity extends Activity {
   });
   layout.addView(hybridTime);layout.addView(hybridSlider);
   CheckBox highlights=new CheckBox(this);
-  highlights.setText("Measured highlights · Hybrid 164");
+  highlights.setText(DirectText.get(this,"hybrid_lights")+" · Hybrid");
   highlights.setTextColor(Color.WHITE);MenuStyle.apply(highlights);
   highlights.setChecked(tuning.getBoolean(HybridMeasured.LIGHTS,true));
   highlights.setOnCheckedChangeListener((b,on)->tuning.edit().putBoolean(HybridMeasured.LIGHTS,on).apply());
@@ -949,14 +978,14 @@ public final class RootAreasActivity extends Activity {
    hybridTime.setVisibility(hv);hybridSlider.setVisibility(hv);
    music.setEnabled(!hybrid);
    detect.setEnabled(!hybrid&&!music.isChecked());
-   if(hybrid)sourceHint.setText("Hybrid smoothing applies to both Air and Measured. Music smoothing is inactive here. Pair the TV for shadow detail. Measured highlights uses TV brightness for bright greys while keeping Air colours. Restart Direct Sync after changes. Air continues if Measured is unavailable.");
+   if(hybrid)sourceHint.setText(DirectText.get(this,"hybrid_help"));
    measured.setVisibility(!useAir&&pixels.getSelectedItemPosition()!=1?View.VISIBLE:View.GONE);
    if(!useAir){
     int index=pixels.getSelectedItemPosition();
     sourceHint.setText(DirectText.get(this,index==2?"source_processed_hint":
         index==1?"source_measured_hint":"source_auto_hint")+"\n"+
         (index==2&&(JointSpace.knownBlack()||JointSpace.processedBlack)?DirectText.get(this,JointSpace.knownBlack()?"processed_unsupported":"processed_black")+"\n":"")+
-        SetupStrings.get(this,"colour_help"));
+        SetupStrings.colourHelp(this,airAvailable));
    }
    int airVisibility=useAir?android.view.View.VISIBLE:android.view.View.GONE;
    sleep.setVisibility(airVisibility);lounge.setVisibility(airVisibility);info.setVisibility(airVisibility);
@@ -1054,7 +1083,7 @@ public final class RootAreasActivity extends Activity {
   }
   String sourceLabel;
   if(useAir){
-   sourceLabel=getSharedPreferences("direct_tuning",0).getBoolean(HybridMeasured.KEY,false)?HybridMeasured.TITLE+" · "+HybridMeasured.LABELS[HybridMeasured.mode(getSharedPreferences("direct_tuning",0))]:DirectText.get(this,"air_source");
+   sourceLabel=getSharedPreferences("direct_tuning",0).getBoolean(HybridMeasured.KEY,false)?HybridMeasured.TITLE+" · "+hybridResponses()[HybridMeasured.mode(getSharedPreferences("direct_tuning",0))]:DirectText.get(this,"air_source");
    String error="error".equals(state)?RootSyncService.failureKey():"";
    if("air_bursts".equals(error)||"air_intermittent".equals(error)||"air_unavailable".equals(error))
     sourceLabel+=" · "+DirectText.get(this,error).split("\n")[0];
@@ -1074,7 +1103,7 @@ public final class RootAreasActivity extends Activity {
       "starting".equals(state)?DirectText.get(this,"starting"):"✕ "+DirectText.get(this,"direct_stopped");
   String summary=nativeSyncOn?nativeSummary:sourceLabel+"\n"+DirectText.get(this,"direct_status")+": "+syncLabel;
   String areaName=RootSyncService.activeAreaName();
-  if(running&&!areaName.isEmpty())summary+="\n"+areaName+" ("+DirectText.get(this,"area_ours")+")";
+  if(!nativeSyncOn&&running&&!areaName.isEmpty())summary+="\n"+String.format(DirectText.get(this,"active_area_summary"),areaName);
   if(footer!=null)refreshUpdateHint();
   updateLaunchNotice();
   setupStatus.setText(UiColors.marks(summary));
@@ -1608,4 +1637,5 @@ public final class RootAreasActivity extends Activity {
   worker.shutdown();
   super.onDestroy();
  }
+ private String[] hybridResponses(){return new String[]{DirectText.get(this,"color_off"),DirectText.get(this,"rgb_standard"),DirectText.get(this,"hybrid_fast")};}
 }

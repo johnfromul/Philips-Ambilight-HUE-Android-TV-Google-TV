@@ -45,7 +45,11 @@ class BridgeTransport {
      if(method.equals("PUT")){
       check(path.equals(url)&&++writes==1);
       JSONObject cmd=new JSONObject(body.toString("UTF-8"));
-      check(cmd.length()==1&&cmd.getJSONObject("color_temperature").length()==1);
+      if("xyDrift".equals(scenario)){
+       check(cmd.length()==2&&!cmd.has("on")&&cmd.getJSONObject("dimming").getDouble("brightness")==100);
+       live.put("bri",254);
+      }else check(cmd.length()==1);
+      check(cmd.getJSONObject("color_temperature").length()==1);
       check(cmd.getJSONObject("color_temperature").getInt("mirek")==369);
       if(!scenario.equals("ignored"))live.put("ct",369).put("colormode","ct");
       data.put(new JSONObject().put("rid",UUID));
@@ -140,6 +144,133 @@ class BridgeTransport {
    check(Diagnostics.summary.endsWith(name.equals("ignored")?"verified=0":"verified=1"));
   }else check(writes==0);
  }
+ static void repeatedPause()throws Exception{
+  scenario="pause";
+  run("already");
+  scenario="pause";
+  HueEntertainmentApi api=new HueEntertainmentApi(null,"127.0.0.1","fixture123");
+  HueLightRestorer r=new HueLightRestorer(api);
+  v2.put("color_temperature",new JSONObject("{'mirek_valid':true,'mirek':369}"));
+  String reference=r.capture(25);
+  HueWhiteRestore.Pause p=new HueWhiteRestore.Pause();
+  check(p.match(BRIDGE,AREA,4,25,live,v2)==null);
+  live.put("colormode","xy").put("ct",368);
+  v2.getJSONObject("color_temperature").put("mirek",368);
+  for(int cycle=0;cycle<3;cycle++){
+   p.remember(BRIDGE,AREA,4,Collections.singletonMap(25,reference));
+   String[] inherited={null};
+   r.observeCaptures((id,state,resource)->inherited[0]=p.match(BRIDGE,AREA,4,id,state,resource));
+   JSONObject fresh=new JSONObject(r.capture(25));
+   check("xy".equals(fresh.getString("mode"))&&reference.equals(inherited[0]));
+   check(writes==0);
+   reference=inherited[0];
+   p.clear();
+   check(p.match(BRIDGE,AREA,4,25,live,v2)==null);
+  }
+  p.remember(BRIDGE,AREA,4,Collections.singletonMap(25,reference));
+  p.reconnect(BRIDGE,AREA,4,Collections.singletonMap(25,reference));
+  check(!p.early()&&reference.equals(p.match(BRIDGE,AREA,4,25,live,v2)));
+  JSONObject changedXY=new JSONObject(live.toString()).put("xy",new JSONArray("[0.3,0.2]"));
+  check(!p.recheck(BRIDGE,AREA,4,25,changedXY,v2,1));
+  check(p.drift(BRIDGE,AREA,4,25,changedXY,v2,new LinkedHashMap<>())==null);
+  check(p.match(AREA,AREA,4,25,live,v2)==null);
+  check(p.match(BRIDGE,UUID,4,25,live,v2)==null);
+  check(p.match(BRIDGE,AREA,5,25,live,v2)==null);
+  check(p.match(BRIDGE,AREA,4,26,live,v2)==null);
+  for(String patch:new String[]{"{'ct':351}","{'colormode':'hs'}","{'colormode':'ct'}","{'on':false}","{'bri':253}","{'xy':[0.3,0.2]}","{'effect':'colorloop'}","{'reachable':false}"}){
+   JSONObject changed=new JSONObject(live.toString()),edit=new JSONObject(patch);
+   String k=edit.keys().next();changed.put(k,edit.get(k));
+   check(p.match(BRIDGE,AREA,4,25,changed,v2)==null);
+  }
+  for(String patch:new String[]{"{'id':'other'}","{'id_v1':'/lights/26'}","{'dimming':{'brightness':70}}","{'dynamics':{'status':'dynamic_palette'}}","{'on':{'on':false}}","{'color':{'xy':{'x':0.41,'y':0.43}}}"}){
+   JSONObject changed=new JSONObject(v2.toString()),edit=new JSONObject(patch);
+   String k=edit.keys().next();changed.put(k,edit.get(k));
+   check(p.match(BRIDGE,AREA,4,25,live,changed)==null);
+  }
+  check(writes==0);
+  reads=0;
+  HueWhiteRestore.check("unit",api.forStop(),BRIDGE,AREA,Collections.singletonMap(25,p.match(BRIDGE,AREA,4,25,live,v2)),()->true,ms->{});
+  check(writes==1&&live.getInt("ct")==369&&"ct".equals(live.getString("colormode")));
+  p.remember(BRIDGE,AREA,4,Collections.singletonMap(25,new JSONObject(reference).put("on",false).toString()));
+  live.put("colormode","xy").put("on",false);v2.getJSONObject("on").put("on",false);
+  check(p.match(BRIDGE,AREA,4,25,live,v2)==null);
+  System.out.println("PASS repeated pauses, identity, manual changes and unchanged recovery snapshot");
+ }
+ static void settlingPause()throws Exception{
+  run("already");
+  scenario="settling";
+  HueEntertainmentApi api=new HueEntertainmentApi(null,"127.0.0.1","fixture123");
+  HueLightRestorer r=new HueLightRestorer(api);
+  v2.put("color_temperature",new JSONObject("{'mirek_valid':true,'mirek':369}"));
+  String reference=r.capture(25);
+  HueWhiteRestore.Pause p=new HueWhiteRestore.Pause();
+  p.remember(BRIDGE,AREA,4,Collections.singletonMap(25,reference));
+  p.arm(100);
+  check(p.epoch()==100&&p.guard()==4&&p.bridge().equals(BRIDGE)&&p.area().equals(AREA));
+  p.remaining().clear();check(p.remaining().size()==1);
+  live.put("colormode","xy").put("ct",184).put("bri",57);
+  v2.getJSONObject("dimming").put("brightness",22.13);
+  check(!p.recheck(AREA,AREA,4,25,live,v2,1));
+  check(!p.recheck(BRIDGE,AREA,5,25,live,v2,1));
+  int[] calls={0};
+  r.onSettling((id,state,resource,attempt)->{
+   calls[0]++;
+   boolean retry=p.recheck(BRIDGE,AREA,4,id,state,resource,attempt);
+   if(attempt==1){
+    check(retry);
+    try{live.put("bri",254).put("ct",368);v2.getJSONObject("dimming").put("brightness",100);
+     v2.getJSONObject("color_temperature").put("mirek",368);}catch(Exception e){throw new AssertionError();}
+   }
+   return retry;
+  });
+  String[] inherited={null};
+  r.observeCaptures((id,state,resource)->inherited[0]=p.match(BRIDGE,AREA,4,id,state,resource));
+  check(new JSONObject(r.capture(25)).getDouble("brightness")==100&&calls[0]==2&&reference.equals(inherited[0]));
+  p.remember(BRIDGE,AREA,4,Collections.singletonMap(25,reference));
+  live.put("bri",184).put("ct",500);
+  v2.getJSONObject("dimming").put("brightness",72.44);
+  calls[0]=0;
+  r.onSettling((id,state,resource,attempt)->{calls[0]++;return p.recheck(BRIDGE,AREA,4,id,state,resource,attempt);});
+  check(new JSONObject(r.capture(25)).getDouble("brightness")==72.44&&calls[0]==3&&inherited[0]==null);
+  check(writes==0);
+  Map<Integer,HueWhiteRestore.White> observed=new HashMap<>();
+  check(p.drift(BRIDGE,AREA,4,25,live,v2,observed)==null); // brightness alone
+  live.put("xy",new JSONArray("[0.4358,0.2207]")).put("bri",96).put("ct",331);
+  v2.put("color_temperature",new JSONObject("{'mirek_valid':false}"));
+  v2.getJSONObject("color").put("xy",new JSONObject("{'x':0.4358,'y':0.2207}"));
+  v2.getJSONObject("dimming").put("brightness",37.55);
+  check(p.drift(AREA,AREA,4,25,live,v2,observed)==null&&p.drift(BRIDGE,AREA,5,25,live,v2,observed)==null);
+  check(p.drift(BRIDGE,AREA,4,25,new JSONObject(live.toString()).put("on",false),v2,observed)==null);
+  check(p.drift(BRIDGE,AREA,4,25,live,new JSONObject(v2.toString()).put("id","other"),observed)==null);
+  check(p.drift(BRIDGE,AREA,4,25,new JSONObject(live.toString()).put("colormode","ct"),v2,observed)==null);
+  check(reference.equals(p.drift(BRIDGE,AREA,4,25,live,v2,observed)));
+  check(observed.size()==1);
+  live.put("ct",500);
+  p.observeStop(api,observed);
+  live.put("ct",331);
+  v2.put("color_temperature",new JSONObject("{'mirek_valid':true,'mirek':500}"));
+  scenario="noDrift";
+  for(String patch:new String[]{"{'on':false}","{'colormode':'ct'}","{'bri':97}","{'xy':[0.3,0.2]}","{'effect':'colorloop'}"}){
+   JSONObject prev=live;live=new JSONObject(prev.toString());
+   JSONObject edit=new JSONObject(patch);String k=edit.keys().next();live.put(k,edit.get(k));
+   HueWhiteRestore.check("unit",api.forStop(),BRIDGE,AREA,p.remaining(),()->true,ms->{},observed);
+   check(writes==0);live=prev;
+  }
+  for(String name:new String[]{"busy","wrongBridge","native"}){
+   scenario=name;
+   try{
+    HueWhiteRestore.check("unit",api.forStop(),BRIDGE,AREA,p.remaining(),()->!name.equals("native"),ms->{},observed);
+    check(!name.equals("wrongBridge"));
+   }catch(IOException expected){check(name.equals("wrongBridge"));}
+   check(writes==0);
+  }
+  scenario="xyDrift";
+  HueWhiteRestore.check("unit",api.forStop(),BRIDGE,AREA,p.remaining(),()->true,ms->{},observed);
+  check(writes==1&&live.getInt("ct")==369&&live.getInt("bri")==254);
+  System.out.println("PASS short XY pause, original CT and brightness, power, edits, ownership and device guards");
+  p.clear();check(p.remaining().isEmpty());
+  System.out.println("PASS transient and persistent brightness, identity and cancellation snapshot");
+ }
  public static void main(String[] args)throws Exception{
   scenario="native guard";
   check(HueWhiteRestore.nativeIdle("false",()->{throw new AssertionError();}));
@@ -152,6 +283,8 @@ class BridgeTransport {
      "brightness","effect","unreachable","busyLamp","changedId","changedUuid","dynamic","effectNow",
      "gradient","stream","offNow","dimmer","otherXY","duringWrite","duringWriteManual","midRound","late","lateManual","validCT","bridgeXY","otherCT","busy","cancel","moving","offline","wrongBridge"};
   for(String name:cases)run(name);
+  repeatedPause();
+  settlingPause();
   System.out.println("PASS "+cases.length+" post-stop white checks");
  }
 }

@@ -18,6 +18,12 @@ final class HueLightRestorer {
   default void updateHs(int id,JSONObject command)throws Exception{throw new IOException("HS update unavailable");}
  }
  private final Api api;
+ interface CaptureObserver { void captured(int id,JSONObject legacy,JSONObject resource); }
+ interface Settling {boolean retry(int id,JSONObject legacy,JSONObject resource,int attempt);}
+ private Settling settling;
+ void onSettling(Settling listener){settling=listener;}
+ private CaptureObserver observer;
+ void observeCaptures(CaptureObserver observer){this.observer=observer;}
  HueLightRestorer(HueEntertainmentApi bridge){this(new Api(){
   private Map<Integer,String> resources;
   public JSONArray lights()throws Exception{return bridge.lightResources();}
@@ -129,6 +135,11 @@ final class HueLightRestorer {
   if("ct".equals(mode)&&legacy.optJSONArray("xy")!=null)
    saved.put("ctXY",legacy.getJSONArray("xy")).put("ctBri",component(legacy,"bri"));
   if("hs".equals(mode))saved.put("hue",checked.hue).put("sat",checked.sat).put("bri",checked.bri);
+  if(settling!=null&&settling.retry(id,legacy,found,attempt)){
+   Diagnostics.event("direct","direct.resume.light_recheck","light="+id+" attempt="+attempt+" bri="+legacy.optInt("bri"));
+   throw new BrightnessCheck.Changed("Light still settling after pause");
+  }
+  if(observer!=null)observer.captured(id,legacy,found);
   return saved.toString();
  }
  private static int component(JSONObject o,String key){

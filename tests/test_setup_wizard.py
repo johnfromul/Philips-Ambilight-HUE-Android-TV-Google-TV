@@ -22,6 +22,15 @@ import static local.tv.hue.SetupFlow.Step.*;
 public class WizardChecks {
  public static void main(String[] args) {
   switch(args[0]){
+   case "manual":
+    assert manualBlock(false,false,false)==null;
+    assert "wizard_probing".equals(manualBlock(false,false,true));
+    for(boolean probing:new boolean[]{false,true}){
+     assert "wizard_switching".equals(manualBlock(false,true,probing));
+     for(boolean switching:new boolean[]{false,true})
+      assert "busy".equals(manualBlock(true,switching,probing));
+    }
+    break;
    case "numbering":
     assert phase(null)==0;
     assert phase(WELCOME)==1 && phase(MODE)==1;
@@ -104,6 +113,7 @@ public class WizardChecks {
     def verify(self, name):
         subprocess.run(['java','-ea','-cp',str(self.work),'local.tv.hue.WizardChecks',name],check=True)
 
+    def test_manual_wizard_block_reason(self): self.verify("manual")
     def test_progress(self): self.verify("numbering")
     def test_bridge_picker(self): self.verify("labels")
     def test_startup(self): self.verify("launch")
@@ -126,10 +136,25 @@ public class WizardChecks {
             self.assertTrue(all(v and v.strip() for v in values.values()))
             return set(values)
         english=strings('')
-        for key in ('mode','direct_info','philips','restore','resume','network','confirm'):
+        for key in ('mode','direct_info','philips','restore','resume','network','confirm','backup_notice'):
             self.assertIn('wizard_'+key,english)
         for tag in ('-cs','-fr','-de','-es','-pl'):
             self.assertEqual(english,strings(tag))
+
+    def test_existing_setup_offers_optional_export_before_choices(self):
+        wizard=(SRC/'SetupWizard.java').read_text()
+        pages=wizard.split('private void render()',1)[1]
+        welcome,rest=pages.split('case RESUME:',1)
+        resume,mode=rest.split('case MODE:',1)
+        self.assertNotIn('offerBackup()',welcome)
+        self.assertLess(resume.index('if(established())offerBackup()'),resume.index('this::resume'))
+        self.assertLess(mode.index('if(fromMenu&&established())offerBackup()'),mode.index('modeButton('))
+        self.assertIn('.putExtra(BackupActivity.EXPORT_ONLY,true)',wizard)
+        backup=(SRC/'BackupActivity.java').read_text()
+        restricted=backup.split('if(exportOnly){',1)[1].split('}else if(recoveryMenu)',1)[0]
+        self.assertIn('add(panel,"backup_export",this::export)',restricted)
+        for unsafe in ('backup_import','backup_wipe','backup_recover','export();'):
+            self.assertNotIn(unsafe,restricted)
 
     def test_reset_and_backup(self):
         self.assertIn('"setup_wizard"',(SRC/'SettingsReset.java').read_text())

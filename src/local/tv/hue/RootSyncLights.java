@@ -39,6 +39,19 @@ final class RootSyncLights implements RootSyncCore.Lights {
    }
   }
  }
+ private java.util.function.BooleanSupplier holding;
+ private int[][] lastSent;
+ private int repeats;
+ private long repeatStart;
+ private String repeatOutput(){
+  StringBuilder s=new StringBuilder();
+  for(EntertainmentMapping.Entry e:mapping){
+   s.append(" rgb16=");
+   for(int v:lastSent[e.pixelIndex-1])s.append(EntertainmentMapping.scale(v,e.brightness)).append(',');
+  }
+  return s.toString();
+ }
+ void holdWhen(java.util.function.BooleanSupplier condition){holding=condition;}
  private LampCalibration calibration;
  private android.content.SharedPreferences tuning;
  private final DirectBlackLevel blackLevel=new DirectBlackLevel();
@@ -58,10 +71,23 @@ final class RootSyncLights implements RootSyncCore.Lights {
   for(EntertainmentMapping.Entry e:mapping)if(e.pixelIndex>lamps.size())throw new IllegalArgumentException("Mapping refers to unconfigured pixel");
   stream.validate(lamps,mapping);
  }
- public void start(List<RootSyncCore.Lamp> lamps)throws Exception{blackLevel.reset();stream.start();}
+ public void start(List<RootSyncCore.Lamp> lamps)throws Exception{lastSent=null;blackLevel.reset();stream.start();}
  public void stop()throws Exception{stream.stop();}
  public void applyFrame(List<RootSyncCore.Lamp> lamps,int[][] rgb)throws Exception{
   if(rgb==null||rgb.length!=lamps.size()||rgb.length>10)throw new IllegalArgumentException("Invalid pixel frame");
+  // Repeat the exact post-calibration, post-black-level frame. Do not
+  // advance any filters or trace stale input as a fresh TV measurement.
+  if(holding!=null&&holding.getAsBoolean()&&lastSent!=null){
+   if(stream.sendFrame(mapping,lastSent)){
+    measureSent(lastSent);
+    if(repeats++==0)repeatStart=System.nanoTime();
+   }
+   return;
+  }
+  if(repeats>0){
+   if(repeats>=3&&traceSession!=null)Diagnostics.event(traceSession,"direct.repeat","frames="+repeats+" ms="+((System.nanoTime()-repeatStart)/1000000L)+repeatOutput());
+   repeats=0;
+  }
   int[][] pixels=new int[10][3];
   for(int i=0;i<rgb.length;i++){
    if(rgb[i]==null||rgb[i].length!=3)throw new IllegalArgumentException("Invalid pixel");
@@ -93,7 +119,7 @@ final class RootSyncLights implements RootSyncCore.Lights {
    if(preview!=null)Diagnostics.error(preview.operation,"calibration.frame.send_failed",error);
    throw error;
   }
-  if(sent)measureSent(pixels);
+  if(sent){measureSent(pixels);if(holding!=null)lastSent=pixels;}
   if(preGate!=null){
    rgbTrace.outputs(sent,preview!=null,minimum);
    for(EntertainmentMapping.Entry e:mapping){

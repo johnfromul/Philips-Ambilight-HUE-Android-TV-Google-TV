@@ -49,20 +49,24 @@ final class TvApiClient {
    }
   }},new SecureRandom());tls=ssl.getSocketFactory();
  }
- private volatile Socket hybridSocket;
- private volatile boolean cancelledRead;
- void cancelHybridRead(){
-  cancelledRead=true;
-  Socket s=hybridSocket;
-  if(s!=null)try{s.close();}catch(IOException ignored){}
+ void cancelHybridRead(){cancelMeasuredStream();}
+ // A streaming client is dedicated to one reader. Interrupt its raw socket
+ // without racing the reader's TLS session cleanup or a replacement socket.
+ private volatile Socket connecting;
+ private volatile boolean cancelled;
+ void cancelMeasuredStream(){
+  cancelled=true;
+  Socket socket=connecting;
+  if(socket!=null)try{socket.close();}catch(IOException ignored){}
  }
  private SSLSocket session;
  private String challenge;
  private void connect() throws Exception {
   trace("tcp.connect.begin");
   Socket raw=new Socket();
-  hybridSocket=raw;
-  try {if(cancelledRead)throw new IOException("Reader stopped");raw.connect(new InetSocketAddress(host,1926),budget(7000));raw.setSoTimeout(budget(readTimeout));trace("tcp.connect.ok");
+  connecting=raw;
+  try {if(cancelled)throw new SocketException("Colour stream closed");
+   raw.connect(new InetSocketAddress(host,1926),budget(7000));raw.setSoTimeout(budget(readTimeout));trace("tcp.connect.ok");
    session=(SSLSocket)tls.createSocket(raw,host,1926,true);
    session.setSoTimeout(budget(readTimeout));session.setEnabledProtocols(new String[]{"TLSv1.2"});trace("tls.handshake.begin");session.startHandshake();trace("tls.handshake.ok");
   }catch(Exception e){raw.close();throw e;}
@@ -126,6 +130,16 @@ final class TvApiClient {
   catch(IOException closed){
    // Some older servers close the persistent connection between frames.
    close();challenge=null;connect();
+   return new JSONObject(request("GET",null,path));
+  }
+ }
+ JSONObject readActivity(boolean context)throws Exception{
+  limitOperationTime(850);
+  if(session==null)openMeasuredStream();
+  String path=context?"/6/context":"/6/activities/tv";
+  try{return new JSONObject(request("GET",null,path));}
+  catch(java.net.SocketException|EOFException closed){
+   openMeasuredStream();
    return new JSONObject(request("GET",null,path));
   }
  }

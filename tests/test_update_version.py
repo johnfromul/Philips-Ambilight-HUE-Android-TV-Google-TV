@@ -20,6 +20,12 @@ class UpdateHarness {
         check(UpdateVersion.preview("1.15.1-test57r"));
         check(UpdateVersion.compare("v1.15.1-test57r", "1.15.1-test56") > 0);
         check(UpdateVersion.compare("v1.15.1-test58", "1.15.1-test57r") > 0);
+        String build165 = "v1.15.1-test59";
+        check(UpdateVersion.eligible(build165, true, true));
+        check(!UpdateVersion.eligible(build165, true, false));
+        check(UpdateVersion.compare(build165, "1.15.1-test58") > 0);
+        check(UpdateVersion.compare(build165, "1.15.1-test59") == 0);
+        check(UpdateVersion.compare(build165, "1.15.1") < 0);
         String build164 = "v1.15.1-test58";
         check(UpdateVersion.eligible(build164, true, true));
         check(!UpdateVersion.eligible(build164, true, false));
@@ -38,6 +44,12 @@ class UpdateHarness {
         check(UpdateVersion.eligible("v1.15.1-test56", true, true));
         check(!UpdateVersion.eligible("v1.15.1-test56", true, false));
         check(UpdateVersion.compare("v1.15.1-test57", "1.15.1-test56") > 0);
+        check(UpdateVersion.preview("1.15.1-test57a-40"));
+        check(UpdateVersion.preview("1.15.1-test57a-tint"));
+        check(UpdateVersion.compare("1.15.1-test57a-tint", "1.15.1-test57a-40")==0);
+        check(UpdateVersion.compare("v1.15.1-test58", "1.15.1-test57a-tint")>0);
+        check(UpdateVersion.compare("1.15.1-test57a-40", "1.15.1-test57a")==0);
+        check(UpdateVersion.compare("v1.15.1-test58", "1.15.1-test57a-40")>0);
         check(UpdateVersion.eligible("v1.15.1-test57", true, true));
         check(!UpdateVersion.eligible("v1.15.1-test57", true, false));
         String next = "v1.15.1-test52";

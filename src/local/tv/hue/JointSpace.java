@@ -141,32 +141,60 @@ final class JointSpace {
   if(Thread.currentThread().isInterrupted())throw new InterruptedException();
   return result;
  }
+ // The caller of the interactive test always gets the full comparison.
+ // During a resume skip Processed only if it cannot affect choose or the warning.
+ static boolean skipProcessed(String mode,Sample measured,boolean resume){
+  if("auto".equals(mode)&&knownBlack())return true;
+  if(!resume)return false;
+  if("measured".equals(mode))return true;
+  return "auto".equals(mode)&&measured.usable()&&
+         (MainMenuFooter.qm161()||measured.lit>0&&measured.changes>0);
+ }
+ static final class Probe {
+  final String mode,source;
+  final int[] sizes;
+  final boolean black;
+  Probe(String mode,String source,int[] sizes,boolean black){
+   this.mode=mode;this.source=source;this.sizes=sizes;this.black=black;
+  }
+  String publish(Context c){
+   c.getSharedPreferences("zone_probe",0).edit().putString("source",source)
+      .putString("side_mask",Integer.toString(positionMask(sizes))).apply();
+   processedBlack=black;
+   Diagnostics.event("zones","probe.selected","mode="+mode+" source="+source);
+   return source;
+  }
+ }
  static String probe(Context c)throws Exception{
+  return inspect(c,selected(c),false).publish(c);
+ }
+ // Background inspection may be discarded. It must not update preferences,
+ // the active colour source, or any device settings.
+ static Probe inspect(Context c,String mode,boolean resume)throws Exception{
   TvApiClient api=new TvApiClient(c);
-  api.limitOperationTime(8000);
-  try{Diagnostics.event("zones","probe.native_power","power="+api.getPower());}
-  catch(Exception e){Diagnostics.error("zones","probe.native_power.failed",e);}
-  api.limitOperationTime(8000);
-  try{Diagnostics.event("zones","probe.ambilight_power","power="+api.getAmbilightPower());}
-  catch(Exception e){Diagnostics.error("zones","probe.ambilight_power.failed",e);}
-  api.limitOperationTime(8000);
+  if(!resume){
+   api.limitOperationTime(8000);
+   try{Diagnostics.event("zones","probe.native_power","power="+api.getPower());}
+   catch(Exception e){Diagnostics.error("zones","probe.native_power.failed",e);}
+   api.limitOperationTime(8000);
+   try{Diagnostics.event("zones","probe.ambilight_power","power="+api.getAmbilightPower());}
+   catch(Exception e){Diagnostics.error("zones","probe.ambilight_power.failed",e);}
+  }
+  if(Thread.currentThread().isInterrupted())throw new InterruptedException();
+  api.limitOperationTime(resume?2500:8000);
   int[] sizes=topology(api.getAmbilightTopology());
-  rememberSides(c,sizes);
   Diagnostics.event("zones","probe.topology","left,top,right,bottom="+Arrays.toString(sizes));
-  String mode=selected(c);
+  if(Thread.currentThread().isInterrupted())throw new InterruptedException();
   Sample measured=measuredProbe(c,sizes,mode);
-  boolean skip=knownBlack()&&"auto".equals(mode);
+  boolean skip=skipProcessed(mode,measured,resume);
   Sample processed=skip?new Sample():sample(c,sizes,true);
   if(Thread.currentThread().isInterrupted())throw new InterruptedException();
   String source=choose(mode,measured,processed);
   Diagnostics.event("zones","probe.decision","mode="+mode+" known_black="+knownBlack()+
       " measured_frames="+measured.frames+" processed_frames="+(skip?"skipped":processed.frames)+" selected="+source);
   if(source==null)throw new IOException("No readable colour source");
-  c.getSharedPreferences("zone_probe",0).edit().putString("source",source).apply();
-  processedBlack=blackDuringProbe(source,measured,processed)||knownBlack()&&"processed".equals(source);
-  if(processedBlack)
-   Diagnostics.event("zones","probe.processed_black","measured_nonblack="+measured.lit);
-  Diagnostics.event("zones","probe.selected","mode="+selected(c)+" source="+source);
-  return source;
+  boolean black=blackDuringProbe(source,measured,processed)||knownBlack()&&"processed".equals(source);
+  if(black)Diagnostics.event("zones","probe.processed_black","measured_nonblack="+measured.lit);
+  return new Probe(mode,source,sizes,black);
  }
 }

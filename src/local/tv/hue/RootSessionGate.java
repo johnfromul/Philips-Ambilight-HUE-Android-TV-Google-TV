@@ -16,6 +16,7 @@ final class RootSessionGate {
   task.start();
  }
  private static synchronized void clearSettling(Thread task){if(settling==task)settling=null;}
+ static boolean settlingWhite(){return settling!=null;}
  static boolean awaitWhite(java.util.function.BooleanSupplier cancelled)throws InterruptedException{
   Thread pending=settling;
   if(pending==null)return false;

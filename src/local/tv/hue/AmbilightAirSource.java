@@ -38,6 +38,48 @@ final class AmbilightAirSource implements RootSyncCore.Source {
  private List<RootSyncCore.Lamp> lamps;
  private volatile Frame latest;
  private volatile IOException receiveError;
+ // Only used after a verified start. All state below belongs to the stream thread.
+ private static final long HOLD_MS=1200, MISSING_MS=100;
+ private BooleanSupplier canHold;
+ private boolean zeroIsStop,holding,remember;
+ private int[][] previous;
+ private long goodAt,heldSince;
+ private int repeats,zeroTicks;
+ void enableGuard(BooleanSupplier active,boolean stopMarker){
+  canHold=active;zeroIsStop=stopMarker;
+ }
+ boolean holding(){return holding;}
+ private boolean repeat(Frame f,long now){
+  // On this Philips build a real black picture has a nonzero floor (256).
+  // Only a completely zero *ten-zone* transport marker qualifies. Other
+  // firmwares still get packet-loss protection, never a new black threshold.
+  boolean marker=zeroIsStop&&f.zero;
+  long age=now-goodAt;
+  boolean missing=now-f.time>=MISSING_MS;
+  boolean active=canHold!=null&&!cancelled.getAsBoolean()&&canHold.getAsBoolean();
+  boolean eligible=previous!=null&&active;
+  if(eligible&&(marker||missing)&&age>=0&&age<HOLD_MS){
+   if(!holding){
+    heldSince=now;repeats=zeroTicks=0;
+    Diagnostics.event(diagnosticId,"direct.air.hold","reason="+(marker?"stop_marker":"gap")+" age_ms="+age);
+   }
+   holding=true;repeats++;if(marker)zeroTicks++;
+   return true;
+  }
+  if(holding){
+   String why=!eligible?"disabled":!marker&&!missing?"input":"limit";
+   Diagnostics.event(diagnosticId,"direct.air.release","reason="+why+" duration_ms="+(now-heldSince)+
+       " age_ms="+age+" repeats="+repeats+" zero_ticks="+zeroTicks);
+  }
+  holding=false;
+  // Never renew the budget from a duplicate or an inactive interval.
+  remember=active&&!marker&&!missing;
+  if(!remember){
+   previous=null;return false;
+  }
+  goodAt=f.time;
+  return false;
+ }
  final RgbTrace rgbTrace=new RgbTrace();
  private DirectColorSmoother smoother;
  private int airCorrection;
@@ -46,7 +88,13 @@ final class AmbilightAirSource implements RootSyncCore.Source {
  private static final class Frame {
   final int[][] zones;
   final long time=SystemClock.elapsedRealtime();
-  Frame(int[][] zones){this.zones=zones;}
+  final boolean zero;
+  Frame(int[][] zones){
+   this.zones=zones;
+   int value=0;
+   for(int[] z:zones)value|=z[0]|z[1]|z[2];
+   zero=value==0;
+  }
  }
  AmbilightAirSource(Context context){this(context,()->false,()->false);}
  AmbilightAirSource(Context context,BooleanSupplier activateAir,BooleanSupplier cancelled){
@@ -210,6 +258,10 @@ final class AmbilightAirSource implements RootSyncCore.Source {
   Frame frame=latest;
   if(!fresh(frame))
    throw new Unavailable(frame!=null);
+  if(repeat(frame,SystemClock.elapsedRealtime())){
+   smoother.pauseAt(System.nanoTime());
+   return previous;
+  }
   int[][] rgb=new int[lamps.size()][];
   for(int i=0;i<rgb.length;i++)rgb[i]=frame.zones[lamps.get(i).angle];
   long now=System.nanoTime();
@@ -220,11 +272,15 @@ final class AmbilightAirSource implements RootSyncCore.Source {
   corrected=AirColorCorrection.highlights(smoother.beforeGain(),filtered,corrected,airProfile);
   if(current!=null){
    HybridMeasured.Sample sample=current.select(frame.zones,frame.time,corrected);
-   if(sample!=null)return current.finish(current.render(sample,now,airProfile.adjust(corrected),rgbTrace,frame.zones),now,true);
+   if(sample!=null)return cacheOutput(current.finish(current.render(sample,now,airProfile.adjust(corrected),rgbTrace,frame.zones),now,true));
    rgbTrace.profile(airProfile);
   }
   int[][] result=rgbTrace.process(now,null,frame.zones,rgb,smoother.beforeGain(),filtered,corrected,false,false,airCorrection);
-  return current==null?result:current.finish(result,now,false,smoother.beforeGain());
+  return cacheOutput(current==null?result:current.finish(result,now,false,smoother.beforeGain()));
+ }
+ private int[][] cacheOutput(int[][] output){
+  if(remember)previous=output;
+  return output;
  }
  public void restore(String marker)throws IOException{
   if(!MARKER.equals(marker))throw new IOException("Unknown Air recovery record");

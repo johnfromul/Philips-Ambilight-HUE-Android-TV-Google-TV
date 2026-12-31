@@ -14,6 +14,8 @@ class SetupLanguages(unittest.TestCase):
   ui=(src/'RootAreasActivity.java').read_text()
   self.assertIn('if(!JointSpace.useAir(this)){showSourceOptions();return;}',ui)
   self.assertIn('updateSourceHelp(airAvailable&&!airChosen)',ui)
+  self.assertIn('SetupStrings.colourHelp(this,airAvailable)',ui)
+  self.assertIn(r'if(!nativeSyncOn&&running&&!areaName.isEmpty())summary+="\n"+String.format(DirectText.get(this,"active_area_summary"),areaName)',ui)
   block=ui.split('private void updateSourceHelp(',1)[1].split('private String smoothTitle',1)[0]
   for part in ('InfoBadge.attach(airSettings,14)','airSettings.setForeground(null)','airSettings.setLongClickable(false)',
                'airSettings.setOnLongClickListener(v->','"advanced_settings"','"source_options"','"air_unused_help"',
@@ -34,7 +36,11 @@ class SetupLanguages(unittest.TestCase):
    self.assertIn(model,menu)
   self.assertIn('append(MODELS)',menu)
   self.assertLess(menu.index('UiStatus.nativeActiveValue()'),menu.index('SpeakerSettings.open('))
-  self.assertIn('ready?String.format(text("shortcut"),text("open")):text("missing")',menu)
+  self.assertIn('if(ready)message.append(" ").append(String.format(text("shortcut"),text("open")))',menu)
+  self.assertIn('else appendWarning(message,text("missing"))',menu)
+  warning=menu.split('private static void appendWarning(',1)[1].split('}',1)[0]
+  self.assertIn(r'message.append("\n\n")',warning)
+  self.assertIn('message.append(warning,new ForegroundColorSpan(UiColors.YELLOW),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)',warning)
   self.assertIn('setPositiveButton(text("open"),(d,w)->open(false))',menu)
   self.assertNotIn('MenuStyle.primary(',menu)
   self.assertIn('BUTTON_NEUTRAL,AlertDialog.BUTTON_NEGATIVE,AlertDialog.BUTTON_POSITIVE',menu)
@@ -80,6 +86,10 @@ public class LanguageHarness {
    if(wifi[0].contains("TAW")||wifi[0].contains("TAFS")||!wifi[0].contains("W6205")||!wifi[0].contains("W6505")||!wifi[0].contains("FS1")||wifi[1].contains("FS1")||wifi[2].contains("FS1"))
     throw new AssertionError(language+" TAW limits and conditional FS1 troubleshooting");
    String context=FeatureStrings.get(c,"speakers_menu");
+   String missing=FeatureStrings.get(c,"speakers_missing");
+   if(!missing.contains("Philips")||!missing.contains("Ambilight")||
+      ("en".equals(language)&&!missing.equals("This app could not open the Philips menu on this TV. Check the TV’s Ambilight settings.")))
+    throw new AssertionError(language+" unavailable speaker menu");
    for(String word:new String[]{"2019","2024","2025","2026","TPM231WW"})
     if(!context.contains(word))throw new AssertionError(language+" menu context "+word);
    if(!FeatureStrings.get(c,"speakers_intro").contains("LED")||!FeatureStrings.get(c,"speakers_intro").contains("Hue")||
@@ -130,6 +140,14 @@ public class LanguageHarness {
    if(guide.contains("\\\\n")||!guide.contains("\\n\\n"))throw new AssertionError(language+" line breaks");
    if(SetupStrings.get(c,"native_dynamic").equals(DirectText.get(c,"dynamic_scene")))throw new AssertionError("Wrong mode");
    String usage=SetupStrings.get(c,"area_usage_help");
+   String name="TV-Bereich 100%";
+   String summary=String.format(DirectText.get(c,"active_area_summary"),name);
+   if(!summary.contains("Hue")||!summary.contains(name)||summary.contains("\\n")||
+      ("en".equals(language)&&!summary.equals("Hue Entertainment Area: "+name+" (in use by this app)")))
+    throw new AssertionError(language+" active area "+summary);
+   String basic=SetupStrings.colourHelp(c,false),full=SetupStrings.colourHelp(c,true);
+   if(basic.contains("Air")||!basic.toLowerCase(java.util.Locale.ROOT).contains("measured")||
+      !full.startsWith(basic+" ")||!full.contains("Air"))throw new AssertionError(language+" conditional Air hint");
    for(String key:new String[]{"skip_help","skip_explain","skip_example"}){
     String hint=SetupStrings.get(c,key);
     if(hint.isEmpty()||hint.equals(key)||hint.toLowerCase(java.util.Locale.ROOT).matches("(?s).*(session|sitzung|sesión|sesji|relaci).*"))

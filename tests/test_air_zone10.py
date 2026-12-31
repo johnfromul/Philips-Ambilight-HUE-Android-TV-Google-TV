@@ -11,14 +11,15 @@ class Air10(unittest.TestCase):
     'Harness.java':r'''package local.tv.hue;
 import java.io.*;import java.net.*;import java.util.*;import java.nio.*;
 class HybridMeasured {
+ boolean fromMeasured;int finished;
  void prepareAir(int[][] r,long t,SyncProfile a,DirectColorSmoother f,long age){}
- void onAir(int[][] z,long t){} int[][] finish(int[][] r,long t,boolean m,int[][]... input){return r;}
+ void onAir(int[][] z,long t){} int[][] finish(int[][] r,long t,boolean m,int[][]... input){finished++;r[0][0]=m?12600:25100;return r;}
  static boolean enabled(android.content.Context c){return false;}
  static class Sample{int[][] mapped;int[][][] edges;}
  HybridMeasured(android.content.Context c,List<RootSyncCore.Lamp> l,String s){}
  SyncProfile profile; boolean blend,borders;int correction;
- int[][] render(Sample s,long now,int[][] a,RgbTrace tr,int[][] z){throw new AssertionError();}
- Sample select(int[][] a,long t,int[][] corrected){throw new AssertionError();}
+ int[][] render(Sample s,long now,int[][] a,RgbTrace tr,int[][] z){return a;}
+ Sample select(int[][] a,long t,int[][] corrected){return fromMeasured?new Sample():null;}
  void close(){}
 }
 class DirectColorCorrection{static int[][] apply(int[][] x,double d){throw new AssertionError();}}
@@ -86,8 +87,52 @@ public class Harness{
   source.rgbTrace.lamp(0,1,9,0,6,result[0],result[0],false,result[0]);
   String sample=source.rgbTrace.finish(System.nanoTime());
   check(sample.contains("FFFF000000000002000F8000"));
-  check(RgbTrace.lastSnapshot.contains("B   0,0,0"));
+  check(RgbTrace.snapshot(key->key).contains("B   0,0,0"));
   check(Arrays.deepEquals(result,new int[][]{{0,0,0},{65535,0,0},{0,0,65535},{5,15,32768}}));
+  source.enableGuard(()->true,true);
+  for(int gap:new int[]{850,863}){
+   long t=gap*100L;
+   int[][] lit=at(t,30000);
+   for(int j=1;j<=5;j++)check(at(t+37*j,0)==lit&&source.holding());
+   android.os.SystemClock.now=t+185+gap-1;
+   check(source.read()==lit&&source.holding());
+   check(at(t+185+gap,256)[0][0]==256&&!source.holding());
+  }
+  int[][] lit=at(100000,30000);
+  android.os.SystemClock.now=100120;
+  check(source.read()==lit&&source.holding());
+  check(at(101199,0)==lit&&source.holding());
+  check(at(101200,0)[0][0]==0&&!source.holding());
+  at(102000,30000);at(102040,0);check(source.holding());
+  source.enableGuard(()->false,true);
+  check(source.read()[0][0]==0&&!source.holding());
+  source.enableGuard(()->true,false);
+  at(103000,30000);check(at(103040,0)[0][0]==0&&!source.holding());
+  // Both Hybrid output paths must retain the final colour on a gap,
+  // not the raw Air zone or an older Measured sample.
+  HybridMeasured hybrid=new HybridMeasured(null,null,"test");
+  set("hybrid",hybrid);
+  source.enableGuard(()->true,true);
+  int[][] air=at(103100,31000);
+  check(air[0][0]==25100&&at(103200,0)==air&&hybrid.finished==1);
+  hybrid.fromMeasured=true;
+  int[][] dark=at(103300,900);
+  check(dark[0][0]==12600&&at(103350,0)==dark&&hybrid.finished==2);
+  android.os.SystemClock.now=103900;
+  check(source.read()==dark&&hybrid.finished==2&&source.holding());
+  hybrid.fromMeasured=false;
+  check(at(104000,45500)[0][0]==25100&&!source.holding()&&hybrid.finished==3);
+  set("hybrid",null);
+  android.os.SystemClock.now=105501;
+  try{source.read();throw new AssertionError("stale frame reused");}
+  catch(AmbilightAirSource.Unavailable expected){}
+ }
+ static int[][] at(long now,int value)throws Exception{
+  android.os.SystemClock.now=now;
+  var ctor=Class.forName("local.tv.hue.AmbilightAirSource$Frame").getDeclaredConstructor(int[][].class);
+  ctor.setAccessible(true);int[][] zones=new int[10][3];
+  for(int[] z:zones)Arrays.fill(z,value);
+  set("latest",ctor.newInstance((Object)zones));return source.read();
  }
 }'''
   }
