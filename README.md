@@ -19,7 +19,7 @@ Use 1–10 standard Philips Hue colour lamps with one Entertainment channel per 
 ## Authors
 
 - **johnfromul** — project author
-- **Toengel** — co-author · [Toengel’s Philips blog](https://toengel.net/philipsblog) · [Support Toengel via PayPal](https://www.paypal.me/PhilipsToengel)
+- <a href="https://github.com/PhilipsToengel"><img src="https://avatars.githubusercontent.com/u/375989255?v=4" width="28" height="28" align="absmiddle" alt=""> <strong>Toengel</strong></a> — co-author · [Toengel’s Philips blog](https://toengel.net/philipsblog) · [Support Toengel via PayPal](https://www.paypal.me/PhilipsToengel)
 
 ## Confirmed Hue light sync
 
