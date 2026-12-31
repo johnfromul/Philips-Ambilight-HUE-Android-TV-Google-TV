@@ -6,8 +6,11 @@ final class TvFeedback {
  static boolean legacy(String firmware){
   return firmware!=null&&firmware.matches("(?i)TPM191E([._-].*)?");
  }
+ static boolean remotePin(String firmware,String model){
+  return legacy(firmware)||((firmware==null||firmware.trim().isEmpty())&&"TPM191E".equalsIgnoreCase(model));
+ }
  static boolean preferPc(String firmware,String failure){
-  return legacy(firmware)||"pin_timeout".equals(failure)||"pin_cancelled".equals(failure);
+  return !legacy(firmware)&&("pin_timeout".equals(failure)||"pin_cancelled".equals(failure));
  }
  static boolean switchOnly(String firmware,String saved,NativeStopState.State state){
   return legacy(firmware)&&state==NativeStopState.State.UNKNOWN&&("On".equals(saved)||"Off".equals(saved));

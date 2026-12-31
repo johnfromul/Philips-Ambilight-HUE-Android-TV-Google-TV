@@ -41,7 +41,7 @@ class Diagnostics {
  static void error(String a,String b,Exception e){}
  static void event(String a,String b,String c){if(b.equals("direct.bottom"))bottom=c;}
 }
-class DirectSmoothing {static DirectColorSmoother create(Context c){return new DirectColorSmoother(0);}}
+class DirectSmoothing {static SyncProfile settings(Context c,String s){return new SyncProfile(s,c.getSharedPreferences("direct_tuning",0)::getInt);} static DirectColorSmoother create(Context c,SyncProfile config){return new DirectColorSmoother(0);}}
 class TvApiClient {
  static JSONObject topology,frame;
  static boolean processed; static int failures,calls;
@@ -90,10 +90,12 @@ public class Harness {
   String marker=source.capture();
   source.start(lamps);
   check(java.util.Arrays.equals(source.read()[0],new int[]{32768,0,32768}));
+  check(!source.rawChanged());
   check(TvApiClient.processed==mode.equals("processed")&&Diagnostics.bottom.contains("virtual"));
   check(JointSpace.positions(c)==511);
   layer.put("left",edge(n,0,0,0,0));layer.put("right",edge(n,n-1,0,0,0));
   check(java.util.Arrays.equals(source.read()[0],new int[]{0,0,0}));
+  check(source.rawChanged());source.read();check(!source.rawChanged());
   source.restore(marker);
   // A fresh start must respect a real bottom even if the cached topology lacked one.
   t.put("bottom",1);layer.put("bottom",edge(1,0,9,13,16));source.start(lamps);
@@ -175,7 +177,7 @@ public class Harness {
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(text)
             code=ROOT/'src/local/tv/hue'
-            names=('JointSpace','DirectTvApiSource','RootSyncCore','DirectZoneMapper',
+            names=('SyncProfile','AirColorCorrection','RgbTrace','JointSpace','MeasuredEdges','TopZoneTrace','DirectTvApiSource','RootSyncCore','DirectZoneMapper',
                    'DirectColorSmoother','DirectColorCorrection','DirectBorderCompensator')
             subprocess.run(['javac','-d',folder,*[code/(name+'.java') for name in names],*root.rglob('*.java')],check=True)
             subprocess.run(['java','-cp',folder,'local.tv.hue.Harness'],check=True)

@@ -29,11 +29,18 @@ final class RootSyncEngine {
   channels=mapping.clone();
   HueLightRestorer restorer=new HueLightRestorer(api);
   session=new HueEntertainmentSession(activity,host,appKey,clientKey,bridgeId,areaId);
-  core=new RootSyncCore(store,new RootSyncLights(restorer,session,mapping,new LampCalibration(activity,bridgeId,diagnosticId)),source);
+  RootSyncLights lights=new RootSyncLights(restorer,session,mapping,new LampCalibration(activity,bridgeId,diagnosticId),
+      app.getSharedPreferences("direct_tuning",0));
+  if(source instanceof DirectTvApiSource)lights.traceTop(((DirectTvApiSource)source).trace,diagnosticId,lamps);
+  if(source instanceof DirectTvApiSource)lights.traceRgb(((DirectTvApiSource)source).rgbTrace,diagnosticId);
+  else if(source instanceof AmbilightAirSource)lights.traceRgb(((AmbilightAirSource)source).rgbTrace,diagnosticId);
+  core=new RootSyncCore(store,lights,source);
  }
  // All operations belong on one background worker. A failed recovery must be retried.
  void start()throws Exception{RootSessionGate.claim(this);try{core.start(lamps);ownsGate=true;}catch(Exception e){RootSessionGate.release(this);throw e;}}
- void tick()throws Exception{core.tick();}
+ boolean tickUnlessPaused(java.util.function.Predicate<Exception> pause)throws Exception{
+  return core.tickUnlessPaused(pause);
+ }
  void stop(boolean normal,boolean dark,boolean inspect,String id)throws Exception{
   // Failed starts release the gate in start(). Another owner may already have a journal.
   if(!ownsGate)return;
@@ -50,8 +57,18 @@ final class RootSyncEngine {
     }
    }
    java.util.Map<Integer,String> before=null;
-   if(inspect&&!dark&&delivered()>0){
+   if((inspect||dark)&&delivered()>0){
     try{before=store.load();}catch(Exception e){Diagnostics.error(id,"direct.stop.snapshot_unavailable",e);}
+    // A blackout must never restore a previously lit lamp.
+    if(dark&&before!=null){
+     java.util.Map<Integer,String> off=new java.util.LinkedHashMap<>();
+     for(java.util.Map.Entry<Integer,String> item:before.entrySet()){
+      try{
+       if(Boolean.FALSE.equals(new org.json.JSONObject(item.getValue()).opt("on")))off.put(item.getKey(),item.getValue());
+      }catch(org.json.JSONException ignored){}
+     }
+     before=off.isEmpty()?null:off;
+    }
    }
    long guard=NativeObservation.token();
    boolean ownWhite=false;
@@ -59,7 +76,7 @@ final class RootSyncEngine {
     if(HueWhiteRestore.hasWhite(before))ownWhite=session.ownsAreaBeforeStop();
    }catch(Exception e){Diagnostics.error(id,"direct.stop.white_precheck",e);}
    core.stopNormally();
-   if(before!=null){
+   if(before!=null&&!dark){
     compareModes(id,before);
     if(ownWhite){
      try{
@@ -73,8 +90,21 @@ final class RootSyncEngine {
     long epoch=RootSessionGate.epoch(),token=NativeObservation.token();
     observeBlackout(id,0,epoch,token);
     NativeObservation.afterStop(token,seconds->observeBlackout(id,seconds,epoch,token));
+    if(ownWhite)checkOffWhites(id,before,epoch,guard);
    }
   }finally{ownsGate=false;RootSessionGate.release(this);}
+ }
+ // The Bridge can report XY several seconds after release. Do not delay
+ // waiting for Ambilight or block a new start while these readings settle.
+ private void checkOffWhites(String id,java.util.Map<Integer,String> off,long epoch,long guard){
+  RootSessionGate.settleWhite(()->{
+   try{
+    HueWhiteRestore.check(id,api.forStop(),bridgeId,areaId,off,
+      ()->RootSessionGate.epoch()==epoch&&whiteAllowed(guard,id)&&RootSessionGate.epoch()==epoch,
+      Thread::sleep);
+   }catch(InterruptedException interrupted){Thread.currentThread().interrupt();}
+   catch(Exception failure){Diagnostics.error(id,"direct.stop.white_error",failure);}
+  });
  }
  // After reboot HueIsActive can be unset until the first native session.
  // An unknown value alone must never authorize a colour change.
@@ -102,14 +132,18 @@ final class RootSyncEngine {
    org.json.JSONObject all=api.readAfterStop();
    if(seconds>0&&(!RootSessionGate.idleSince(epoch)||!NativeObservation.current(token)))return;
    int off=0,on=0;
+   StringBuilder states=new StringBuilder();
    for(RootSyncCore.Lamp lamp:lamps){
     org.json.JSONObject light=all.optJSONObject(Integer.toString(lamp.id));
     org.json.JSONObject state=light==null?null:light.optJSONObject("state");
-    if(state==null||!Boolean.TRUE.equals(state.opt("reachable")))continue;
-    if(Boolean.FALSE.equals(state.opt("on")))off++;
-    else if(Boolean.TRUE.equals(state.opt("on")))on++;
+    Object power=state!=null&&Boolean.TRUE.equals(state.opt("reachable"))?state.opt("on"):null;
+    if(states.length()>0)states.append(',');
+    states.append(lamp.id).append(':');
+    if(Boolean.FALSE.equals(power)){off++;states.append("off");}
+    else if(Boolean.TRUE.equals(power)){on++;states.append("on");}
+    else states.append("unknown");
    }
-   Diagnostics.event(id,"direct.blackout.observed",phase+" off="+off+" on="+on+" unknown="+(lamps.size()-off-on));
+   Diagnostics.event(id,"direct.blackout.observed",phase+" off="+off+" on="+on+" unknown="+(lamps.size()-off-on)+" by_id="+states);
   }catch(Exception e){Diagnostics.event(id,"direct.blackout.unverified",phase+" type="+e.getClass().getSimpleName());}
  }
  // Record the immediate state separately. The Bridge may still be transitioning.

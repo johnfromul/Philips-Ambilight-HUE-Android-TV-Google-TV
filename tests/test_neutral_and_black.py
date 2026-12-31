@@ -80,7 +80,49 @@ public class NeutralHarness {
    }
   }
  }
+ static void floorCheck(){
+  DirectBlackLevel gate=new DirectBlackLevel();
+  int[][] pixels=new int[10][3];
+  for(int brightness=1;brightness<=10;brightness++){
+   EntertainmentMapping.Entry[] map={new EntertainmentMapping.Entry(9,2,brightness)};
+   for(int percent=1;percent<=10;percent++){
+    int floor=Math.round(65535*percent/100f);
+    pixels[0]=grey(1);pixels[1]=grey(0);
+    gate.apply(map,pixels,percent);
+    int scaled=EntertainmentMapping.scale(floor,brightness);
+    HueStreamV2Frame.Channel out=EntertainmentMapping.channels(map,pixels)[0];
+    check(out.red==scaled&&out.green==scaled&&out.blue==scaled&&out.id==9);
+    check(pixels[0][0]==1);
+    for(int n=0;n<=floor+1;n++){
+     pixels[1]=new int[]{n,n/2,0};
+     gate.apply(map,pixels,percent);
+     check(pixels[1][0]==Math.max(n,floor));
+     check(pixels[1][0]-pixels[1][2]==n&&pixels[1][1]-pixels[1][2]==n/2);
+    }
+    pixels[1]=new int[]{65430,270,9};gate.apply(map,pixels,percent);
+    check(Arrays.equals(pixels[1],new int[]{65430,270,9}));
+   }
+  }
+ }
+ static void liveCheck(){
+  DirectBlackLevel gate=new DirectBlackLevel();
+  int[][] pixels=new int[10][3];
+  EntertainmentMapping.Entry[] map={new EntertainmentMapping.Entry(1,1,6),new EntertainmentMapping.Entry(0,2,10)};
+  int[] levels={0,2,3,2,0,10,-1,11,2147483647};
+  int[] expected={0,787,1180,787,0,3932,0,0,0};
+  for(int i=0;i<levels.length;i++){
+   pixels[0]=grey(0);pixels[1]=new int[]{60000,0,0};
+   gate.apply(map,pixels,levels[i]);
+   HueStreamV2Frame.Channel[] out=EntertainmentMapping.channels(map,pixels);
+   check(out[0].red==expected[i]&&out[0].red==out[0].blue);
+   check(out[1].red==60000&&out[1].green==0&&out[1].blue==0);
+  }
+  pixels[0]=grey(0);gate.apply(map,pixels,3);
+  pixels[0]=grey(120);gate.apply(map,pixels,0);check(pixels[0][0]==0);
+ }
  public static void main(String[] args){
+  if("floor".equals(args[0])){floorCheck();return;}
+  if("live".equals(args[0])){liveCheck();return;}
   if("grey".equals(args[0]))greyCheck();else gateCheck();
  }
 }
@@ -102,3 +144,9 @@ class NeutralTests(unittest.TestCase):
 
     def test_per_lamp_low_level_hysteresis_after_scaling(self):
         subprocess.run(['java', '-cp', self.work, 'local.tv.hue.NeutralHarness', 'gate'], check=True)
+
+    def test_floor_respects_lamp_levels_and_colour_transitions(self):
+        subprocess.run(['java', '-cp', self.work, 'local.tv.hue.NeutralHarness', 'floor'], check=True)
+
+    def test_floor_updates_and_returns_to_black(self):
+        subprocess.run(['java', '-cp', self.work, 'local.tv.hue.NeutralHarness', 'live'], check=True)

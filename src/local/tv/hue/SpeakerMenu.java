@@ -49,7 +49,7 @@ final class SpeakerMenu {
    message.append("\n\n").append(text("pair"));
    message.append("\n\n");
    message.append(text("wifi"),new ForegroundColorSpan(UiColors.YELLOW),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-   builder.setMessage(message);
+   builder.setView(HelpPanel.body(host,message,HelpLink.PHILIPS));
   }
   if(ready){
    builder.setNeutralButton(back,null)

@@ -103,6 +103,13 @@ public final class RootSyncService extends Service {
   BridgeMonitor monitor=bridgeStatus;
   return "running".equals(state)&&monitor!=null&&monitor.confirmed();
  }
+ static boolean wizardVerified(){
+  BridgeMonitor monitor=bridgeStatus;
+  if(!"running".equals(state)||monitor==null)return false;
+  long sent=monitor.lastFrame;
+  return SetupFlow.verified(monitor.ownedRecently(),sent>=0&&SystemClock.elapsedRealtime()-sent<3000,
+      monitor.source!=null,monitor.source!=null&&monitor.source.receivingColors());
+ }
  static String activeAreaName(){SessionInfo session=activeSession;return session==null?"":session.areaName;}
  static String failureKey(){return failureKey;}
  @Override public IBinder onBind(Intent intent){return null;}
@@ -176,7 +183,7 @@ public final class RootSyncService extends Service {
   private final EntertainmentAreaSelection.ChannelWatch channels;
   private final String area;
   private final AmbilightAirSource source;
-  private volatile long confirmedAt=-1;
+  private volatile long confirmedAt=-1, lastFrame=-1;
   private volatile long lastOwned=SystemClock.elapsedRealtime(); // already checked at lease.start()
   private volatile String ended;
   String stopReason(){
@@ -193,10 +200,12 @@ public final class RootSyncService extends Service {
    this.channels=channels;
   }
 
-  boolean confirmed(){
+  boolean ownedRecently(){
    long time=confirmedAt;
-   return !stopRequested.get()&&time>=0&&SystemClock.elapsedRealtime()-time<=10000
-       &&source!=null&&source.receivingColors();
+   return !stopRequested.get()&&ended==null&&time>=0&&SystemClock.elapsedRealtime()-time<=10000;
+  }
+  boolean confirmed(){
+   return ownedRecently()&&source!=null&&source.receivingColors();
   }
 
   @Override public void run(){
@@ -246,9 +255,9 @@ public final class RootSyncService extends Service {
   return allowLounge()&&JointSpace.useAir(this)&&"true".equals(UiStatus.lounge());
  }
  private final class TvStatusMonitor implements Runnable {
-  private static final long MAX_UNVERIFIED_MS=15000;
+  private final JointSpaceStatus joint;
+  private JointSpaceStatus.Decision previous=JointSpaceStatus.Decision.OK;
   private final String id;
-  private volatile long lastVerified=android.os.SystemClock.elapsedRealtime();
   private volatile long unavailableSince=-1;
   private volatile boolean verifiedAir;
   private volatile String confirmedStop;
@@ -259,17 +268,51 @@ public final class RootSyncService extends Service {
   private boolean transition;
   TvStatusMonitor(String id,PhilipsSession reader,AmbilightAirSource air){
    this.id=id;this.reader=reader;this.air=air;
+   joint=air==null?new JointSpaceStatus(SystemClock.elapsedRealtime()):null;
   }
   private boolean current(){
    SessionInfo info=activeSession;
    return info!=null&&info.id.equals(id)&&!stopRequested.get()&&!Thread.currentThread().isInterrupted();
   }
-  String stopReason(){
-   if(confirmedStop!=null)return confirmedStop;
-   long since=usingAir?unavailableSince:lastVerified;
-   long limit=usingAir?airLimit(verifiedAir,airEnabledInferred()):MAX_UNVERIFIED_MS;
-   return since>=0&&android.os.SystemClock.elapsedRealtime()-since>=limit
-       ?"tv_status_unverified":null;
+  boolean pauseOnAirGap(Exception failure){
+   if(!(failure instanceof AmbilightAirSource.Unavailable)||air==null||!current()
+       ||!((AmbilightAirSource.Unavailable)failure).received||air.receivingFrames()
+       ||!interactive()||!UiStatus.paired(RootSyncService.this))return false;
+   // The next regular status check can be several seconds away. Read the
+   // actual style, never the legacy endpoint that reports Off on HDMI gaps.
+   long start=SystemClock.elapsedRealtime();
+   try{
+    TvApiClient tv=new TvApiClient(RootSyncService.this,id);
+    tv.limitOperationTime(1200);
+    String power=tv.getPower();
+    String style="Off".equals(power)?tv.menuPower():"unknown";
+    boolean special="true".equals(UiStatus.lounge())||"true".equals(UiStatus.ambisleep());
+    boolean cancel=!current()||!interactive()||"true".equals(UiStatus.nativeActiveValue())
+        ||confirmedStop!=null&&!"ambilight_off".equals(confirmedStop);
+    boolean off=DirectPause.airOff(power,style,air.receivingFrames(),special,cancel);
+    Diagnostics.event(id,"direct.air.gap_check","style="+style+" native="+power+" pause="+off
+        +" elapsed_ms="+(SystemClock.elapsedRealtime()-start));
+    return off;
+   }catch(InterruptedException interrupted){Thread.currentThread().interrupt();}
+   catch(Exception unavailable){Diagnostics.error(id,"direct.air.gap_check_failed",unavailable);}
+   return false;
+  }
+  String stopReason(boolean owned){
+   String stop=confirmedStop;
+   if(stop!=null)return stop;
+   if(joint==null){
+    long since=unavailableSince;
+    return since>=0&&SystemClock.elapsedRealtime()-since>=airLimit(verifiedAir,airEnabledInferred())
+        ?"tv_status_unverified":null;
+   }
+   JointSpaceStatus.Decision decision=joint.evaluate(SystemClock.elapsedRealtime(),owned);
+   if(decision!=previous){
+    previous=decision;
+    Diagnostics.event(id,"direct.tv_status.guard","decision="+decision+" owned="+owned);
+   }
+   stop=confirmedStop;
+   if(stop!=null)return stop;
+   return decision==JointSpaceStatus.Decision.EXPIRED?"tv_status_unverified":null;
   }
   @Override public void run(){
    long delay=5000;
@@ -279,6 +322,7 @@ public final class RootSyncService extends Service {
     try{
      Thread.sleep(delay);
      if(!current())return;
+     if(joint!=null)joint.begin(SystemClock.elapsedRealtime());
      DirectStatus tv=DirectStatus.read(RootSyncService.this,id,retry,reader);
      if(!current())return;
      String nativePower=tv.nativePower;
@@ -345,7 +389,8 @@ public final class RootSyncService extends Service {
      if("Off".equals(ambilight)){confirmedStop="ambilight_off";return;}
      if(!"Off".equals(nativePower)||!"On".equals(ambilight))
       throw new java.io.IOException("TV status unavailable");
-     lastVerified=android.os.SystemClock.elapsedRealtime();
+     long lastVerified=SystemClock.elapsedRealtime();
+     if(joint!=null)joint.verified(lastVerified);
      if(retry)Diagnostics.event(id,"direct.tv_status.recovered","outage_ms="+(lastVerified-unavailableSince));
      if(retry&&current())retryKey="";
      unavailableSince=-1;
@@ -368,6 +413,8 @@ public final class RootSyncService extends Service {
       Diagnostics.error(id,"direct.tv_status."+check+".retry",e);
      }
      retry=true;delay=usingAir?2000:500;
+    }finally{
+     if(joint!=null)joint.finish();
     }
    }
   }
@@ -639,6 +686,18 @@ public final class RootSyncService extends Service {
     lastIssue=new SyncIssue(diagnosticId,bridge,configuredArea,available);
     state="error";return "offline";
    }
+   // A quick Off -> On can race the Bridge's delayed return to XY. Let
+   // the previous CT correction finish before taking another snapshot.
+   long settlingSince=SystemClock.elapsedRealtime();
+   if(RootSessionGate.awaitWhite(stopRequested::get)){
+    if(stopRequested.get())return stopReason;
+    Diagnostics.event(diagnosticId,"direct.resume.white_wait","elapsed_ms="+(SystemClock.elapsedRealtime()-settlingSince));
+    stage="tv_ambilight";
+    DirectStatus again=DirectStatus.whileWaiting(this,diagnosticId,true);
+    if("On".equals(again.nativePower))return stopReason="native_sync_enabled";
+    if(!"Off".equals(again.nativePower)||!"On".equals(again.ambilight)||again.ambilightFallback)
+     return stopReason="ambilight_off";
+   }
    // No unattended creation for temporary subsets. The area may be busy
    // while the Philips native service is still releasing its stream.
    stage="area_owner";
@@ -711,6 +770,8 @@ public final class RootSyncService extends Service {
     Diagnostics.event(diagnosticId,"direct.frame_stream","elapsed_ms="+(android.os.SystemClock.elapsedRealtime()-startMs));
     long window=System.nanoTime(),total=0,max=0;int frames=0;long sent=engine.delivered();
     TvStatusMonitor monitor=new TvStatusMonitor(diagnosticId,reader,ownership.source);
+    java.util.function.Predicate<Exception> pause=air?monitor::pauseOnAirGap:null;
+    DirectTvApiSource jointSource=air?null:(DirectTvApiSource)source;
     boolean loungeEnabled=air&&allowLounge(),inLounge=false;
     long nextLoungeCheck=0,standbySince=-1;
     monitorThread=new Thread(monitor,"direct-tv-status");
@@ -741,12 +802,16 @@ public final class RootSyncService extends Service {
       inLounge=false;nextLoungeCheck=0;standbySince=-1;
      }
      if(inLounge&&network.blocked()){stopReason=BRIDGE_LOST;break;}
-     String statusStop=monitor.stopReason();
+     String statusStop=monitor.stopReason(!air&&ownership.ownedRecently());
      if(statusStop!=null){stopReason=statusStop;break;}
      String bridgeStop=ownership.stopReason();
      if(bridgeStop!=null){stopReason=bridgeStop;break;}
      long begin=System.nanoTime();
-     engine.tick();
+     long beforeSend=engine.delivered();
+     if(!engine.tickUnlessPaused(pause)){stopReason="ambilight_off";break;}
+     if(engine.delivered()>beforeSend)ownership.lastFrame=SystemClock.elapsedRealtime();
+     if(jointSource!=null&&engine.delivered()>beforeSend)
+      monitor.joint.delivered(SystemClock.elapsedRealtime(),jointSource.rawChanged());
      if(firstDelivery&&engine.delivered()>0){
       firstDelivery=false;
       Diagnostics.event(diagnosticId,"direct.first_sent","elapsed_ms="+(android.os.SystemClock.elapsedRealtime()-startMs));

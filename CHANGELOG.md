@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.15.1-test58 (development preview, build 164)
+
+- **Setup wizard.** Connect the Bridge, pair the TV, choose a colour source and assign your lights. Manual setup and backup restoration remain available.
+- **Hybrid Direct Sync.** On supported TVs, combine Ambilight Air with JointSpace Measured for shadow detail and optional Measured highlights. Choose Off, Standard or Fast for Hybrid response and adjust smoothing independently. Restart Direct Sync after saving changes.
+- **Colour and brightness.** Save brightness, gamma, saturation and black threshold separately for Air, Measured and Processed. Air also offers colour correction and highlight compression. TVs without Air show the JointSpace profiles.
+- **TV pairing on TPM191E.** Enter the PIN using the remote in a dialog or an optional floating panel. The existing computer method remains available.
+- **Diagnostics and recovery.** Inspect the latest RGB sample and export zone and lamp readings with Hybrid transition details. This build also improves handling of interrupted sync and the restoration of white lights.
+
+See the [installation and testing notes](docs/RELEASE-1.15.1-test58.md).
+
 ## 1.15.1-test56 (development preview)
 
 Build 134 recovers interrupted starts with an inactive Entertainment area, checks white temperature after a manual stop and improves native Bridge identification. It adds Air zone 10, clearer startup messages, updated French translations and Mac Terminal pairing help. See the [release notes and recovery instructions](docs/RELEASE-1.15.1-test56.md).

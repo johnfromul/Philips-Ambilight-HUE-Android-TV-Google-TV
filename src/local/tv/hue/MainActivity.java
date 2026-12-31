@@ -94,7 +94,7 @@ public class MainActivity extends Activity {
   LinearLayout screen=new MenuLayout(this);screen.setOrientation(LinearLayout.VERTICAL);screen.setBackgroundColor(Color.rgb(25,38,65));
   screen.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   footer=new MainMenuFooter(this);screen.addView(footer,new LinearLayout.LayoutParams(-1,-2));
-  setContentView(screen); restoreMenuFocus();
+  setContentView(SetupWizard.childPage(this,screen)); restoreMenuFocus();
   if(getIntent().getBooleanExtra(OPEN_WIZARD,false)){
    if(state==null)openNativeWizard();
   }else command(getIntent());
@@ -149,7 +149,7 @@ public class MainActivity extends Activity {
   status.setText("");
   status.setTextColor(Color.WHITE);
   statusGeneration++;
-  startActivityForResult(new Intent(this,LightsActivity.class),SETUP_REQUEST);
+  startActivityForResult(SetupWizard.childIntent(this,LightsActivity.class,SetupFlow.Step.NATIVE_LIGHTS),SETUP_REQUEST);
  }
  @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);
   if(request==SETUP_REQUEST){

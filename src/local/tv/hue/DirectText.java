@@ -6,13 +6,22 @@ final class DirectText {
   String l=c.getResources().getConfiguration().locale.getLanguage();int i="cs".equals(l)?0:"de".equals(l)?2:"fr".equals(l)?3:"es".equals(l)?4:"pl".equals(l)?5:1;
   String[] a;
   switch(key){
+   case "black_floor":a=new String[]{"Minimální jas při černém obrazu","Minimum brightness on black","Mindesthelligkeit bei Schwarz","Luminosité minimale sur image noire","Brillo mínimo en negro","Minimalna jasność przy czerni"};break;
+   case "black_floor_help":a=new String[]{
+    "Při 0 % světlo v černé zóně zhasne. Pro slabý bílý svit třeba při titulcích zkuste 1–3 % z nastaveného jasu každého světla. Šipkami vlevo a vpravo změníte hodnotu ihned. Volba platí jen pro přímou synchronizaci. V nativním režimu řídí jas Philips.",
+    "At 0%, a light goes dark when its zone is black. For a soft white glow during credits, try 1–3% of each light’s set brightness. Left and right change the level immediately. This applies only to Direct Sync. Philips controls brightness in Native Mode.",
+    "Bei 0 % erlischt die Lampe, wenn ihr Bildbereich schwarz ist. Für einen sanften weißen Schimmer, z. B. beim Abspann, versuchen Sie 1–3 % der eingestellten Helligkeit jeder Lampe. LINKS und RECHTS ändern den Wert sofort. Gilt nur für die direkte Synchronisierung. Im nativen Modus regelt Philips die Helligkeit.",
+    "À 0 %, la lampe s’éteint quand sa zone de l’image est noire. Pour une faible lueur blanche pendant le générique, essayez 1 à 3 % de la luminosité réglée pour chaque lampe. Les flèches gauche et droite modifient la valeur immédiatement. Ce réglage s’applique à la synchronisation directe seule. En mode natif, Philips gère la luminosité.",
+    "Al 0 %, la lámpara se apaga si su zona está en negro. Para una luz blanca tenue durante los créditos, prueba con un 1–3 % del brillo de cada lámpara. Las flechas izquierda y derecha cambian el valor al instante. Solo se aplica a la sincronización directa. En modo nativo, Philips controla el brillo.",
+    "Przy 0 % lampa gaśnie, gdy jej strefa jest czarna. Aby uzyskać delikatną białą poświatę podczas napisów, wypróbuj 1–3 % jasności ustawionej dla każdej lampy. Strzałki w lewo i w prawo od razu zmieniają wartość. Opcja dotyczy tylko synchronizacji bezpośredniej. W trybie natywnym jasnością steruje Philips."
+   };break;
    case "source_auto_hint":a=new String[]{"Automatika porovná oba zdroje JointSpace. Pokud processed vrací jen černou a measured barvy, použije measured.","Automatic compares both JointSpace sources. If processed returns only black and measured has colour, it uses measured.","Automatik prüft beide JointSpace-Quellen. Liefert processed nur Schwarz und measured Farben, wird measured verwendet.","Le mode automatique compare les deux sources JointSpace. Si processed ne renvoie que du noir et measured des couleurs, il choisit measured.","El modo automático compara ambas fuentes JointSpace. Si processed solo devuelve negro y measured ofrece colores, elige measured.","Tryb automatyczny porównuje oba źródła JointSpace. Jeśli processed zwraca tylko czerń, a measured kolory, wybiera measured."};break;
    case "source_measured_hint":a=new String[]{"Barvy vycházejí z obrazu. Změna stylu Ambilight je obvykle neovlivní.","Colours follow the picture. Changing the Ambilight style usually has no effect.","Die Farben folgen dem Bild. Der Ambilight-Stil hat meist keinen Einfluss.","Les couleurs suivent l’image. Le style Ambilight est généralement sans effet.","Los colores siguen la imagen. El estilo Ambilight no suele afectarles.","Kolory zależą od obrazu. Zmiana stylu Ambilight zwykle nie ma na nie wpływu."};break;
    case "source_processed_hint":a=new String[]{"Podle TV mohou barvy zohlednit styl Ambilight. Pokud Hue zůstanou zhasnuté, zkuste automatiku nebo measured.","Depending on the TV, colours may reflect the Ambilight style. If Hue lights stay dark, try Automatic or measured.","Je nach TV kann der Ambilight-Stil die Farben beeinflussen. Bleiben die Hue-Lampen dunkel, wählen Sie Automatik oder measured.","Selon le téléviseur, le style Ambilight peut influer sur les couleurs. Si les lampes Hue restent éteintes, essayez le mode automatique ou measured.","Según el televisor, el estilo Ambilight puede afectar a los colores. Si las luces Hue siguen apagadas, pruebe el modo automático o measured.","W zależności od telewizora styl Ambilight może wpływać na kolory. Jeśli światła Hue pozostają zgaszone, wybierz tryb automatyczny lub measured."};break;
    case "processed_unsupported":a=new String[]{
     "Tento firmware vrací v Processed jen černou. Zvolte Measured.",
     "Processed returns only black on this firmware. Select Measured.",
-    "Processed liefert bei dieser Firmware nur Schwarz. Wählen Sie Measured.",
+    "\"JointSpace / processed\" liefert bei dieser TV-Firmware nur Schwarz. Wählen Sie \"JointSpace / measured\".",
     "Avec ce micrologiciel, Processed ne renvoie que du noir. Choisissez Measured.",
     "Con este firmware, Processed solo devuelve negro. Elige Measured.",
     "W tej wersji oprogramowania Processed zwraca tylko czerń. Wybierz Measured."
@@ -50,12 +59,12 @@ final class DirectText {
    case "exit_only":a=new String[]{"Ukončit","Exit","Beenden","Quitter","Salir","Zamknij"};break;
    case "air_intro":a=new String[]{"Ambilight Air je interní název funkce Philips Wireless Home Speakers.","Ambilight Air is the internal name of Philips Wireless Home Speakers.","Ambilight Air ist der interne Name von Philips Wireless Home Speakers.","Ambilight Air est le nom interne de Philips Wireless Home Speakers.","Ambilight Air es el nombre interno de Philips Wireless Home Speakers.","Ambilight Air to wewnętrzna nazwa funkcji Philips Wireless Home Speakers."};break;
    case "air_receiver_help":a=new String[]{
-    "Pokud se průvodce neotevře, stiskněte Home a v nastavení Ambilightu na TV otevřete Philips Wireless Home Speakers. Zpět na této obrazovce zastaví přijímač. Pro párování běží nejvýše 10 minut. Přímá synchronizace má vlastní přijímač.",
-    "If the wizard doesn’t open, press Home and open Philips Wireless Home Speakers in the TV’s Ambilight settings. Back on this screen stops the receiver. It runs for up to 10 minutes for pairing. Direct Sync uses its own receiver.",
-    "Falls sich der Assistent nicht öffnet, drücken Sie Home und öffnen Sie Philips Wireless Home Speakers in den Ambilight-Einstellungen des Fernsehers. Zurück beendet hier den Empfänger. Er läuft zum Koppeln bis zu 10 Minuten. Die direkte Synchronisierung hat einen eigenen Empfänger.",
-    "Si l’assistant ne s’ouvre pas, appuyez sur Accueil et ouvrez Philips Wireless Home Speakers dans les réglages Ambilight du téléviseur. Sur cet écran, la touche Retour arrête le récepteur. Il reste actif 10 minutes au maximum pour l’association. La synchronisation directe utilise son propre récepteur.",
-    "Si el asistente no se abre, pulsa Inicio y abre Philips Wireless Home Speakers en los ajustes de Ambilight del televisor. Atrás en esta pantalla detiene el receptor. Funciona hasta 10 minutos para el emparejamiento. La sincronización directa usa su propio receptor.",
-    "Jeśli kreator się nie otworzy, naciśnij Home i otwórz Philips Wireless Home Speakers w ustawieniach Ambilight telewizora. Wstecz na tym ekranie wyłącza odbiornik. Działa on do 10 minut podczas parowania. Synchronizacja bezpośrednia ma osobny odbiornik."};break;
+    "Pokud se průvodce neotevře, stiskněte Home a v nastavení Ambilightu na TV otevřete Philips Wireless Home Speakers. Na párování máte 10 minut. Potom se sem vraťte, stiskněte Zpět a spusťte přímou synchronizaci.",
+    "If the wizard doesn’t open, press Home and open Philips Wireless Home Speakers in the TV’s Ambilight settings. You have 10 minutes to pair. When done, return here, press Back and start Direct Sync.",
+    "Falls sich der Assistent nicht öffnet, drücken Sie Home und öffnen Sie „Philips Wireless Home Speakers“ in den Ambilight-Einstellungen. Sie haben 10 Minuten zum Koppeln. Kehren Sie anschließend hierher zurück, drücken Sie ZURÜCK und starten Sie die direkte Synchronisierung.",
+    "Si l’assistant ne s’ouvre pas, appuyez sur Accueil et ouvrez Philips Wireless Home Speakers dans les réglages Ambilight. Vous avez 10 minutes pour l’association. Revenez ici, appuyez sur Retour et lancez la synchronisation directe.",
+    "Si no se abre el asistente, pulsa Inicio y abre Philips Wireless Home Speakers en los ajustes de Ambilight. Tienes 10 minutos para vincular. Vuelve aquí, pulsa Atrás e inicia la sincronización directa.",
+    "Jeśli kreator się nie otworzy, naciśnij Home i otwórz Philips Wireless Home Speakers w ustawieniach Ambilight. Na parowanie masz 10 minut. Wróć tutaj, naciśnij Wstecz i uruchom synchronizację bezpośrednią."};break;
    case "air_setup_stop_back":a=new String[]{"Zastavit přijímač a vrátit se do hlavního menu","Stop receiver and return to main menu","Empfänger stoppen und zum Hauptmenü zurückkehren","Arrêter le récepteur et revenir au menu principal","Detener el receptor y volver al menú principal","Zatrzymaj odbiornik i wróć do menu głównego"};break;
    case "manual_ip_help":a=new String[]{"Pokud můstek nenajdete vyhledáváním, zadejte jeho IP adresu a potom zvolte Spárovat můstek.","If discovery does not find your Bridge, enter its IP address and then choose Pair Bridge.","Wenn die Suche Ihre Hue-Bridge nicht findet, geben Sie deren IP-Adresse ein und wählen Sie anschließend Hue-Bridge koppeln.","Si la recherche ne trouve pas votre pont, saisissez son adresse IP puis choisissez Associer le pont.","Si la búsqueda no encuentra tu puente, introduce su dirección IP y elige Vincular puente.","Jeśli wyszukiwanie nie znajdzie mostka, wpisz jego adres IP, a następnie wybierz Sparuj mostek."};break;
    case "calibration_rgb_hint":a=new String[]{"Korekce RGB je násobitel: nulový kanál zůstává nulový a maximum nelze dále zesílit.","RGB correction is a multiplier: a zero channel stays zero, and a channel already at maximum cannot increase.","Die RGB-Korrektur multipliziert Kanalwerte: Null bleibt Null, ein Kanal am Maximum kann nicht weiter verstärkt werden.","La correction RVB multiplie les canaux : zéro reste zéro, et un canal au maximum ne peut plus augmenter.","La corrección RGB multiplica los canales: cero sigue siendo cero y un canal al máximo no puede aumentar.","Korekta RGB mnoży wartości kanałów: zero pozostaje zerem, a kanału na maksimum nie można dalej zwiększyć."};break;
@@ -133,7 +142,7 @@ final class DirectText {
    case "air_manual":a=new String[]{
     "Průvodce se neotevřel. Počkejte, až bude přijímač připravený. Stiskněte Home a v nastavení TV otevřete Ambilight → Philips Wireless Home Speakers → Nastavení. Zvolte Ambilight Air TV. Tlačítko Zpět na obrazovce párování přijímač zastaví. Samotné obnovení seznamu ho nespustí.",
     "The wizard didn’t open. Wait for “Receiver ready”, then press Home. In TV settings open Ambilight → Philips Wireless Home Speakers → Settings and select Ambilight Air TV. Back on the pairing screen stops the receiver. Refresh alone cannot start it.",
-    "Der Assistent hat sich nicht geöffnet. Warten Sie, bis der Empfänger bereit ist. Drücken Sie Home und öffnen Sie am Fernseher Ambilight → Philips Wireless Home Speakers → Einstellungen. Wählen Sie Ambilight Air TV. Zurück auf der Kopplungsseite stoppt den Empfänger. „Aktualisieren“ allein startet ihn nicht.",
+    "Öffnet sich der Assistent nicht, warten Sie auf „Empfänger bereit“ und drücken Sie Home. Wählen Sie am TV unter „Ambilight → Philips Wireless Home Speakers → Einstellungen“ den Lautsprecher „Ambilight Air TV“. ZURÜCK auf der Kopplungsseite beendet den Empfänger. „Aktualisieren“ allein startet ihn nicht.",
     "L’assistant ne s’est pas ouvert. Attendez « Récepteur prêt », puis appuyez sur Accueil. Dans les réglages du téléviseur, ouvrez Ambilight → Philips Wireless Home Speakers → Réglages et sélectionnez « Ambilight Air TV ». Sur l’écran d’association, Retour arrête le récepteur. Actualiser ne suffit pas à le redémarrer.",
     "El asistente no se abrió. Espera a que el receptor esté listo y pulsa Inicio. En el televisor abre Ambilight → Philips Wireless Home Speakers → Ajustes y selecciona Ambilight Air TV. Atrás en la pantalla de emparejamiento detiene el receptor. Actualizar la lista no lo inicia.",
     "Kreator się nie otworzył. Gdy odbiornik będzie gotowy, naciśnij Home. Na telewizorze otwórz Ambilight → Philips Wireless Home Speakers → Ustawienia i wybierz Ambilight Air TV. Wstecz na ekranie parowania zatrzymuje odbiornik. Samo odświeżenie listy go nie uruchomi."};break;
@@ -161,49 +170,49 @@ final class DirectText {
    case "preview_unknown":a=new String[]{
     "Nelze ověřit, zda synchronizace skončila. Zkontrolujte připojení TV a můstku Hue.",
     "Could not verify that sync is off. Check the TV and Hue Bridge connections.",
-    "Der Synchronisierungsstatus konnte nicht geprüft werden. Prüfen Sie die Verbindung zum Fernseher und zur Hue Bridge.",
+    "Der Synchronisierungsstatus konnte nicht geprüft werden. Prüfen Sie die Verbindung zum Fernseher und zur Hue-Bridge.",
     "Impossible de vérifier l’arrêt de la synchronisation. Vérifiez la connexion du téléviseur et du pont Hue.",
     "No se pudo comprobar si la sincronización está detenida. Comprueba las conexiones del televisor y del Hue Bridge.",
     "Nie można sprawdzić, czy synchronizacja jest wyłączona. Sprawdź połączenie TV i mostka Hue."};break;
    case "preview_mapping":a=new String[]{
     "Světlo nelze jednoznačně přiřadit. Znovu načtěte oblast Hue a zkontrolujte výběr světel.",
     "A light could not be matched uniquely. Reload the Hue area and check the selected lights.",
-    "Eine Lampe ließ sich nicht eindeutig zuordnen. Laden Sie den Hue-Bereich erneut und prüfen Sie die Lampenauswahl.",
+    "Eine Lampe ließ sich nicht eindeutig zuordnen. Laden Sie den Hue-Entertainment-Bereich erneut und prüfen Sie die Lampenauswahl.",
     "Impossible d’identifier une lampe avec certitude. Rechargez la zone de divertissement et vérifiez la sélection.",
     "No se pudo identificar una luz de forma inequívoca. Vuelve a cargar el área Hue y revisa la selección.",
     "Nie można jednoznacznie przypisać światła. Wczytaj ponownie obszar Hue i sprawdź wybór świateł."};break;
    case "preview_bridge":a=new String[]{
     "Nelze ověřit vybraný můstek Hue. Zkontrolujte připojení a výběr můstku.",
     "Could not verify the selected Hue Bridge. Check the connection and Bridge selection.",
-    "Die gewählte Hue Bridge konnte nicht überprüft werden. Prüfen Sie Verbindung und Auswahl.",
+    "Die gewählte Hue-Bridge konnte nicht überprüft werden. Prüfen Sie Verbindung und Auswahl.",
     "Impossible de vérifier le pont Hue sélectionné. Vérifiez la connexion et le choix du pont.",
     "No se pudo verificar el Hue Bridge seleccionado. Comprueba la conexión y la selección del puente.",
     "Nie można zweryfikować wybranego mostka Hue. Sprawdź połączenie i wybór mostka."};break;
    case "preview_offline":a=new String[]{
     "Některé z vybraných světel je nedostupné. Zkontrolujte jeho napájení v místnosti a stav v aplikaci Hue.",
     "A selected light is unreachable. Check its power and its status in the Hue app.",
-    "Eine ausgewählte Lampe ist nicht erreichbar. Prüfen Sie die Stromversorgung und den Status in der Hue App.",
+    "Eine ausgewählte Lampe ist nicht erreichbar. Prüfen Sie die Stromversorgung und den Status in der Philips Hue-App.",
     "Une lampe sélectionnée est inaccessible. Vérifiez son alimentation et son état dans l’application Hue.",
     "Una luz seleccionada no responde. Comprueba la alimentación y su estado en la aplicación Hue.",
     "Wybrane światło jest niedostępne. Sprawdź zasilanie i stan w aplikacji Hue."};break;
    case "preview_effect":a=new String[]{
     "Na světle běží efekt nebo dynamická scéna. V aplikaci Hue nastavte statickou barvu a zopakujte náhled.",
     "A light is running an effect or dynamic scene. Set a static colour in the Hue app and retry the preview.",
-    "Ein Effekt oder eine dynamische Szene ist aktiv. Stellen Sie in der Hue App eine feste Farbe ein und versuchen Sie die Vorschau erneut.",
+    "Ein Effekt oder eine dynamische Szene ist aktiv. Stellen Sie in der Philips Hue-App eine feste Farbe ein und versuchen Sie die Vorschau erneut.",
     "Un effet ou une scène dynamique est en cours sur une lampe. Choisissez une couleur fixe dans l’application Hue et réessayez l’aperçu.",
     "Hay un efecto o una escena dinámica en curso. Elige un color fijo en la aplicación Hue y repite la vista previa.",
     "Aktywny jest efekt lub scena dynamiczna. Ustaw stały kolor w aplikacji Hue i ponów podgląd."};break;
    case "preview_changed":a=new String[]{
     "Můstek hlásí rozdílné hodnoty jasu. Počkejte, až se jas ustálí, a zkuste to znovu.",
     "The Bridge reported inconsistent brightness levels. Wait for the lights to settle and try again.",
-    "Die Bridge meldet unterschiedliche Helligkeitswerte. Warten Sie, bis die Helligkeit stabil ist, und versuchen Sie es erneut.",
+    "Die Hue-Bridge meldet unterschiedliche Helligkeitswerte. Warten Sie, bis die Helligkeit stabil ist, und versuchen Sie es erneut.",
     "Le pont indique des valeurs de luminosité incohérentes. Attendez que la luminosité se stabilise et réessayez.",
     "El puente informa de valores de brillo distintos. Espera a que se estabilicen y vuelve a intentarlo.",
     "Mostek zgłasza różne wartości jasności. Poczekaj na ustabilizowanie jasności i spróbuj ponownie."};break;
    case "preview_unavailable":a=new String[]{
     "Náhled se nezdařil. Ověřte světla v aplikaci Hue. Pokud chyba přetrvá, exportujte diagnostiku.",
     "Preview failed. Check the lights in the Hue app. If this keeps happening, export diagnostics.",
-    "Die Vorschau ist fehlgeschlagen. Prüfen Sie die Lampen in der Hue App. Exportieren Sie die Diagnose, falls der Fehler erneut auftritt.",
+    "Die Vorschau ist fehlgeschlagen. Lampen in der Philips Hue-App prüfen. Diagnosedaten exportieren, falls der Fehler erneut auftritt.",
     "Échec de l’aperçu. Vérifiez les lampes dans l’application Hue. Si le problème persiste, exportez le diagnostic.",
     "La vista previa falló. Comprueba las luces en la aplicación Hue. Si el problema continúa, exporta el diagnóstico.",
     "Podgląd nie powiódł się. Sprawdź światła w aplikacji Hue. Jeśli problem się powtarza, wyeksportuj diagnostykę."};break;
@@ -244,7 +253,7 @@ final class DirectText {
    case "air_remote_hint":a=new String[]{
     "Pomocníka použijte jen tehdy, když v průvodci nefungují šipky nebo OK.",
     "Use assistance only if the arrow keys or OK do not work in the wizard.",
-    "Nutzen Sie die Hilfe nur, wenn Pfeiltasten oder OK im Assistenten nicht funktionieren.",
+    "Nutzen Sie die Bedienungshilfe nur, wenn die Pfeiltasten oder OK im Assistenten nicht funktionieren.",
     "Utilisez l’aide uniquement si les flèches ou OK ne fonctionnent pas dans l’assistant.",
     "Usa la ayuda solo si las flechas o el botón OK no funcionan en el asistente.",
     "Użyj pomocy tylko wtedy, gdy w kreatorze nie działają strzałki lub OK."
@@ -252,18 +261,18 @@ final class DirectText {
    case "air_not_enabled":a=new String[]{
     "Pomocník není zapnutý. Můžete pokračovat bez něj.",
     "Assistance is off. You can continue without it.",
-    "Die Hilfe ist aus. Sie können ohne Hilfe fortfahren.",
+    "Die Bedienungshilfe ist ausgeschaltet. Sie können ohne Bedienungshilfe fortfahren.",
     "Aide désactivée. Vous pouvez quand même continuer.",
     "La ayuda está desactivada. Puedes continuar sin ella.",
     "Pomoc jest wyłączona. Możesz kontynuować bez niej."
    };break;
    case "air_connecting":a=new String[]{
-    "Služba je povolená, čekám na připojení. Lze pokračovat bez ní.",
-    "Service enabled. Waiting for connection. You can continue without it.",
-    "Dienst aktiviert. Warte auf Verbindung. Sie können ohne Hilfe fortfahren.",
-    "Service activé, en attente de connexion. Vous pouvez continuer sans l’aide.",
-    "Servicio activado. Esperando conexión. Puedes continuar sin ayuda.",
-    "Usługa włączona. Oczekiwanie na połączenie. Możesz kontynuować bez pomocy."
+    "Služba zapnuta. Čekám na připojení. Můžete pokračovat bez pomocníka ovladače.",
+    "Service enabled. Waiting for connection. You can continue without remote control assistance.",
+    "Dienst aktiviert. Verbindung wird hergestellt. Sie können ohne Hilfe für die Fernbedienung fortfahren.",
+    "Service activé. Connexion en cours. Vous pouvez continuer sans aide à la télécommande.",
+    "Servicio activado. Conectando. Puedes continuar sin ayuda para el mando.",
+    "Usługa włączona. Trwa łączenie. Możesz kontynuować bez pomocy w obsłudze pilota."
    };break;
    case "air_setup":a=new String[]{"Spárovat Ambilight Air","Pair Ambilight Air","Ambilight Air koppeln","Associer Ambilight Air","Vincular Ambilight Air","Sparuj Ambilight Air"};break;
    case "air_network":a=new String[]{"Otevřít nastavení sítě","Open network settings","Netzwerkeinstellungen öffnen","Ouvrir les réglages réseau","Abrir los ajustes de red","Otwórz ustawienia sieci"};break;
@@ -283,22 +292,22 @@ final class DirectText {
    case "air_unavailable":a=new String[]{
     "Aplikace nepřijala žádná platná data Ambilight Air.\nZkontrolujte, zda je Air v TV nastavený a zapnutý.",
     "No valid Ambilight Air data received.\nCheck that Air is configured and enabled on the TV.",
-    "Keine gültigen Daten von Ambilight Air empfangen.\nPrüfe, ob Air am TV eingerichtet und eingeschaltet ist.",
+    "Keine gültigen Daten von Ambilight Air empfangen.\nPrüfen, ob Ambilight Air am TV eingerichtet und eingeschaltet ist.",
     "Aucune donnée Ambilight Air valide reçue.\nVérifiez qu’Air est configuré et activé sur le téléviseur.",
     "No se recibieron datos válidos de Ambilight Air.\nComprueba que Air esté configurado y activado en el televisor.",
     "Nie odebrano prawidłowych danych Ambilight Air.\nSprawdź, czy funkcja Air jest skonfigurowana i włączona w telewizorze."
    };break;
    case "air_bursts":a=new String[]{
-    "Air posílá dvojice snímků přibližně jednou za sekundu.\nPro plynulou synchronizaci zkuste JointSpace / measured. Zdroj se změní jen po úspěšné kontrole.",
-    "Air frames arrive in pairs about once a second.\nFor smoother sync, try JointSpace / measured. The source will change only if the check succeeds.",
-    "Air-Bilder kommen etwa einmal pro Sekunde paarweise an.\nVersuche für eine flüssigere Synchronisierung JointSpace / measured. Die Quelle wird erst nach erfolgreicher Prüfung gewechselt.",
-    "Les données Air arrivent par paires, environ une fois par seconde.\nPour une synchronisation plus fluide, essayez JointSpace / measured. La source ne changera que si le test réussit.",
-    "Air envía dos fotogramas juntos cada segundo aproximadamente.\nPrueba JointSpace / measured para una sincronización más fluida. La fuente solo cambiará si la prueba tiene éxito.",
-    "Klatki Air docierają parami mniej więcej raz na sekundę.\nAby uzyskać płynniejszą synchronizację, wypróbuj JointSpace / measured. Źródło zmieni się tylko po udanym teście."};break;
+    "Air posílá dvojice snímků přibližně jednou za sekundu.\nPro plynulou synchronizaci zkuste JointSpace / measured. Zdroj barev se změní jen po úspěšné kontrole.",
+    "Air frames arrive in pairs about once a second.\nFor smoother sync, try JointSpace / measured. The colour source will change only if the check succeeds.",
+    "Ambilight Air sendet etwa einmal pro Sekunde zwei Bilder auf einmal.\nFür eine flüssigere Synchronisierung versuchen Sie „JointSpace / measured“. Die Farbquelle wechselt erst nach erfolgreicher Prüfung.",
+    "Les données Air arrivent par paires, environ une fois par seconde.\nPour une synchronisation plus fluide, essayez JointSpace / measured. La source de couleur ne changera que si le test réussit.",
+    "Air envía dos fotogramas juntos cada segundo aproximadamente.\nPrueba JointSpace / measured para una sincronización más fluida. La fuente de color solo cambiará si la prueba tiene éxito.",
+    "Klatki Air docierają parami mniej więcej raz na sekundę.\nAby uzyskać płynniejszą synchronizację, wypróbuj JointSpace / measured. Źródło kolorów zmieni się tylko po udanym teście."};break;
    case "air_intermittent":a=new String[]{
     "Data Ambilight Air nepřicházejí dostatečně plynule.\nSpusťte na TV video s pohybem a zkuste to znovu. Pokud potíže trvají, exportujte diagnostiku v Pokročilých volbách.",
     "Ambilight Air data arrived too slowly or with gaps.\nPlay a video with motion and try again. If this continues, export diagnostics from Advanced options.",
-    "Die Daten von Ambilight Air kamen zu langsam oder mit Unterbrechungen an.\nStarte ein Video mit Bewegung und versuche es erneut. Wenn das Problem bleibt, exportiere die Diagnose unter „Erweiterte Optionen“.",
+    "Die Daten von Ambilight Air kamen zu langsam oder mit Unterbrechungen an. Starten Sie ein Video mit Bewegung und versuchen Sie es erneut. Wenn das Problem bestehen bleibt, exportieren Sie die Diagnosedaten unter „Erweiterte Einstellungen“.",
     "Données Ambilight Air trop lentes ou irrégulières.\nLancez une vidéo avec du mouvement et réessayez. Si le problème persiste, exportez le diagnostic depuis les paramètres avancés.",
     "Los datos de Ambilight Air llegan muy despacio o con interrupciones.\nReproduce un vídeo con movimiento y vuelve a intentarlo. Si el problema continúa, exporta el diagnóstico en las opciones avanzadas.",
     "Dane Ambilight Air docierają zbyt wolno lub z przerwami.\nOdtwórz film z ruchem i spróbuj ponownie. Jeśli problem nie ustąpi, wyeksportuj diagnostykę w opcjach zaawansowanych."
@@ -339,7 +348,7 @@ final class DirectText {
    case "recovery_title":a=new String[]{"Obnovení světel","Restore lights","Lampen wiederherstellen","Restaurer les lampes","Restaurar luces","Przywracanie świateł"};break;
    case "recovery_help":a=new String[]{"Předchozí synchronizace skončila před obnovou. Připojte původní můstek a obnovte stav světel.","The previous synchronization ended before recovery. Connect the original Bridge and restore the lights.","Die vorherige Synchronisierung endete vor der Wiederherstellung. Verbinden Sie die ursprüngliche Hue-Bridge und stellen Sie die Lampen wieder her.","La synchronisation précédente s’est arrêtée avant la restauration. Connectez le pont d’origine et restaurez les lampes.","La sincronización anterior terminó antes de la restauración. Conecte el puente original y restaure las luces.","Poprzednia synchronizacja zakończyła się przed przywróceniem. Podłącz pierwotny mostek i przywróć stan świateł."};break;
    case "recover":a=new String[]{"Obnovit předchozí stav","Restore previous state","Vorherigen Zustand wiederherstellen","Restaurer l'état précédent","Restaurar estado anterior","Przywróć poprzedni stan"};break;
-   case "recovery_check_area":a=new String[]{"Ověřuji, zda je oblast zábavy volná. Počkejte prosím alespoň 10 sekund…","Checking whether the entertainment area is free. Please wait at least 10 seconds…","Ich prüfe, ob der Entertainment-Bereich frei ist. Bitte mindestens 10 Sekunden warten …","Vérification de la disponibilité de la zone de divertissement. Patientez au moins 10 secondes…","Comprobando si la zona de entretenimiento está libre. Espera al menos 10 segundos…","Sprawdzam dostępność strefy rozrywki. Poczekaj co najmniej 10 sekund…"};break;
+   case "recovery_check_area":a=new String[]{"Ověřuji, zda je oblast zábavy volná. Počkejte prosím alespoň 10 sekund…","Checking whether the entertainment area is free. Please wait at least 10 seconds…","Prüfen, ob der Hue-Entertainment-Bereich ungenutzt ist. Bitte mindestens 10 Sekunden warten …","Vérification de la disponibilité de la zone de divertissement. Patientez au moins 10 secondes…","Comprobando si la zona de entretenimiento está libre. Espera al menos 10 segundos…","Sprawdzam dostępność strefy rozrywki. Poczekaj co najmniej 10 sekund…"};break;
    case "recover_failed":a=new String[]{"Obnova se nezdařila. Záznam zůstává uložený; zkontrolujte původní můstek a zkuste to znovu.","Recovery failed. The record remains saved; check the original Bridge and retry.","Wiederherstellung fehlgeschlagen. Der Datensatz bleibt gespeichert; prüfen Sie die ursprüngliche Hue-Bridge und versuchen Sie es erneut.","Échec de la restauration. Les données sont conservées ; vérifiez le pont d'origine et réessayez.","Error de restauración. Los datos se conservan; compruebe el puente original e inténtelo de nuevo.","Przywracanie nie powiodło się. Zapis pozostał zachowany; sprawdź pierwotny mostek i spróbuj ponownie."};break;
    case "starting":a=new String[]{"Spouštím synchronizaci…","Starting synchronization…","Synchronisierung wird gestartet …","Démarrage de la synchronisation…","Iniciando sincronización…","Uruchamianie synchronizacji…"};break;
    case "retry_native_stop":a=new String[]{"Znovu vypnout nativní synchronizaci","Retry stopping native sync","Native Synchronisierung erneut ausschalten","Réessayer d’arrêter la synchronisation native","Reintentar detener la sincronización nativa","Ponów wyłączenie synchronizacji natywnej"};break;

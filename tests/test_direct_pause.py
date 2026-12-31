@@ -16,6 +16,14 @@ import static local.tv.hue.DirectPause.Decision.*;
 public class PauseHarness {
  static void check(boolean b){if(!b)throw new AssertionError();}
  public static void main(String[] args)throws Exception{
+  check(airOff("Off","Off",false,false,false));
+  for(String missing:new String[]{"On","unknown",null}){
+   check(!airOff(missing,"Off",false,false,false));
+   check(!airOff("Off",missing,false,false,false));
+  }
+  check(!airOff("Off","Off",true,false,false));
+  check(!airOff("Off","Off",false,true,false));
+  check(!airOff("Off","Off",false,false,true));
   check(decide(true,false,false,false,"Off","On",false)==RESUME);
   check(decide(false,false,false,false,"Off","On",false)==CANCEL);
   check(decide(true,true,false,false,"Off","On",false)==CANCEL);

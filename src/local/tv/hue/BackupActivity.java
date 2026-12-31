@@ -264,6 +264,7 @@ public final class BackupActivity extends Activity {
     return textResult("backup_invalid");
    }
    SettingsBackup.restore(this,incoming);
+   getSharedPreferences("setup_wizard",0).edit().clear().putBoolean("dismissed",true).apply();
    Diagnostics.event("backup","backup.restore.completed","reload=true");
    return textResult("backup_restored");
   },true));

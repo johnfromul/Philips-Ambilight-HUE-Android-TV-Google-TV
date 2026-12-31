@@ -87,10 +87,18 @@ final class RootSyncCore {
   }
  }
 
- synchronized void tick() throws Exception {
+ synchronized void tick() throws Exception {tickUnlessPaused(null);}
+ // A controlled source pause must be classified before recover() closes the
+ // stream. A false result leaves it owned by the caller for stopNormally().
+ synchronized boolean tickUnlessPaused(java.util.function.Predicate<Exception> pause) throws Exception {
   if(!running)throw new IllegalStateException("Not running");
   try {
-   int[][] values=source.read();
+   int[][] values;
+   try{values=source.read();}
+   catch(Exception failure){
+    if(pause!=null&&pause.test(failure))return false;
+    throw failure;
+   }
    if(values==null||values.length<active.size())throw new IllegalStateException("Incomplete pixel data");
    for(int i=0;i<active.size();i++){
     int[] rgb=values[i];if(rgb==null||rgb.length!=3)throw new IllegalStateException("Invalid pixel data");
@@ -99,6 +107,7 @@ final class RootSyncCore {
    int[][] frame=new int[active.size()][3];
    for(int i=0;i<active.size();i++)System.arraycopy(values[i],0,frame[i],0,3);
    lights.applyFrame(active,frame);
+   return true;
   } catch(Exception e) {try{recover();}catch(Exception restore){e.addSuppressed(restore);}throw e;}
  }
 

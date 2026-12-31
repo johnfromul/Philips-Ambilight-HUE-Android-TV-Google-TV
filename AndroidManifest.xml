@@ -1,7 +1,8 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.tv.hue" android:versionCode="134" android:versionName="1.15.1-test56">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.tv.hue" android:versionCode="164" android:versionName="1.15.1-test58">
  <permission android:name="local.tv.hue.permission.NATIVE_BRIDGE_SELECTION" android:protectionLevel="signature"/>
  <uses-permission android:name="local.tv.hue.permission.NATIVE_BRIDGE_SELECTION"/>
  <uses-permission android:name="android.permission.INTERNET"/>
+ <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
  <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
@@ -38,6 +39,7 @@
   </service>
   <provider android:name=".TvApiConfigProvider" android:authorities="local.tv.hue.tvapi" android:exported="true" android:permission="android.permission.DUMP"/>
   <activity android:name=".LightsActivity" android:exported="false"/>
+  <activity android:name=".PinEntryActivity" android:theme="@style/PinPanel" android:exported="false" android:excludeFromRecents="true" android:taskAffinity="local.tv.hue.pinpanel" android:windowSoftInputMode="stateAlwaysHidden"/>
   <activity android:name=".QrPairingActivity" android:exported="false"/>
   <service android:name=".QrPairingService" android:exported="false" android:foregroundServiceType="mediaProjection"/>
   <activity android:name=".BackupActivity" android:exported="false"/>

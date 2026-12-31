@@ -83,13 +83,15 @@ public class LightsActivity extends Activity {
    nativeBridgeDiagnostic=marker.read()!=-1;
   }catch(IOException ignored){}
   connectionScreen();
+  if(guided()&&state==null&&findBridge!=null)panel.post(()->{if(!closing&&!busy)discover();});
  }
+ private boolean guided(){return directBridgeSetup()&&SetupWizard.childStep(this)==SetupFlow.Step.BRIDGE;}
  private void base(String title) {
   stopCountdown();
   choices.clear(); positions.clear();brightness.clear();controls.clear();lampRows.clear();saveButton=null;
   panel=new MenuLayout(this);panel.setOrientation(LinearLayout.VERTICAL);
   panel.setPadding(72,32,72,40); panel.setBackgroundColor(Color.rgb(25,38,65));
-  ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.addView(panel);setContentView(scroll);
+  ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.addView(panel);setContentView(SetupWizard.childPage(this,scroll));
   text(title,26);
   status=text("",17);
  }
@@ -208,9 +210,12 @@ public class LightsActivity extends Activity {
  }
 
  // The IP field is authoritative. Adapter refreshes never simulate a user pick.
+ private String bridgeDisplayLabel(int index){
+  return SetupFlow.bridgeLabel(guided(),bridgeLabels.get(index),discoveredHosts.get(index),FeatureStrings.get(this,"stored"));
+ }
  private void refreshBridgeLabel(){
   int index=bridgeSelection.index(discoveredHosts,hostInput.getText().toString());
-  bridgePicker.setText(index>=0?bridgeLabels.get(index):SetupStrings.get(this,"manual_address"));
+  bridgePicker.setText(index>=0?bridgeDisplayLabel(index):SetupStrings.get(this,"manual_address"));
   bridgePicker.setVisibility(discoveredHosts.isEmpty()?View.GONE:View.VISIBLE);
   emptyBridgeHint.setVisibility(discoveredHosts.isEmpty()?View.VISIBLE:View.GONE);
  }
@@ -220,7 +225,9 @@ public class LightsActivity extends Activity {
   List<String> hosts=new ArrayList<>(discoveredHosts);
   ListPopupWindow list=new ListPopupWindow(this);
   list.setAnchorView(bridgePicker);list.setModal(true);list.setWidth(bridgePicker.getWidth());
-  list.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new ArrayList<>(bridgeLabels)));
+  List<String> labels=new ArrayList<>(hosts.size());
+  for(int i=0;i<hosts.size();i++)labels.add(bridgeDisplayLabel(i));
+  list.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,labels));
   list.setOnItemClickListener((parent,view,position,id)->{
    list.dismiss();
    String host=hosts.get(position);
@@ -249,10 +256,11 @@ public class LightsActivity extends Activity {
   if(directBridgeSetup()){
    if(bridge&&!checkedBridges.containsKey(candidate))verifySavedBridge(candidate);
    bridge=Boolean.TRUE.equals(checkedBridges.get(candidate));
-   bridgePairButton.setEnabled(!busy&&!bridge&&!checkingBridges.contains(candidate));
+   bridgePairButton.setEnabled(!busy&&(guided()||!bridge)&&!checkingBridges.contains(candidate));
   }
   boolean app=UiStatus.paired(this);
   bridgePairButton.setText(UiColors.marks((bridge?"✓ ":"✕ ")+SetupStrings.get(this,"pair")));
+  if(guided()&&bridge)bridgePairButton.setText(SetupWizard.text(this,"next"));
   if(appPairButton!=null)appPairButton.setText(UiColors.marks((app?"✓ ":"✕ ")+SetupStrings.get(this,"tv_qr_pair")));
   if(loadNativeLights!=null)loadNativeLights.setText(UiColors.marks((nativeLightsConfigured(candidate)?"✓ ":"✕ ")+Strings.get(this,"load")));
   pairSummary.setText(UiColors.marks(DirectText.get(this,"bridge_credentials")+": "+(bridge?"✓ "+FeatureStrings.get(this,"stored"):"✕ "+FeatureStrings.get(this,"not_ready"))
@@ -317,7 +325,7 @@ public class LightsActivity extends Activity {
   setControlsBusy(true);
   if(hostInput!=null)hostInput.setEnabled(false);
   status.setText(SetupStrings.get(this,"tv_qr_wait"));
-  startActivityForResult(new android.content.Intent(this,QrPairingActivity.class),TV_PAIRING);
+  startActivityForResult(SetupWizard.childIntent(this,QrPairingActivity.class,SetupFlow.Step.NATIVE_TV),TV_PAIRING);
  }
  private static String normalize(String s) {return s==null?"":s.replaceAll("[^a-fA-F0-9]", "").toLowerCase(Locale.ROOT);}
  private String tvMac() throws Exception {
@@ -577,6 +585,7 @@ public class LightsActivity extends Activity {
      checkedBridges.put(candidate,true);
      stopCountdown();status.setTextColor(Color.WHITE);status.setTypeface(null,android.graphics.Typeface.NORMAL);
      status.setText(SetupStrings.get(this,"pair_success"));refreshPairStatus();
+     if(guided()&&!closing){setResult(RESULT_OK);finish();}
     });return;
    }
    JSONObject lamps=(JSONObject)response;

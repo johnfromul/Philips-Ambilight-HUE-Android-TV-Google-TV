@@ -49,12 +49,20 @@ final class TvApiClient {
    }
   }},new SecureRandom());tls=ssl.getSocketFactory();
  }
+ private volatile Socket hybridSocket;
+ private volatile boolean cancelledRead;
+ void cancelHybridRead(){
+  cancelledRead=true;
+  Socket s=hybridSocket;
+  if(s!=null)try{s.close();}catch(IOException ignored){}
+ }
  private SSLSocket session;
  private String challenge;
  private void connect() throws Exception {
   trace("tcp.connect.begin");
   Socket raw=new Socket();
-  try {raw.connect(new InetSocketAddress(host,1926),budget(7000));raw.setSoTimeout(budget(readTimeout));trace("tcp.connect.ok");
+  hybridSocket=raw;
+  try {if(cancelledRead)throw new IOException("Reader stopped");raw.connect(new InetSocketAddress(host,1926),budget(7000));raw.setSoTimeout(budget(readTimeout));trace("tcp.connect.ok");
    session=(SSLSocket)tls.createSocket(raw,host,1926,true);
    session.setSoTimeout(budget(readTimeout));session.setEnabledProtocols(new String[]{"TLSv1.2"});trace("tls.handshake.begin");session.startHandshake();trace("tls.handshake.ok");
   }catch(Exception e){raw.close();throw e;}

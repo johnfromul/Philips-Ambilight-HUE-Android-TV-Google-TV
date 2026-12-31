@@ -113,7 +113,7 @@ public final class AirSetupActivity extends Activity {
             button.setLayoutParams(params);
         }
         stop.setOnClickListener(v->closeSetup());
-        android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(Color.rgb(25,38,65));scroll.addView(layout);setContentView(scroll);
+        android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(Color.rgb(25,38,65));scroll.addView(layout);setContentView(SetupWizard.childPage(this,scroll));
         wizard.setFocusableInTouchMode(true);
         // Keep focus on the first choice while the receiver advertises.
         remotePermission.setOnFocusChangeListener((v,focused)->{

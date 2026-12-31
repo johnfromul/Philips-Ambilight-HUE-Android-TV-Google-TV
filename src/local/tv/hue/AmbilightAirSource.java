@@ -38,7 +38,11 @@ final class AmbilightAirSource implements RootSyncCore.Source {
  private List<RootSyncCore.Lamp> lamps;
  private volatile Frame latest;
  private volatile IOException receiveError;
+ final RgbTrace rgbTrace=new RgbTrace();
  private DirectColorSmoother smoother;
+ private int airCorrection;
+ private SyncProfile airProfile;
+ private volatile HybridMeasured hybrid;
  private static final class Frame {
   final int[][] zones;
   final long time=SystemClock.elapsedRealtime();
@@ -81,7 +85,12 @@ final class AmbilightAirSource implements RootSyncCore.Source {
  }
  private void startReceiver(List<RootSyncCore.Lamp> selection)throws Exception{
   lamps=selection;
-  smoother=DirectSmoothing.create(context);
+  SyncProfile profile=DirectSmoothing.settings(context,"air");
+  airProfile=profile;
+  if(HybridMeasured.enabled(context))hybrid=new HybridMeasured(context,selection,diagnosticId);
+  airCorrection=profile.airCorrection;
+  rgbTrace.start(profile);
+  smoother=DirectSmoothing.create(context,profile,hybrid);
   WifiManager wifi=context.getSystemService(WifiManager.class);
   if(wifi!=null){lock=wifi.createMulticastLock("AmbilightHueAir");lock.acquire();}
   socket=new MulticastSocket(null);
@@ -163,6 +172,8 @@ final class AmbilightAirSource implements RootSyncCore.Source {
     int[][] zones=AirFrame.decode(data,packet.getLength());
     if(zones==null){if(startup!=null)startup.rejected();continue;}
     Frame frame=new Frame(zones);
+    HybridMeasured h=hybrid;
+    if(h!=null)h.onAir(zones,frame.time);
     latest=frame;
     firstFrame.countDown();
     if(startup!=null)startup.sample(frame.time,zones);
@@ -201,11 +212,24 @@ final class AmbilightAirSource implements RootSyncCore.Source {
    throw new Unavailable(frame!=null);
   int[][] rgb=new int[lamps.size()][];
   for(int i=0;i<rgb.length;i++)rgb[i]=frame.zones[lamps.get(i).angle];
-  return smoother.apply(rgb,System.nanoTime());
+  long now=System.nanoTime();
+  HybridMeasured current=hybrid;
+  if(current!=null)current.prepareAir(rgb,now,airProfile,smoother,SystemClock.elapsedRealtime()-frame.time);
+  int[][] filtered=smoother.apply(rgb,now);
+  int[][] corrected=AirColorCorrection.apply(filtered,airCorrection);
+  corrected=AirColorCorrection.highlights(smoother.beforeGain(),filtered,corrected,airProfile);
+  if(current!=null){
+   HybridMeasured.Sample sample=current.select(frame.zones,frame.time,corrected);
+   if(sample!=null)return current.finish(current.render(sample,now,airProfile.adjust(corrected),rgbTrace,frame.zones),now,true);
+   rgbTrace.profile(airProfile);
+  }
+  int[][] result=rgbTrace.process(now,null,frame.zones,rgb,smoother.beforeGain(),filtered,corrected,false,false,airCorrection);
+  return current==null?result:current.finish(result,now,false,smoother.beforeGain());
  }
  public void restore(String marker)throws IOException{
   if(!MARKER.equals(marker))throw new IOException("Unknown Air recovery record");
   if(socket!=null)socket.close();
+  if(hybrid!=null){hybrid.close();hybrid=null;}
   if(lock!=null&&lock.isHeld())lock.release();
  }
 }

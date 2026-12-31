@@ -6,8 +6,8 @@ import java.util.function.BooleanSupplier;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** Narrow correction of Bridge CT-to-XY rounding after an explicit Stop.
- * Runs on the session worker while it still holds RootSessionGate.
+/** Narrow correction of Bridge CT-to-XY rounding after releasing the stream.
+ * The stored power must still match in both APIs, even for an off light.
  * Never repeat a write or restore power, brightness or a scene here. */
 final class HueWhiteRestore {
  private HueWhiteRestore(){}
@@ -16,15 +16,16 @@ final class HueWhiteRestore {
  private static final long BUDGET_NS=11500000000L;
  private static final class White {
   final int id,ct,bri;
+  final boolean on;
   final String uuid;
   final double x,y,brightness;
   White(int id,JSONObject saved)throws Exception{
-   this.id=id;uuid=saved.getString("uuid");ct=saved.getInt("mirek");
+   this.id=id;on=saved.getBoolean("on");uuid=saved.getString("uuid");ct=saved.getInt("mirek");
    bri=saved.getInt("ctBri");brightness=saved.getDouble("brightness");
    JSONArray xy=saved.getJSONArray("ctXY");
    x=xy.getDouble(0);y=xy.getDouble(1);
    if(saved.getInt("version")!=1||saved.getInt("id")!=id||ct<1||ct>1000||bri<1||bri>254
-     ||!Double.isFinite(brightness)||brightness<=0||brightness>100||xy.length()!=2
+     ||!Double.isFinite(brightness)||brightness<0||brightness>100||xy.length()!=2
      ||!(x>0&&y>0&&x+y<=1.000001)
      ||!uuid.matches("(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"))
     throw new IllegalArgumentException("Invalid white reference");
@@ -37,12 +38,12 @@ final class HueWhiteRestore {
    return lamp==null?null:lamp.optJSONObject("state");
   }
   boolean sameLight(JSONObject v){
-   return v!=null&&Boolean.TRUE.equals(v.opt("reachable"))&&Boolean.TRUE.equals(v.opt("on"))
+   return v!=null&&Boolean.TRUE.equals(v.opt("reachable"))&&Boolean.valueOf(on).equals(v.opt("on"))
        &&"homeautomation".equals(v.optString("mode"))&&"none".equals(v.optString("effect"))
        &&v.optDouble("bri",-1)==bri;
   }
   boolean transitioning(JSONObject v){
-   return v!=null&&Boolean.TRUE.equals(v.opt("reachable"))&&Boolean.TRUE.equals(v.opt("on"))
+   return v!=null&&Boolean.TRUE.equals(v.opt("reachable"))&&Boolean.valueOf(on).equals(v.opt("on"))
        &&"homeautomation".equals(v.optString("mode"))&&"none".equals(v.optString("effect"))
        &&"xy".equals(v.optString("colormode"))&&!equivalent(v);
   }
@@ -76,7 +77,7 @@ final class HueWhiteRestore {
    JSONObject effects=light.optJSONObject("effects"),dynamics=light.optJSONObject("dynamics");
    JSONObject color=light.optJSONObject("color"),xy=color==null?null:color.optJSONObject("xy");
    JSONObject temp=light.optJSONObject("color_temperature");
-   return power!=null&&Boolean.TRUE.equals(power.opt("on"))&&dim!=null
+   return power!=null&&Boolean.valueOf(on).equals(power.opt("on"))&&dim!=null
        &&Math.abs(dim.optDouble("brightness")-brightness)<=.15
        &&(!light.has("effects")||effects!=null&&"no_effect".equals(effects.optString("status")))
        &&dynamics!=null&&"none".equals(dynamics.optString("status"))
@@ -85,7 +86,8 @@ final class HueWhiteRestore {
   }
  }
  private static boolean eligible(JSONObject s){
-  return "ct".equals(s.optString("mode"))&&Boolean.TRUE.equals(s.opt("on"))&&s.has("ctXY")&&s.has("ctBri");
+  return "ct".equals(s.optString("mode"))&&s.opt("on") instanceof Boolean
+      &&s.has("ctXY")&&s.optInt("ctBri",-1)>0;
  }
  static boolean nativeIdle(String active,BooleanSupplier switchOff){
   return "false".equals(active)||("unknown".equals(active)&&switchOff.getAsBoolean());

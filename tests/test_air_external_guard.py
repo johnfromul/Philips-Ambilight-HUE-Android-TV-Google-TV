@@ -13,7 +13,7 @@ def compile_monitor(src, dest):
     block = block.replace('android.os.SystemClock', 'SystemClock').replace(
         'android.os.Build.VERSION.INCREMENTAL', 'build').replace('Thread.sleep(delay);', 'step();')
     (dest / 'RootSyncService.java').write_text(HARNESS.replace('/* monitor */', block))
-    subprocess.run(['javac', '-d', dest, src/'AirProfiles.java', dest/'RootSyncService.java'], check=True)
+    subprocess.run(['javac', '-d', dest, src/'AirProfiles.java', src/'JointSpaceStatus.java', src/'DirectPause.java', dest/'RootSyncService.java'], check=True)
 
 
 HARNESS = """
@@ -39,7 +39,9 @@ final class RootSyncService {
  boolean profileEnabled(String k,boolean b){return b;}
  static class PhilipsSession{}
  static class AmbilightAirSource{
-   boolean receivingFrames(){return true;}
+   static class Unavailable extends java.io.IOException{boolean received=true;}
+   boolean receiving=true;
+   boolean receivingFrames(){return receiving;}
    boolean dimNeutral(){
      int[][] z=new int[10][3];
      if(sample()!='Z')for(int[] rgb:z)java.util.Arrays.fill(rgb,256);
@@ -63,11 +65,13 @@ final class RootSyncService {
  static class Diagnostics {
    static void event(String id,String stage,String detail){if(stage.equals("direct.external.ignored"))ignored++;}
    static void error(String i,String m,Exception e){
+     if(m.equals("direct.air.gap_check_failed")&&e instanceof java.net.SocketTimeoutException)return;
      if(!m.equals("direct.external.menu_unavailable"))throw new AssertionError(e);
    }
  }
  static class TvApiClient {
    TvApiClient(Object a,String s){}
+   String getPower(){return "Off";}
    void limitOperationTime(int ms){}
    String externalAmbilightPower()throws Exception{
      if(sample()=='E')throw new java.io.IOException();
@@ -85,7 +89,7 @@ final class RootSyncService {
    RootSyncService r=new RootSyncService();r.usingAir=air;r.build=firmware;
    TvStatusMonitor m=r.new TvStatusMonitor("m",new PhilipsSession(),air?new AmbilightAirSource():null);
    m.run();Thread.interrupted();
-   return m.stopReason();
+   return m.stopReason(true);
  }
  static void check(String seq,String style,String reason,int polls,int reads,int skips){
    String actual=run(seq,style,"3000669",true);
@@ -98,6 +102,21 @@ final class RootSyncService {
      return;
    }
    // A = external On, D = Off with grey frames, Z = black, C = colour.
+   RootSyncService service=new RootSyncService();
+   AmbilightAirSource source=new AmbilightAirSource();
+   TvStatusMonitor monitor=service.new TvStatusMonitor("m",new PhilipsSession(),source);
+   AmbilightAirSource.Unavailable gap=new AmbilightAirSource.Unavailable();
+   menu="Off";
+   if(monitor.pauseOnAirGap(gap))throw new AssertionError("fresh frames");
+   source.receiving=false;
+   if(!monitor.pauseOnAirGap(gap))throw new AssertionError("confirmed Off");
+   if(monitor.pauseOnAirGap(new java.io.IOException()))throw new AssertionError("other failure");
+   for(String m:new String[]{"On","timeout","unknown"}){
+    menu=m;
+    if(monitor.pauseOnAirGap(gap))throw new AssertionError(m);
+   }
+   menu="Off";service.stopRequested.set(true);
+   if(monitor.pauseOnAirGap(gap))throw new AssertionError("cancelled");
    for(String style:new String[]{"On","unknown","timeout"}){
      check("ADDAC",style,null,5,1,1);
      check("AZZ"+"D".repeat(120)+"C",style,null,124,1,1);

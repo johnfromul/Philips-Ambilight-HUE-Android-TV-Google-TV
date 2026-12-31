@@ -88,16 +88,20 @@ class BridgeTransport {
   scenario=name;allow=true;writes=reads=0;Diagnostics.summary=null;
   live=new JSONObject("{'on':true,'bri':254,'effect':'none','xy':[0.459,0.4103],'ct':369,'colormode':'ct','mode':'homeautomation','reachable':true}");
   v2=new JSONObject("{'id_v1':'/lights/25','mode':'normal','on':{'on':true},'dimming':{'brightness':100},'effects':{'status':'no_effect'},'dynamics':{'status':'none'},'color':{'xy':{'x':0.459,'y':0.4103}},'color_temperature':{'mirek_valid':true,'mirek':369}}").put("id",UUID);
-  if(name.equals("originalOff")){live.put("on",false);v2.getJSONObject("on").put("on",false);}
+  if(name.startsWith("originalOff")){live.put("on",false);v2.getJSONObject("on").put("on",false);}
   if(name.equals("originalXY"))live.put("colormode","xy");
   HueEntertainmentApi api=new HueEntertainmentApi(null,"127.0.0.1","fixture123");
   Map<Integer,String> saved=Collections.singletonMap(25,new HueLightRestorer(api).capture(25));
-  if(name.equals("originalOff")||name.equals("originalXY")){check(!HueWhiteRestore.hasWhite(saved));return;}
+  if(name.equals("originalXY")){check(!HueWhiteRestore.hasWhite(saved));return;}
   check(HueWhiteRestore.hasWhite(saved));
   live.put("colormode","xy").put("ct",368).put("xy",new JSONArray("[0.4588,0.4102]"));
   v2.getJSONObject("color").put("xy",new JSONObject("{'x':0.4588,'y':0.4102}"));
   v2.put("color_temperature",new JSONObject("{'mirek_valid':false}"));
   switch(name){
+   case "originalOffWake":live.put("on",true);v2.getJSONObject("on").put("on",true);break;
+   case "originalOffV2Wake":v2.getJSONObject("on").put("on",true);break;
+   case "originalOffChanged":live.put("ct",315);break;
+   case "originalOffNewSession":allow=false;break;
    case "already":live.put("colormode","ct").put("ct",369);break;
    case "off":live.put("on",false);break;
    case "colour":live.put("xy",new JSONArray("[0.461,0.4102]"));break;
@@ -130,7 +134,8 @@ class BridgeTransport {
   }else if(name.equals("late")||name.equals("midRound")){
    check(writes==1&&reads==5&&pauses.equals(Arrays.asList(4700L,650L,5300L,650L,550L)));
    check(Diagnostics.summary.endsWith("verified=1"));
-  }else if(name.equals("rounding")||name.equals("bridgeXY")||name.equals("ignored")){
+  }else if(name.equals("rounding")||name.equals("bridgeXY")||name.equals("ignored")||name.equals("originalOff")){
+   if(name.equals("originalOff"))check(!live.getBoolean("on")&&live.getString("colormode").equals("ct"));
    check(writes==1&&reads==3&&pauses.equals(Arrays.asList(4700L,650L,550L)));
    check(Diagnostics.summary.endsWith(name.equals("ignored")?"verified=0":"verified=1"));
   }else check(writes==0);
@@ -142,7 +147,8 @@ class BridgeTransport {
   check(HueWhiteRestore.nativeIdle("unknown",()->true));
   check(!HueWhiteRestore.nativeIdle("unknown",()->false));
   check(!HueWhiteRestore.nativeIdle(null,()->true));
-  String[] cases={"rounding","ignored","originalOff","originalXY","already","off","colour","otherWhite",
+  String[] cases={"rounding","ignored","originalOff","originalOffWake","originalOffV2Wake","originalOffChanged",
+     "originalOffNewSession","originalXY","already","off","colour","otherWhite",
      "brightness","effect","unreachable","busyLamp","changedId","changedUuid","dynamic","effectNow",
      "gradient","stream","offNow","dimmer","otherXY","duringWrite","duringWriteManual","midRound","late","lateManual","validCT","bridgeXY","otherCT","busy","cancel","moving","offline","wrongBridge"};
   for(String name:cases)run(name);

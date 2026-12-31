@@ -10,8 +10,20 @@ class Air10(unittest.TestCase):
     'android/net/wifi/WifiManager.java': 'package android.net.wifi; public class WifiManager{public static class MulticastLock{void dummy(){} public void acquire(){} public boolean isHeld(){return false;} public void release(){}} public MulticastLock createMulticastLock(String s){return null;}}',
     'Harness.java':r'''package local.tv.hue;
 import java.io.*;import java.net.*;import java.util.*;import java.nio.*;
+class HybridMeasured {
+ void prepareAir(int[][] r,long t,SyncProfile a,DirectColorSmoother f,long age){}
+ void onAir(int[][] z,long t){} int[][] finish(int[][] r,long t,boolean m,int[][]... input){return r;}
+ static boolean enabled(android.content.Context c){return false;}
+ static class Sample{int[][] mapped;int[][][] edges;}
+ HybridMeasured(android.content.Context c,List<RootSyncCore.Lamp> l,String s){}
+ SyncProfile profile; boolean blend,borders;int correction;
+ int[][] render(Sample s,long now,int[][] a,RgbTrace tr,int[][] z){throw new AssertionError();}
+ Sample select(int[][] a,long t,int[][] corrected){throw new AssertionError();}
+ void close(){}
+}
+class DirectColorCorrection{static int[][] apply(int[][] x,double d){throw new AssertionError();}}
 class Diagnostics {static void error(String i,String s,Throwable t){throw new AssertionError(t);} static void event(String i,String s,String d){} static String id(){return "sample";}}
-class DirectSmoothing {static DirectColorSmoother create(android.content.Context c){return new DirectColorSmoother(0);}}
+class DirectSmoothing {static SyncProfile settings(android.content.Context c,String name){return new SyncProfile(name,(k,d)->d);} static DirectColorSmoother create(android.content.Context c,SyncProfile config,HybridMeasured hybrid){return new DirectColorSmoother(0);}}
 class AirProfiles {static boolean dimNeutral(int[][] z){return false;}}
 public class Harness{
  static void set(String n,Object v)throws Exception{var f=AmbilightAirSource.class.getDeclaredField(n);f.setAccessible(true);f.set(source,v);}
@@ -41,6 +53,7 @@ public class Harness{
   var local=Collections.singleton(InetAddress.getByName("127.0.0.1"));
   set("lamps",Arrays.asList(new RootSyncCore.Lamp(1,9,1,6),new RootSyncCore.Lamp(2,0,1,6),new RootSyncCore.Lamp(3,8,1,6),new RootSyncCore.Lamp(4,4,1,6)));
   set("smoother",new DirectColorSmoother(0));
+  set("airProfile",new SyncProfile("air",(k,d)->d));
   byte[] duplicate=frame(5);duplicate[32]=9;
   check(AirFrame.decode(duplicate,120)==null&&AirFrame.decode(frame(5),119)==null);
   Fake green=new Fake(){public void receive(DatagramPacket p)throws IOException{
@@ -67,7 +80,13 @@ public class Harness{
   AmbilightAirSource cancelled=new AmbilightAirSource(new android.content.Context(),()->false,()->true);
   try{cancelled.verifyInput();throw new AssertionError("cancelled startup");}
   catch(InterruptedException expected){}
+  source.rgbTrace.start(new SyncProfile("air",(k,d)->d));
   int[][] result=source.read();
+  source.rgbTrace.outputs(true,false,0);
+  source.rgbTrace.lamp(0,1,9,0,6,result[0],result[0],false,result[0]);
+  String sample=source.rgbTrace.finish(System.nanoTime());
+  check(sample.contains("FFFF000000000002000F8000"));
+  check(RgbTrace.lastSnapshot.contains("B   0,0,0"));
   check(Arrays.deepEquals(result,new int[][]{{0,0,0},{65535,0,0},{0,0,65535},{5,15,32768}}));
  }
 }'''
@@ -77,7 +96,7 @@ public class Harness{
    for file,data in stubs.items():
     path=d/file;path.parent.mkdir(parents=True,exist_ok=True);path.write_text(data)
    src=ROOT/'src/local/tv/hue'
-   subprocess.run(['javac','-d',td,*stubs,*[src/(n+'.java') for n in ('AirFrame','AirFrameStats','AmbilightAirSource','DirectColorSmoother','RootSyncCore')]],cwd=d,check=True)
+   subprocess.run(['javac','-d',td,*stubs,*[src/(n+'.java') for n in ('SyncProfile','AirColorCorrection','RgbTrace','AirFrame','AirFrameStats','AmbilightAirSource','DirectColorSmoother','RootSyncCore')]],cwd=d,check=True)
    subprocess.run(['java','-cp',td,'local.tv.hue.Harness'],cwd=d,check=True)
 
  def test_startup_windows(self):

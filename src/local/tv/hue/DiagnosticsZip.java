@@ -68,6 +68,7 @@ final class DiagnosticsZip {
  private static void pack(Activity a,OutputStream stream)throws Exception{
   StringBuilder summary=new StringBuilder("Ambilight + Hue ")
      .append(a.getPackageManager().getPackageInfo(a.getPackageName(),0).versionName)
+     .append(" (build ").append(a.getPackageManager().getPackageInfo(a.getPackageName(),0).versionCode).append(")")
      .append("\nTV: ").append(MainMenuFooter.model()).append("\nAndroid: ").append(Build.VERSION.RELEASE)
      .append("\nFirmware: ").append(MainMenuFooter.firmware())
      .append("\nSource: ").append(JointSpace.useAir(a)?"Air":JointSpace.selected(a)+" -> "+JointSpace.resolved(a))
@@ -82,6 +83,8 @@ final class DiagnosticsZip {
     summary.append("Saved lights: ").append(settings.loadConfiguration().size()).append('\n');
    }catch(Exception missing){summary.append("No saved selection\n");}
   }
+  RgbTrace.Export rgbTrace=new RgbTrace.Export();
+  TopZoneTrace.Export top=new TopZoneTrace.Export();
   Map<String,String> latest=new LinkedHashMap<>();
   try(ZipOutputStream zip=new ZipOutputStream(new BufferedOutputStream(stream))){
    // Open a consistent set of descriptors before rotation, then release the log lock.
@@ -107,15 +110,28 @@ final class DiagnosticsZip {
       try{
        JSONObject entry=new JSONObject(line);
        String stage=entry.optString("stage");
+       if(RgbTrace.EVENT.equals(stage)){
+        rgbTrace.add(entry.optLong("time_ms"),entry.optString("id"),entry.optString("detail"));
+        continue;
+       }
+       if(TopZoneTrace.EDGES.equals(stage)){
+        top.addEdges(entry.optLong("time_ms"),entry.optString("id"),entry.optString("detail"));
+        continue;
+       }
+       if(TopZoneTrace.EVENT.equals(stage)){
+        top.add(entry.optLong("time_ms"),entry.optString("id"),entry.optString("detail"));
+        continue;
+       }
        switch(stage){
         case "bridge.response":case "bridge.resources":case "bridge.limit":case "bridge.discovery.complete":
         case "direct.mapping.owners":case "direct.bridge.ready":case "direct.failed":case "direct.offline":
         case "direct.lights.loaded":case "direct.retry.exhausted":case "setup.commit.step":
-        case "pin.request.start":case "pin.request.ok":case "pin.input.expired":case "pin.granted":case "pin.verified":
+        case "pin.remote":case "pin.request.start":case "pin.request.ok":case "pin.input.expired":case "pin.granted":case "pin.verified":
         case "pin.request.failed":case "pin.grant.failed":case "native.identity":case "native.identity.compare":
         case "native.start.availability":case "direct.snapshot.blocked":case "direct.snapshot.unsupported":
         case "direct.blackout.observed":case "direct.blackout.unverified":case "direct.blackout.sent":
         case "direct.before_start":case "direct.source.selected":case "pin.stage.failed":
+        case "direct.hybrid.start":case "direct.hybrid.window":case "direct.hybrid.end":case "direct.hybrid.fallback":
         case "direct.session.ended":case "direct.stream.window":case "direct.bottom":
         case "air.setup.dispatch":case "air.setup.outcome":case "air.setup.fallback":
         case "air.setup.route":case "lights.preview.restored":case "lights.preview.blocked":
@@ -144,6 +160,8 @@ final class DiagnosticsZip {
     }
    }finally{for(FileInputStream file:files)if(file!=null)file.close();}
    for(String detail:latest.values())summary.append(detail).append('\n');
+   rgbTrace.write(zip,summary);
+   top.write(zip,summary);
    zip.putNextEntry(new ZipEntry("summary.txt"));
    zip.write(summary.toString().getBytes("UTF-8"));zip.closeEntry();
   }

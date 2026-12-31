@@ -34,6 +34,19 @@ public class RootSyncHarness {
  static void check(boolean b,String s){if(!b)throw new AssertionError(s);}
  static List<RootSyncCore.Lamp> lamps(){return Arrays.asList(new RootSyncCore.Lamp(1,2,1,6),new RootSyncCore.Lamp(2,6,1,6));}
  public static void main(String[] a) throws Exception {
+  for(boolean confirmed:new boolean[]{true,false}){
+   Store record=new Store();Lights output=new Lights();
+   Source source=new Source(){public int[][] read(){throw new IllegalStateException("missing");}};
+   RootSyncCore test=new RootSyncCore(record,output,source);
+   test.start(lamps());
+   try{
+    boolean sent=test.tickUnlessPaused(e->confirmed&&e.getMessage().equals("missing"));
+    check(confirmed&&!sent&&record.pending()&&!source.stopped,"pause keeps stream for black frames");
+    test.stopNormally();
+   }catch(IllegalStateException failure){check(!confirmed,"unexpected recovery");}
+   check(source.stopped&&!record.pending(),"release stream and journal");
+   check(output.calls.contains("restore1:original1")!=confirmed,"recover on failure only");
+  }
   Store s=new Store();Lights l=new Lights();Source p=new Source();RootSyncCore c=new RootSyncCore(s,l,p);
   c.start(lamps());check(s.pending()&&p.started,"record before start");c.tick();c.stop();
   check(!s.pending()&&p.stopped,"clean shutdown");check(l.calls.contains("restore1:original1")&&l.calls.contains("restore2:original2"),"both states restored");

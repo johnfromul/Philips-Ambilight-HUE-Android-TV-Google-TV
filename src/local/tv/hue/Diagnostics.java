@@ -30,7 +30,7 @@ final class Diagnostics {
    JSONObject row=new JSONObject();
    row.put("time_ms",System.currentTimeMillis());row.put("elapsed_ms",SystemClock.elapsedRealtime());
    row.put("id",id);row.put("stage",stage);row.put("detail",detail);
-   String line=row.toString();Log.i(TAG,line);
+   String line=row.toString();if(!stage.startsWith("direct.measured.")&&!stage.equals("direct.rgb.frame"))Log.i(TAG,line);
    if(directory==null)return;
    byte[] bytes=(line+"\n").getBytes("UTF-8");
    if(bytes.length>LIMIT)throw new IOException("Oversized diagnostic event");

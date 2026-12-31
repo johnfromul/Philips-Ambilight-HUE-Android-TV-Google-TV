@@ -17,6 +17,18 @@ class UpdateHarness {
     public static void main(String[] args) {
         check(!UpdateVersion.eligible("hue-notifications-v1.0.0", false, false));
         check(!UpdateVersion.eligible("hue-notifications-v1.0.0", false, true));
+        check(UpdateVersion.preview("1.15.1-test57r"));
+        check(UpdateVersion.compare("v1.15.1-test57r", "1.15.1-test56") > 0);
+        check(UpdateVersion.compare("v1.15.1-test58", "1.15.1-test57r") > 0);
+        String build164 = "v1.15.1-test58";
+        check(UpdateVersion.eligible(build164, true, true));
+        check(!UpdateVersion.eligible(build164, true, false));
+        check(!UpdateVersion.eligible(build164, false, true));
+        check(UpdateVersion.preview("1.15.1-test58"));
+        for (String from : new String[]{"1.15","1.15.1-test56","1.15.1-test57","1.15.1-test57r"})
+            check(UpdateVersion.compare(build164, from) > 0);
+        check(UpdateVersion.compare(build164, "1.15.1-test58") == 0);
+        check(UpdateVersion.compare(build164, "1.15.1") < 0);
         String preview = "v1.15.1-test51";
         check(UpdateVersion.compare("v1.15.1-test55", "1.15.1-test54") > 0);
         check(UpdateVersion.eligible("v1.15.1-test55", true, true));
@@ -25,6 +37,9 @@ class UpdateHarness {
             check(UpdateVersion.compare("v1.15.1-test56", previous) > 0);
         check(UpdateVersion.eligible("v1.15.1-test56", true, true));
         check(!UpdateVersion.eligible("v1.15.1-test56", true, false));
+        check(UpdateVersion.compare("v1.15.1-test57", "1.15.1-test56") > 0);
+        check(UpdateVersion.eligible("v1.15.1-test57", true, true));
+        check(!UpdateVersion.eligible("v1.15.1-test57", true, false));
         String next = "v1.15.1-test52";
         check(UpdateVersion.compare("v1.15.1-test53", "1.15.1-test52") > 0);
         check(UpdateVersion.eligible("v1.15.1-test53", true, true));

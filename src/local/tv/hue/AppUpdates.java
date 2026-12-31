@@ -33,7 +33,7 @@ final class AppUpdates {
         switch (key) {
             case "updates_title": values = new String[]{"Aktualizace aplikace", "App updates", "App-Updates", "Mises à jour de l’application", "Actualizaciones de la aplicación", "Aktualizacje aplikacji"}; break;
             case "installed": values = new String[]{"Nainstalovaná verze", "Installed version", "Installierte Version", "Version installée", "Versión instalada", "Zainstalowana wersja"}; break;
-            case "check_now": values = new String[]{"Vyhledat aktualizace nyní", "Check for updates now", "Jetzt nach Updates suchen", "Rechercher les mises à jour maintenant", "Buscar actualizaciones ahora", "Sprawdź aktualizacje teraz"}; break;
+            case "check_now": values = new String[]{"Vyhledat aktualizace nyní", "Check for updates now", "Jetzt nach Updates suchen …", "Rechercher les mises à jour maintenant", "Buscar actualizaciones ahora", "Sprawdź aktualizacje teraz"}; break;
             case "at_launch": values = new String[]{"Při spuštění aplikace kontrolovat aktualizace jednou denně", "Check for updates once a day when opening the app", "Beim App-Start einmal täglich nach Updates suchen", "Rechercher les mises à jour une fois par jour à l’ouverture de l’application", "Buscar actualizaciones al abrir la aplicación una vez al día", "Sprawdzaj aktualizacje raz dziennie przy uruchamianiu aplikacji"}; break;
             case "update": values = new String[]{"Aktualizovat", "Update", "Aktualisieren", "Mettre à jour", "Actualizar", "Aktualizuj"}; break;
             case "later": values = new String[]{"Později", "Later", "Später", "Plus tard", "Más tarde", "Później"}; break;

@@ -67,8 +67,12 @@ class Trial {
 
     def test_pin_selection_is_advisory(self):
         self.run_case('''
-  assert TvFeedback.preferPc(fw,null);
-  assert TvFeedback.preferPc("tpm191e",null);
+  assert !TvFeedback.preferPc(fw,null);
+  assert TvFeedback.remotePin(fw,"");
+  assert TvFeedback.remotePin("","TPM191E");
+  assert !TvFeedback.remotePin("TPM231WW_R","TPM191E");
+  assert !TvFeedback.remotePin("TPM191EX","");
+  assert !TvFeedback.preferPc("tpm191e",null);
   for(String other:new String[]{null,"","TPM191EX","TPM231WW_R","TPM171E_R"}){
    assert !TvFeedback.preferPc(other,null);
    assert TvFeedback.preferPc(other,"pin_cancelled");

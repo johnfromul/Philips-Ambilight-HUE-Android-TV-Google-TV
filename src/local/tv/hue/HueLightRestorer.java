@@ -126,7 +126,7 @@ final class HueLightRestorer {
    .put("brightness",checked.brightness).put("mode",checked.mode).put("x",checked.x).put("y",checked.y).put("mirek",checked.mirek);
   // CT is authoritative. Record the Bridge's own rounded xy projection too,
   // solely to recognize the same white when Entertainment returns it in XY.
-  if(on&&"ct".equals(mode)&&legacy.optJSONArray("xy")!=null)
+  if("ct".equals(mode)&&legacy.optJSONArray("xy")!=null)
    saved.put("ctXY",legacy.getJSONArray("xy")).put("ctBri",component(legacy,"bri"));
   if("hs".equals(mode))saved.put("hue",checked.hue).put("sat",checked.sat).put("bri",checked.bri);
   return saved.toString();

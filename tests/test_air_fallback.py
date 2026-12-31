@@ -31,7 +31,7 @@ def compile_fallback(src, dest):
     java += PROBE.replace('/* reader */', section(api, ' private boolean legacyPower;', ' private String endpointPower()'))
     java += monitor + section(HARNESS, ' static String run(', ' static void check(') + CASES
     (dest / 'RootSyncService.java').write_text(java)
-    subprocess.run(['javac', '-d', dest, src/'AirProfiles.java', dest/'RootSyncService.java'], check=True)
+    subprocess.run(['javac', '-d', dest, src/'AirProfiles.java', src/'JointSpaceStatus.java', src/'DirectPause.java', dest/'RootSyncService.java'], check=True)
 
 
 PROBE = """

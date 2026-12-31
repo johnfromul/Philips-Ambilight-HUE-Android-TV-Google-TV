@@ -2,17 +2,15 @@
 
 Synchronise Hue colour lights with compatible Philips Android TV or Google TV models running Android 8 or later. Choose Ambilight Air or JointSpace for Direct Sync, or use the TV’s built-in Philips Hue service where available. Titan OS is unsupported.
 
-## Development preview · 1.15.1-test56 · build 134
+## Development preview · 1.15.1-test58 · build 164
 
-[**Download test56**](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/download/v1.15.1-test56/Ambilight-Hue-1.15.1-test56.apk) · [Full release notes and test results](docs/RELEASE-1.15.1-test56.md) · [Install and pair](docs/INSTALL.md) · [Export diagnostics](docs/DIAGNOSTICS.md#export-a-zip-on-the-tv)
+[Download test58](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/download/v1.15.1-test58/Ambilight-Hue-1.15.1-test58.apk) · [SHA256SUMS.txt](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/download/v1.15.1-test58/SHA256SUMS.txt) · [Release notes](docs/RELEASE-1.15.1-test58.md) · [Install and pair](docs/INSTALL.md) · [Export diagnostics](docs/DIAGNOSTICS.md#export-a-zip-on-the-tv)
 
-Test56 fixes a recovery loop after an unanswered Direct Sync start. It improves white light restoration, native Bridge verification, Ambilight Air feedback and French translations. The [pairing guide](docs/INSTALL.md#enter-a-tv-pin-from-a-computer) now covers Mac Terminal and Windows PowerShell.
+Test58 adds guided setup, an optional Hybrid colour source combining Ambilight Air and JointSpace Measured, and separate RGB profiles. TVs with TPM191E firmware can try entering the TV pairing PIN with the remote.
 
-If **Restore lights** blocks access to the menu, install the test56 APK over your existing version. Keep your app data. With the original Bridge online and no other app streaming to the area, select **Restore previous state** once and allow about 15 seconds.
+To update from 1.15 or test56, open **Advanced settings → Check for updates**, enable **Include beta releases** and select **Check for updates now**. Confirm the Android installation and reopen the app. For private Hybrid builds, see the [manual update instructions](docs/RELEASE-1.15.1-test58.md#installation).
 
-It includes the [test51 improvements](docs/RELEASE-1.15.1-test51.md) to Air reliability, Bridge discovery, Hue area selection and diagnostics. Use 1–10 standard Philips Hue colour lamps with one Entertainment channel per lamp. Gradient and third-party lights are outside this preview.
-
-From 1.15 or test41–test55, open **Advanced settings → Check for updates**, enable **Include beta releases** and check again. For a manual update, stop sync and install the APK over the existing app. Confirm installation and reopen the app.
+Use 1–10 standard Philips Hue colour lamps with one Entertainment channel per lamp. Gradient and third-party lights are outside this preview.
 
 **Prefer stable?** [Download the latest stable APK](https://github.com/johnfromul/Philips-Ambilight-HUE-Android-TV-Google-TV/releases/latest/download/Ambilight-Hue-latest.apk) · [Stable 1.15 release notes](docs/RELEASE-1.15.md) · [Compatibility](docs/COMPATIBILITY.md)
 
@@ -37,11 +35,11 @@ From 1.15 or test41–test55, open **Advanced settings → Check for updates**, 
 
 These results cover the specific setups tested during 1.15 development or reported by users. See [firmware details and community reports](docs/COMPATIBILITY.md#community-reports).
 
-### Virtual bottom position · test56 preview
+### Virtual bottom position · development preview
 
 For a light centred below a three-sided TV, use **Direct Sync → Light settings → Position → B – Virtual** with JointSpace. The app averages the two lowest side colours. Four-sided TVs continue to use their bottom LEDs. See [position setup and limitations](docs/DIRECT-SYNC.md#jointspace-bottom-position-since-test54).
 
-### Philips Wireless Home Speakers · test56 preview
+### Philips Wireless Home Speakers · development preview
 
 Select **Philips Wireless Home Speakers** on the main screen to open the TV’s controls for compatible speaker LEDs. This works independently of Hue. The TV must provide an accessible speaker menu, even if it is hidden in the normal settings. See [pairing and Wi-Fi limits](docs/AIR-SETUP.md#philips-wireless-home-speakers) and the [OLED810 report](docs/COMPATIBILITY.md#oled810-and-taw6205-speaker-leds).
 

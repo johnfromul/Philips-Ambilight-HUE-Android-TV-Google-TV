@@ -26,12 +26,26 @@ final class RootSyncLights implements RootSyncCore.Lights {
    maxSpread=Math.max(maxSpread,spread);
   }
  }
+ private RgbTrace rgbTrace;
+ void traceRgb(RgbTrace probe,String session){rgbTrace=probe;traceSession=session;}
+ private TopZoneTrace trace;
+ private String traceSession;
+ private EntertainmentMapping.Entry topChannel;
+ void traceTop(TopZoneTrace probe,String session,List<RootSyncCore.Lamp> lamps){
+  probe.session=session;
+  for(EntertainmentMapping.Entry e:mapping){
+   if(e.pixelIndex<=lamps.size()&&lamps.get(e.pixelIndex-1).angle==4){
+    trace=probe;traceSession=session;topChannel=e;return;
+   }
+  }
+ }
  private LampCalibration calibration;
+ private android.content.SharedPreferences tuning;
  private final DirectBlackLevel blackLevel=new DirectBlackLevel();
- RootSyncLights(HueLightRestorer lights,HueEntertainmentSession session,EntertainmentMapping.Entry[] map,LampCalibration calibration){
+ RootSyncLights(HueLightRestorer lights,HueEntertainmentSession session,EntertainmentMapping.Entry[] map,LampCalibration calibration,android.content.SharedPreferences tuning){
   this(new Restorer(){public String capture(int id)throws Exception{return lights.capture(id);}public void restore(int id,String s)throws Exception{lights.restore(id,s);}},
    new Stream(){public void validate(List<RootSyncCore.Lamp> lamps,EntertainmentMapping.Entry[] m)throws Exception{session.verifyMapping(lamps,m);}public void start()throws Exception{session.start();}public void stop()throws Exception{session.close();}public void send(EntertainmentMapping.Entry[] m,int[][] p)throws Exception{session.send(m,p);}public boolean sendFrame(EntertainmentMapping.Entry[] m,int[][] p)throws Exception{return session.send(m,p);}},map);
-  this.calibration=calibration;
+  this.calibration=calibration;this.tuning=tuning;
  }
  RootSyncLights(Restorer lights,Stream stream,EntertainmentMapping.Entry[] map){
   if(lights==null||stream==null||map==null||map.length==0)throw new IllegalArgumentException("Missing light adapter");
@@ -66,7 +80,13 @@ final class RootSyncLights implements RootSyncCore.Lights {
   }
   // Evaluate the final level after user calibration and brightness.
   // Never gate manual calibration previews or change saved lamp settings.
-  int muted=preview==null?blackLevel.apply(mapping,pixels):0;
+  int minimum=preview==null&&tuning!=null?DirectBlackLevel.percent(tuning.getInt(DirectBlackLevel.KEY,0)):0;
+  int[][] preGate=null;
+  if(rgbTrace!=null&&rgbTrace.pending()){
+   preGate=new int[rgb.length][];
+   for(int i=0;i<rgb.length;i++)preGate[i]=pixels[i].clone();
+  }
+  int muted=preview==null?blackLevel.apply(mapping,pixels,minimum,rgbTrace==null?0:rgbTrace.threshold()):0;
   boolean sent;
   try{sent=stream.sendFrame(mapping,pixels);}
   catch(Exception error){
@@ -74,6 +94,24 @@ final class RootSyncLights implements RootSyncCore.Lights {
    throw error;
   }
   if(sent)measureSent(pixels);
+  if(preGate!=null){
+   rgbTrace.outputs(sent,preview!=null,minimum);
+   for(EntertainmentMapping.Entry e:mapping){
+    int i=e.pixelIndex-1;
+    RootSyncCore.Lamp lamp=lamps.get(i);
+    int[] out=new int[3];
+    for(int c=0;c<3;c++)out[c]=EntertainmentMapping.scale(pixels[i][c],e.brightness);
+    rgbTrace.lamp(i,lamp.id,lamp.angle,e.channelId,e.brightness,rgb[i],preGate[i],(muted&(1<<i))!=0,out);
+   }
+   Diagnostics.event(traceSession,RgbTrace.EVENT,rgbTrace.finish(System.nanoTime()));
+  }
+  if(trace!=null&&trace.pending()){
+   int i=topChannel.pixelIndex-1,level=topChannel.brightness;
+   int[] p=pixels[i];
+   Diagnostics.event(traceSession,TopZoneTrace.EVENT,trace.finish(System.nanoTime(),
+       lamps.get(i).id,topChannel.channelId,i,level,preview!=null,sent,
+       EntertainmentMapping.scale(p[0],level),EntertainmentMapping.scale(p[1],level),EntertainmentMapping.scale(p[2],level)));
+  }
   if(logFrame){
    lastDiagnostic=diagnosticNow;lastPreviewSequence=previewSequence;
    HueStreamV2Frame.Channel[] channels=EntertainmentMapping.channels(mapping,pixels);
@@ -92,6 +130,7 @@ final class RootSyncLights implements RootSyncCore.Lights {
         .append(channel.red).append(',').append(channel.green).append(',').append(channel.blue)
         .append(" black_gate=").append((muted&(1<<index))!=0);
    }
+   detail.append(" black_floor_percent=").append(minimum);
    detail.append(" sent_samples=").append(sentSamples).append(" lit_samples=").append(litSamples)
        .append(" tinted_samples=").append(tintedSamples).append(" max_spread=").append(maxSpread)
        .append(" min_lit_peak=").append(litSamples==0?0:minLitPeak);

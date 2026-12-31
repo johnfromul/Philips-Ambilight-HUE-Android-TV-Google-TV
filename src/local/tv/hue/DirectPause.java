@@ -3,6 +3,10 @@ package local.tv.hue;
 /** Decisions made only for a session that was explicitly started and is still requested. */
 final class DirectPause {
  enum Decision { WAIT, RESUME, CANCEL }
+ // Missing frames alone are never evidence of a switched-off TV.
+ static boolean airOff(String nativePower,String menu,boolean streamingAgain,boolean specialMode,boolean cancelled){
+  return !cancelled&&!specialMode&&!streamingAgain&&"Off".equals(nativePower)&&"Off".equals(menu);
+ }
  static Decision decide(boolean requested,boolean stopping,boolean recovery,boolean nativeActive,
                         String nativePower,String ambilight,boolean fallback){
   if(!requested||stopping||recovery||nativeActive||"On".equals(nativePower))return Decision.CANCEL;
