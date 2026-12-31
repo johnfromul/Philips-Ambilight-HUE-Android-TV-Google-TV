@@ -11,7 +11,7 @@ Upgrading from 1.12 or an early preview? Stop sync and install the APK over the 
 ## Authors
 
 - **johnfromul** — project author
-- **Toengel** — co-author · [Toengel’s Philips blog](https://toengel.net/philipsblog) · [Article about Ambilight + Hue (DE)](https://toengel.net/philipsblog/2026/12/20/philips-google-tv-ambilighthue-ist-zurueck-tpm231ww-hue-bridge-pro-https-und-vieles-mehr/) · [Feedback and support forum (DE)](https://toengel.net/philipsblog/supportforum/topic/philips-google-tv-ambilighthue-ist-zurueck-tpm231ww-hue-bridge-pro-https-und-vieles-mehr/) · [Support Toengel via PayPal](https://www.paypal.me/PhilipsToengel)
+- <a href="https://github.com/PhilipsToengel"><img src="https://avatars.githubusercontent.com/u/375989255?v=4" width="28" height="28" align="absmiddle" alt=""> <strong>Toengel</strong></a> — co-author · [Toengel’s Philips blog](https://toengel.net/philipsblog) · [Article about Ambilight + Hue (DE)](https://toengel.net/philipsblog/2026/12/20/philips-google-tv-ambilighthue-ist-zurueck-tpm231ww-hue-bridge-pro-https-und-vieles-mehr/) · [Feedback and support forum (DE)](https://toengel.net/philipsblog/supportforum/topic/philips-google-tv-ambilighthue-ist-zurueck-tpm231ww-hue-bridge-pro-https-und-vieles-mehr/) · [Support Toengel via PayPal](https://www.paypal.me/PhilipsToengel)
 
 ## Confirmed Hue light sync
 
